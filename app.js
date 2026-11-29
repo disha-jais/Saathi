@@ -20,8 +20,9 @@ S.sched = S.sched || { main: '09:00', eve: { on: false, t: '19:00' }, bed: { on:
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable: demo still works */ } }
 const words = t => t.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
+const UNWELL = /(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन/i;
 const yes = t => /\b(haan|han|haa|yes|yeah|ok|okay|sahi|theek|thik|ji|le li|li hai|liya|le liya)\b/.test(t) || /हाँ|हां|हा |ले ली|ली है|लिया|सही|ठीक|जी/.test(t);
-const no = t => /\b(nahi|nahin|nai|no|nope|bhool)\b/.test(t) || /नहीं|नही|नहि|भूल/.test(t);
+const no = t => /\b(nahi|nahin|nai|nhi|no|nope|bhool)\b/.test(t) || /नहीं|नही|नहि|भूल/.test(t);
 const hasAny = (t, list) => list.some(k => t.includes(k));
 const hasWord = (t, list) => words(t).some(w => list.includes(w));
 const clock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -63,7 +64,8 @@ const DEVA = {
   'Ab batayiye.': 'अब बताइए।', 'Kal phir baat karenge.': 'कल फिर बात करेंगे।', 'Apna khayal rakhiye.': 'अपना ख़याल रखिए।',
   'Theek hai, aap jab chahein baat kar sakte hain.': 'ठीक है, आप जब चाहें बात कर सकते हैं।',
   'Ye number theek nahi lag raha.': 'ये नंबर ठीक नहीं लग रहा।', 'Phir se boliye.': 'फिर से बोलिए।',
-  'Theek hai, sahi reading phir se bataiye.': 'ठीक है, सही रीडिंग फिर से बताइए।', 'Sahi hai?': 'सही है?',
+  'Theek hai, sahi reading phir se bataiye.': 'ठीक है, सही रीडिंग फिर से बताइए।', 'Sahi hai?': 'सही है?', 'Theek hai, maine note kar liya.': 'ठीक है, मैंने नोट कर लिया।', 'Ye sunkar chinta hui.': 'ये सुनकर चिंता हुई।',
+  'Kya takleef hai?': 'क्या तकलीफ़ है?', 'Thoda bataiye.': 'थोड़ा बताइए।', 'Koi BP ya sugar reading hai?': 'कोई बी पी या शुगर रीडिंग है?', 'Nahi hai to nahi boliye.': 'नहीं है तो नहीं बोलिए।',
   'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.': 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।',
   'Aaj BP ya sugar check kiya?': 'आज बी पी या शुगर चेक किया?', 'Reading bataiye, jaise 150 over 95, ya nahi boliye.': 'रीडिंग बताइए, जैसे 150 ओवर 95, या नहीं बोलिए।'
 };
@@ -151,7 +153,7 @@ function startCall() {
   ask('Namaste Sharma ji! Main hoon Saathi. Aaj aapka din kaisa raha? Aapne dawai li?');
 }
 function fail() {
-  call.fails++;
+  call.fails++; call.notes.push('Saathi did not understand: "' + call.lastRaw + '"');
   if (call.fails >= 2) {
     call.flagged = true; call.notes.push('Saathi could not understand twice; family informed');
     return speak('Mujhe samajh nahi aaya. Ghar walon ko bata diya jayega.').then(() => finish('Answered', false));
@@ -167,12 +169,33 @@ function handle(raw) {
     call.notes.push('Elder asked a medicine question');
     return ask('Ye doctor se poochhna theek rahega. Ghar walon ko bata diya jayega. Ab batayiye.');
   }
+  call.lastRaw = raw;
+  const prompts = { med: 'Aapne dawai li?', feel: 'Tabiyat kaisi hai?', reading: 'Koi BP ya sugar reading hai? Nahi hai to nahi boliye.' };
+  const ADVICE = 'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye. ';
+  if (call.step === 'detail') { // free description after "I am not well": accept it, whatever it is
+    const urgent = hasAny(t, URGENT);
+    call.symptoms.push(raw);
+    if (urgent) call.level = 'urgent'; else if (call.level !== 'urgent') call.level = 'attention';
+    const next = call.resume; call.resume = null; call.step = next; call.fails = 0;
+    return ask((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. ' + prompts[next]);
+  }
+  if (call.step !== 'confirm' && UNWELL.test(t)) {
+    const urgent = hasAny(t, URGENT);
+    call.symptoms.push(raw); call.notes.push('Elder said they are not well');
+    if (urgent) call.level = 'urgent'; else if (call.level !== 'urgent') call.level = 'attention';
+    call.resume = call.step === 'feel' ? 'reading' : call.step; call.step = 'detail'; call.fails = 0;
+    return ask((urgent ? ADVICE : '') + 'Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.');
+  }
+  if ((call.step === 'med' || call.step === 'reading') && hasAny(t, URGENT)) {
+    call.symptoms.push(raw); call.level = 'urgent'; call.notes.push('Serious symptom mentioned');
+    return ask(ADVICE + prompts[call.step]);
+  }
   if (call.step === 'med') {
     if (no(t)) call.med = 'missed (self-reported)';
     else if (yes(t)) call.med = 'taken (self-reported)';
     else return fail();
     call.fails = 0; call.step = 'feel';
-    return ask('Tabiyat kaisi hai?');
+    return ask('Theek hai, maine note kar liya. Tabiyat kaisi hai?');
   }
   if (call.step === 'feel') {
     if (hasAny(t, URGENT)) { call.symptoms.push(raw); call.level = 'urgent'; }
@@ -180,7 +203,7 @@ function handle(raw) {
     else call.symptoms.push('No concern reported');
     call.fails = 0; call.step = 'reading';
     const pre = call.level === 'urgent' ? 'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye. ' : '';
-    return ask(pre + 'Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.');
+    return ask(pre + 'Theek hai, maine note kar liya. Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.');
   }
   if (call.step === 'reading') {
     const r = parseReading(t);
@@ -230,10 +253,10 @@ function chart(b) {
   if (b.length < 2) return '';
   const W = 300, H = 90, x = i => 10 + i * (W - 20) / (b.length - 1), y = v => H - 8 - (v - 40) * (H - 16) / 160;
   const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#193b36" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#25bfa9" stroke-width="2"/></svg><p class="note">Dark line: upper number. Teal line: lower number. mmHg. Confirmed readings only.</p>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#2a3a33" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#b5651d" stroke-width="2"/></svg><p class="note">Dark line: upper number. Orange line: lower number. mmHg. Confirmed readings only.</p>`;
 }
 const convoHtml = x => (x.convo && x.convo.length)
-  ? '<div class="convo">' + x.convo.map(m => `<p class="${m.w}"><span class="k">${m.w === 's' ? 'Saathi asked' : 'Papa replied'} · ${clock(m.ts)}</span>${esc(m.t)}</p>`).join('') + '<p class="note">This is the text Saathi heard. It can contain speech-recognition errors.</p></div>'
+  ? '<div class="convo"><h4>Full conversation, word for word</h4>' + x.convo.map(m => `<p class="${m.w}"><span class="k">${m.w === 's' ? 'Saathi asked' : 'Papa replied'} · ${clock(m.ts)}</span>${esc(m.t)}</p>`).join('') + '<p class="note">Shown exactly as Saathi heard it. It can contain speech-recognition errors.</p></div>'
   : '<p class="note">No conversation recorded.</p>';
 const dayOf = ts => new Date(ts).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const medOf = x => /missed/.test(x.med) ? 'Missed' : /taken/.test(x.med) ? 'Taken' : 'Not collected';
@@ -319,7 +342,7 @@ function renderDash() {
     <div class="card2"><div class="k">Symptoms</div><div class="metric">${sym}</div>${r.symptoms.length ? '<span class="tag">Reported by Papa</span>' : ''}</div>
     <div class="card2"><div class="k">Confirmed readings</div><div class="metric">${rd}</div>${r.readings.length ? '' : '<p class="note">No BP or sugar readings have been confirmed.</p>'}</div>
     ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation</div><div class="metric">${esc(fmt(call.pending))}</div></div>` : ''}</div>`;
-  if (ok) h += `<details class="card2"><summary>Call summary and conversation</summary>${med !== 'Not collected' ? '<p>Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ' + med + '. ' + (r.level === 'routine' && r.symptoms.length ? 'Koi dikkat report nahi ki.' : r.level !== 'routine' ? 'Dhyan dene wali baat report hui.' : '') + '</p>' : ''}${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}${convoHtml(r)}</details>`;
+  if (ok) h += `<details class="card2" open><summary>Call summary and conversation</summary>${med !== 'Not collected' ? '<p>Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ' + med + '. ' + (r.level === 'routine' && r.symptoms.length ? 'Koi dikkat report nahi ki.' : r.level !== 'routine' ? 'Dhyan dene wali baat report hui.' : '') + '</p>' : ''}${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}${convoHtml(r)}</details>`;
   const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5);
   const days = new Set(wk.filter(x => x.status === 'Answered').map(x => new Date(x.ts).toDateString())).size;
   const done = wk.filter(x => x.status === 'Answered').length, dec = wk.filter(x => /declined/.test(x.status)).length;
