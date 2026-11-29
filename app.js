@@ -7,6 +7,7 @@ const URGENT = ['chest', 'seene', 'seena', 'sine', 'saans', 'breath', 'behosh', 
 const ATTN = ['chakkar', 'dard', 'kamzori', 'ulti', 'bukhar', 'dizzy', 'pain', 'weak', 'चक्कर', 'दर्द', 'कमज़ोरी', 'बुखार'];
 const YES = ['haan', 'han', 'ha', 'yes', 'li', 'le', 'sahi', 'theek', 'हाँ', 'हां', 'ली', 'सही', 'ठीक'];
 const NO = ['nahi', 'nahin', 'no', 'bhool', 'nai', 'नहीं', 'भूल'];
+let LANG = 'hi-IN';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 let S = load() || { consent: { calls: false, share: false }, records: [], alert: null };
@@ -74,7 +75,7 @@ function speak(text) {
     try {
       speechSynthesis.cancel(); av.classList.add('speaking'); $('wave').classList.add('speaking');
       const parts = text.split(/(?<=[.?!])\s+/).map(toDeva);
-      setTimeout(done, 15000); // never block the demo
+      setTimeout(done, Math.min(15000, 2500 + text.length * 70)); // never block the demo
       parts.forEach((p, i) => {
         const u = new SpeechSynthesisUtterance(p);
         u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05;
@@ -96,11 +97,18 @@ function startRec() {
   if (!call || !call.waiting || call.blocked) return;
   try { rec && rec.abort(); } catch (e) { /* ignore */ }
   const me = rec = new SR();
-  me.lang = 'hi-IN'; me.interimResults = false; me.maxAlternatives = 1;
-  me.onresult = e => { if (!call) return; call.waiting = false; clearTimeout(silenceTimer); handle(e.results[0][0].transcript); };
+  me.lang = LANG; me.interimResults = true; me.maxAlternatives = 1;
+  me.onresult = e => {
+    if (!call) return;
+    const r = e.results[e.results.length - 1], t = r[0].transcript;
+    $('said').textContent = t + (r.isFinal ? '' : ' ...');
+    if (r.isFinal) { call.waiting = false; clearTimeout(silenceTimer); handle(t); }
+  };
   me.onerror = e => {
     if (!call) return;
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { call.blocked = true; setMic('Microphone blocked. Allow it in the browser, or type below.', false); }
+    if (e.error === 'language-not-supported' && LANG !== 'en-IN') { LANG = 'en-IN'; setMic('Hindi not supported here, using English. Speak again.', true); }
+    else if (!['no-speech', 'aborted', 'not-allowed', 'service-not-allowed', 'network'].includes(e.error)) setMic('Microphone problem: ' + e.error + '. Tap to speak, or type below.', false);
     if (e.error === 'network') { call.blocked = true; setMic('Chrome speech needs internet. Please type below.', false); }
   };
   me.onend = () => { // Chrome ends recognition after a few quiet seconds, so restart while we wait for a reply
@@ -130,6 +138,7 @@ $('speakBtn').onclick = () => { if (!call) return; call.blocked = false; call.wa
 
 // ---------- call flow ----------
 function startCall() {
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then(st => st.getTracks().forEach(t => t.stop())).catch(() => setMic('Microphone blocked. Allow it in the browser, or type below.', false));
   call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [] };
   $('asked').textContent = ''; $('said').textContent = ''; show('incall');
   ask('Namaste Sharma ji! Main hoon Saathi. Aaj aapka din kaisa raha? Aapne dawai li?');
