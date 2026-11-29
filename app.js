@@ -39,18 +39,49 @@ function outOfRange(r) {
 }
 
 // ---------- speech ----------
+let VOICE = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^hi/i.test(v.lang));
+  VOICE = vs.find(v => /swara|lekha|kalpana|neerja|google/i.test(v.name)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); }
+const DEVA = {
+  'Namaste Sharma ji!': 'नमस्ते शर्मा जी!', 'Main hoon Saathi.': 'मैं हूँ साथी।',
+  'Aaj aapka din kaisa raha?': 'आज आपका दिन कैसा रहा?', 'Aapne dawai li?': 'आपने दवाई ली?',
+  'Tabiyat kaisi hai?': 'तबीयत कैसी है?', 'Maaf kijiye, phir se boliye.': 'माफ़ कीजिए, फिर से बोलिए।',
+  'Mujhe samajh nahi aaya.': 'मुझे समझ नहीं आया।', 'Ghar walon ko bata diya jayega.': 'घर वालों को बता दिया जाएगा।',
+  'Sharma ji, aap sun pa rahe hain?': 'शर्मा जी, आप सुन पा रहे हैं?', 'Ye doctor se poochhna theek rahega.': 'ये डॉक्टर से पूछना ठीक रहेगा।',
+  'Ab batayiye.': 'अब बताइए।', 'Kal phir baat karenge.': 'कल फिर बात करेंगे।', 'Apna khayal rakhiye.': 'अपना ख़याल रखिए।',
+  'Theek hai, aap jab chahein baat kar sakte hain.': 'ठीक है, आप जब चाहें बात कर सकते हैं।',
+  'Ye number theek nahi lag raha.': 'ये नंबर ठीक नहीं लग रहा।', 'Phir se boliye.': 'फिर से बोलिए।',
+  'Theek hai, sahi reading phir se bataiye.': 'ठीक है, सही रीडिंग फिर से बताइए।', 'Sahi hai?': 'सही है?',
+  'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.': 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।',
+  'Aaj BP ya sugar check kiya?': 'आज बी पी या शुगर चेक किया?', 'Reading bataiye, ya nahi boliye.': 'रीडिंग बताइए, या नहीं बोलिए।'
+};
+function toDeva(p) {
+  const m = p.match(/^Maine (.+) suna\.$/);
+  if (m) return 'मैंने ' + m[1].replace(/over/g, 'ओवर').replace(/sugar/g, 'शुगर').replace(/mg\/dL/g, 'एम जी') + ' सुना।';
+  return DEVA[p] || p; // Devanagari is read far more naturally by Hindi voices
+}
 function speak(text) {
   addMsg('s', text);
   return new Promise(res => {
     if (!('speechSynthesis' in window)) return res();
+    const av = $('avatar');
+    const done = () => { av.classList.remove('speaking'); res(); };
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN'; u.rate = 0.9;
-      u.onend = res; u.onerror = res;
-      setTimeout(res, 7000); // never block the demo
-      speechSynthesis.speak(u);
-    } catch (e) { res(); }
+      speechSynthesis.cancel(); av.classList.add('speaking');
+      const parts = text.split(/(?<=[.?!])\s+/).map(toDeva);
+      setTimeout(done, 15000); // never block the demo
+      parts.forEach((p, i) => {
+        const u = new SpeechSynthesisUtterance(p);
+        u.lang = 'hi-IN'; u.rate = 0.88; u.pitch = 1.05;
+        if (VOICE) u.voice = VOICE;
+        if (i === parts.length - 1) { u.onend = done; u.onerror = done; }
+        speechSynthesis.speak(u);
+      });
+    } catch (e) { done(); }
   });
 }
 function listen() {
@@ -82,13 +113,13 @@ function onSilence() {
 function startCall() {
   call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [] };
   $('chat').innerHTML = ''; show('incall');
-  ask('Namaste Sharma ji! Main Saathi bol raha hoon. Aaj aapka din kaisa raha? Aapne dawai li?');
+  ask('Namaste Sharma ji! Main hoon Saathi. Aaj aapka din kaisa raha? Aapne dawai li?');
 }
 function fail() {
   call.fails++;
   if (call.fails >= 2) {
     call.flagged = true; call.notes.push('Saathi could not understand twice; family informed');
-    return speak('Main samajh nahi paaya. Main ghar walon ko bata deta hoon.').then(() => finish('Answered', false));
+    return speak('Mujhe samajh nahi aaya. Ghar walon ko bata diya jayega.').then(() => finish('Answered', false));
   }
   ask('Maaf kijiye, phir se boliye.');
 }
@@ -99,7 +130,7 @@ function handle(raw) {
   addMsg('u', raw);
   if (/doctor|dose|kitni goli|do goli|extra|zyada/.test(t) && call.step !== 'confirm') {
     call.notes.push('Elder asked a medicine question');
-    return ask('Ye doctor se poochhna theek rahega, main ghar walon ko bata deta hoon. Ab batayiye.');
+    return ask('Ye doctor se poochhna theek rahega. Ghar walon ko bata diya jayega. Ab batayiye.');
   }
   if (call.step === 'med') {
     if (hasWord(t, NO) || /nahi|नहीं/.test(t)) call.med = 'missed (self-reported)';
@@ -161,23 +192,28 @@ function badge(l) { return `<span class="badge ${l}"><span aria-hidden="true">${
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function renderDash() {
   const r = S.records[0], box = $('dash');
-  if (!r) { box.innerHTML = '<p class="note">No calls yet. Start a simulated call.</p>'; $('history').innerHTML = ''; return; }
-  let h = `<p>${badge(r.level)} <span class="note">Simulated, ${clock(r.ts)}</span></p>`;
+  if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; $('history').innerHTML = ''; return; }
+  const ok = r.status === 'Answered';
+  let h = `<div class="status ${r.level}"><div class="k">Today's check-in</div><div class="big">${ok ? 'Completed' : 'Not completed'}</div>
+    <div class="note">${clock(r.ts)} · Simulated call · ${esc(r.status)}</div><p>${badge(r.level)}</p>`;
+  h += ok ? (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
+          : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
+  h += '</div>';
   if (!S.consent.share && r.level !== 'urgent') {
-    h += '<p>Sharma ji has not agreed to share call details. Sharing is off.</p>';
+    h += '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>';
   } else {
-    const conf = r.readings.length ? r.readings.map(fmt).join(', ') : 'None confirmed';
-    h += `<dl><dt>Call status</dt><dd>${esc(r.status)} (simulated)</dd>
-      <dt>Medicine</dt><dd>${esc(r.med)}</dd>
-      <dt>Symptoms</dt><dd>${r.symptoms.length ? r.symptoms.map(esc).join('; ') : 'None reported'}</dd>
-      <dt>Confirmed readings</dt><dd>${esc(conf)}</dd>
-      ${(call && call.pending) ? `<dt>Awaiting confirmation</dt><dd>${esc(fmt(call.pending))}</dd>` : ''}</dl>`;
-    h += `<p><strong>Summary:</strong> ${r.status === 'Answered' ? 'Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ' + esc(r.med) + '. ' + (r.level === 'routine' ? 'Koi dikkat report nahi ki.' : 'Dhyan dene wali baat report hui.') : 'Check-in poora nahi hua. Yeh emergency ka sabut nahi hai.'}</p>`;
-    if (r.flagged) h += '<p class="note">Saathi could not understand some answers. Please call him.</p>';
+    const med = r.med === 'not reported' ? 'Not collected' : r.med;
+    const sym = r.symptoms.length ? r.symptoms.map(esc).join('; ') : 'Not collected';
+    const rd = r.readings.length ? r.readings.map(fmt).join(', ') : (ok ? 'No readings confirmed' : 'Not collected');
+    h += `<div class="grid3"><div class="card2"><div class="k">Medicine (self-reported)</div>${esc(med)}</div>
+      <div class="card2"><div class="k">Symptoms</div>${sym}</div>
+      <div class="card2"><div class="k">Confirmed readings</div>${esc(rd)}</div>
+      ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation</div>${esc(fmt(call.pending))}</div>` : ''}</div>`;
+    if (ok && r.med !== 'not reported') h += `<p><strong>Summary:</strong> Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ${esc(med)}. ${r.level === 'routine' ? (r.symptoms.length ? 'Koi dikkat report nahi ki.' : '') : 'Dhyan dene wali baat report hui.'}</p>`;
   }
-  if (S.alert && r.level === 'urgent' || (S.alert && !S.alert.resolvedAt)) h += alertHtml();
+  if (S.alert && (r.level === 'urgent' || !S.alert.resolvedAt)) h += alertHtml();
   box.innerHTML = h;
-  $('history').innerHTML = S.records.map(x => `<li>${clock(x.ts)}: ${esc(x.status)}, ${LABEL[x.level]}</li>`).join('');
+  $('history').innerHTML = S.records.map(x => `<li>${clock(x.ts)} · ${esc(x.status)} · ${LABEL[x.level]}</li>`).join('');
 }
 function alertHtml() {
   const a = S.alert; let h = '<div class="alertbox"><strong>Urgent alert sent to emergency contacts (simulated)</strong><br>Elder was told to seek medical help and call 112. Saathi cannot call an ambulance.';
@@ -197,7 +233,8 @@ $('dash').addEventListener('click', e => {
 });
 
 // ---------- wiring ----------
-function show(which) { ['idle', 'ring', 'incall'].forEach(id => $(id).classList.toggle('hidden', id !== which)); }
+const SUB = { idle: 'Aapka apna health companion', ring: 'Calling you... (simulated)', incall: 'On call (simulated)' };
+function show(which) { ['idle', 'ring', 'incall'].forEach(id => $(id).classList.toggle('hidden', id !== which)); $('callsub').textContent = SUB[which]; }
 function syncConsent() {
   S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; save();
   $('start').disabled = !S.consent.calls; renderDash();
@@ -214,6 +251,9 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
 $('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
-$('supportNote').textContent = SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available in this browser. You can type every reply.';
+$('supportNote').textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.') + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice found on this device, so Saathi will use the default voice.');
+if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);
-syncConsent(); show('idle');
+function setView(v) { document.body.dataset.view = v; $('tab-elder').setAttribute('aria-pressed', v === 'elder'); $('tab-family').setAttribute('aria-pressed', v === 'family'); if (v === 'family') renderDash(); }
+$('tab-elder').onclick = () => setView('elder'); $('tab-family').onclick = () => setView('family');
+syncConsent(); show('idle'); setView('elder');

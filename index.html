@@ -6,56 +6,69 @@
 <title>Saathi: simulated daily wellbeing call</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-view="elder">
 <header>
   <h1>Saathi</h1>
-  <p>Prototype. This is a simulated call in your browser, not a real phone call. All data is sample or self-reported.</p>
+  <p class="note">Prototype. The call is simulated in your browser. All data is sample or self-reported.</p>
+  <div class="tabs" role="group" aria-label="Choose a view">
+    <button id="tab-elder" aria-pressed="true">Elder view</button>
+    <button id="tab-family" aria-pressed="false">Family view</button>
+  </div>
 </header>
 <main>
-  <section class="panel" aria-labelledby="h-elder">
-    <h2 id="h-elder">Sharma ji's phone (elder screen)</h2>
-    <div id="consent">
-      <label><input type="checkbox" id="c-calls"> I agree to receive daily Saathi calls</label>
-      <label><input type="checkbox" id="c-share"> I agree to share my call details with my family</label>
-      <p class="note">Agreeing to calls does not mean agreeing to sharing. You can pause or withdraw any time.</p>
+  <section class="phone" aria-label="Sharma ji's phone (elder view)">
+    <div class="top">
+      <div id="avatar" class="avatar" aria-hidden="true">S</div>
+      <div class="who">Saathi</div>
+      <div class="sub" id="callsub">Aapka apna health companion</div>
     </div>
-    <div id="ring" class="hidden">
-      <p class="big">Saathi is calling (simulated)</p>
-      <div class="row">
-        <button id="answer" class="b-go">Answer</button>
-        <button id="decline" class="b-grey">Not now (Baad mein)</button>
+    <div id="idle" class="body">
+      <h2 class="hello">Namaste Sharma ji!</h2>
+      <p class="lead">Chaliye, aaj aapka haal-chaal poochte hain.</p>
+      <p class="note">A short daily conversation with Saathi.</p>
+      <button id="start" class="pill" disabled>Start today's call <span class="tag">Demo</span></button>
+      <p class="note" id="supportNote"></p>
+      <div id="consent" class="soft">
+        <strong>Before we begin</strong>
+        <label><input type="checkbox" id="c-calls"> Daily calls are on</label>
+        <label><input type="checkbox" id="c-share"> Family sharing is on</label>
+        <p class="note">Calls and sharing are separate choices. You can pause or stop sharing at any time.</p>
+      </div>
+      <details class="demo">
+        <summary>Demo controls</summary>
+        <p class="note">For presenting only. These simulate call outcomes a browser cannot detect.</p>
+        <div class="row wrap">
+          <button data-sim="Unanswered (no response)">No response</button>
+          <button data-sim="Phone switched off (simulated)">Phone switched off</button>
+          <button data-sim="Network failure (simulated)">Network failure</button>
+          <button id="reset" class="ghost">Reset all data</button>
+        </div>
+      </details>
+    </div>
+    <div id="ring" class="body hidden">
+      <div class="row spread">
+        <button id="decline" class="rb bad"><span class="c" aria-hidden="true">✕</span>Not now (Baad mein)</button>
+        <button id="answer" class="rb go"><span class="c" aria-hidden="true">✆</span>Answer</button>
       </div>
     </div>
-    <div id="incall" class="hidden">
+    <div id="incall" class="body hidden">
       <div id="chat" aria-live="polite"></div>
       <div id="mic" class="mic">Listening is off</div>
       <form id="typed" class="row">
         <input id="typedText" autocomplete="off" placeholder="Type here if speaking does not work" aria-label="Type your reply">
-        <button type="submit" class="b-go">Send</button>
+        <button type="submit" class="pill small">Send</button>
       </form>
-      <button id="end" class="b-end">End call</button>
+      <button id="end" class="endbtn">End call</button>
     </div>
-    <div id="idle">
-      <button id="start" class="b-go" disabled>Start a simulated call</button>
-      <p class="note" id="supportNote"></p>
-    </div>
-    <details class="demo">
-      <summary>Demo only: simulate call outcomes</summary>
-      <div class="row wrap">
-        <button data-sim="Unanswered (no response)">No response</button>
-        <button data-sim="Phone switched off (simulated)">Phone switched off</button>
-        <button data-sim="Network failure (simulated)">Network failure</button>
-        <button id="reset" class="b-grey">Reset all data</button>
-      </div>
-    </details>
   </section>
 
-  <section class="panel" aria-labelledby="h-fam">
-    <h2 id="h-fam">Family dashboard (Priya and Rohit)</h2>
-    <div id="dash"><p class="note">No calls yet. Start a simulated call.</p></div>
-    <h3>Recent calls</h3>
+  <section class="dashboard" aria-labelledby="h-fam">
+    <h2 id="h-fam">Sharma ji's daily wellbeing</h2>
+    <p class="note">Family view for Priya and Rohit</p>
+    <div id="dash"></div>
+    <h3>Recent activity</h3>
     <ul id="history"></ul>
-    <p class="note">Saathi cannot detect a fall or emergency if the elder cannot answer or speak. This is not a secure health-record system and gives no medical advice.</p>
+    <p class="note safety">Saathi cannot detect a fall or emergency if the elder cannot answer or speak. Self-reported information only. No medical advice. Not a secure health-record system.</p>
   </section>
 </main>
 <script src="app.js"></script>
