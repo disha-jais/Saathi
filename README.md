@@ -1,23 +1,52 @@
-# Saathi: a voice-first daily wellbeing call for elders (prototype)
+# Saathi 📞
+### A Voice-First Daily Wellbeing Call for Elders
 
-Healthcare access. A simulated daily call where an elder answers by speaking Hindi or Hinglish, and the family sees a careful summary with Routine, Attention or Urgent levels.
+❤️ Healthcare access, made simpler for elders.
 
-## Run it
-    docker compose up --build
-Open http://localhost:3000. No keys, no `.env` file and no backend are needed.
-(Or just open `index.html` in Chrome.)
+Saathi is a simulated daily wellbeing call that allows elders to respond naturally in Hindi or Hinglish. Their family can view a careful summary of their wellbeing, categorized into **Routine, Attention, or Urgent** levels.
 
-## Core flow
-1. Tick the consent boxes (calls and family sharing are separate).
-2. Start a simulated call, tap Answer.
-3. Say if you took your medicine, how you feel, and a reading such as "BP 150 over 95". Saathi reads it back; say "nahi, 140 over 95" to correct it. A reading is saved only after you confirm it.
-4. Read the family dashboard. Say "seene mein dard" to see the Urgent flow: one family member claims the alert, and it stays open until marked resolved.
+## 🚀 Run it
 
-## What is simulated
-Calls, notifications, the 2-minute backup timer and call outcomes (phone off, network failure). Speech uses the browser Web Speech API (`hi-IN`; Chrome works best). A typed fallback works at every step. Data is sample or self-reported and stored in `localStorage`; this is not a secure health-record system. Alert limits are illustrative, not medical advice.
+```bash
+docker compose up --build
+```
 
-## Safety rules built in
-Everything is self-reported. No diagnosis or medicine advice. A missed or declined call is never an emergency. Saathi never claims an ambulance was sent and cannot detect a fall if the elder cannot speak.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Environment variables
-None. Saathi needs no API keys and no `.env` file. `.env.example` is included only to show this.
+No API keys, `.env` file, or backend setup required.
+
+Alternatively, simply open `index.html` in Chrome.
+
+## 🔄 Core Flow
+
+1. **Give consent:** Tick the consent boxes. Call consent and family-sharing consent are separate.
+2. **Start a call:** Start a simulated call and tap Answer.
+3. **Talk to Saathi:** Share whether you took your medicine, how you're feeling, and a reading such as "BP 150 over 95".
+4. **Confirm readings:** Saathi reads the value back. You can correct it by saying "nahi, 140 over 95". A reading is saved only after confirmation.
+5. **Family dashboard:** View the daily wellbeing summary.
+6. **Urgent alerts:** Say "seene mein dard" to trigger the Urgent flow. One family member can claim the alert, which remains open until marked resolved.
+
+## 🧪 What is Simulated?
+
+- Calls, notifications, and call outcomes.
+- A 2-minute backup timer.
+- Phone-off and network-failure scenarios.
+- Speech recognition using the browser Web Speech API (`hi-IN`; Chrome works best).
+- Typed fallback available at every step.
+- Sample and self-reported data stored in `localStorage`.
+
+**Note:** This is a prototype, not a secure health-record system. Alert thresholds are illustrative and are not medical advice.
+
+## 🛡️ Safety Rules Built In
+
+- All information is self-reported.
+- No diagnosis or medication advice.
+- A missed or declined call is never treated as an emergency.
+- Saathi never claims that an ambulance has been sent.
+- Saathi cannot detect a fall or emergency if the elder is unable to speak.
+
+## ⚙️ Environment Variables
+
+None required.
+
+Saathi needs no API keys and no `.env` file. An `.env.example` file is included for reference only.
