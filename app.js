@@ -17,12 +17,15 @@ S.prefs = S.prefs || { size: 'normal', slow: false };
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable: demo still works */ } }
 const words = t => t.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
+const yes = t => /\b(haan|han|haa|yes|yeah|ok|okay|sahi|theek|thik|ji|le li|li hai|liya|le liya)\b/.test(t) || /हाँ|हां|हा |ले ली|ली है|लिया|सही|ठीक|जी/.test(t);
+const no = t => /\b(nahi|nahin|nai|no|nope|bhool)\b/.test(t) || /नहीं|नही|नहि|भूल/.test(t);
 const hasAny = (t, list) => list.some(k => t.includes(k));
 const hasWord = (t, list) => words(t).some(w => list.includes(w));
 const clock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 // ---------- parsing ----------
 function parseReading(t) {
+  t = t.replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));
   const nums = (t.match(/\d{2,3}/g) || []).map(Number);
   if (/sugar|शुगर|glucose/i.test(t) && nums.length) {
     const v = nums[0];
@@ -59,7 +62,7 @@ const DEVA = {
   'Ye number theek nahi lag raha.': 'ये नंबर ठीक नहीं लग रहा।', 'Phir se boliye.': 'फिर से बोलिए।',
   'Theek hai, sahi reading phir se bataiye.': 'ठीक है, सही रीडिंग फिर से बताइए।', 'Sahi hai?': 'सही है?',
   'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.': 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।',
-  'Aaj BP ya sugar check kiya?': 'आज बी पी या शुगर चेक किया?', 'Reading bataiye, ya nahi boliye.': 'रीडिंग बताइए, या नहीं बोलिए।'
+  'Aaj BP ya sugar check kiya?': 'आज बी पी या शुगर चेक किया?', 'Reading bataiye, jaise 150 over 95, ya nahi boliye.': 'रीडिंग बताइए, जैसे 150 ओवर 95, या नहीं बोलिए।'
 };
 function toDeva(p) {
   const m = p.match(/^Maine (.+) suna\.$/);
@@ -97,7 +100,7 @@ function startRec() {
   if (!call || !call.waiting || call.blocked) return;
   try { rec && rec.abort(); } catch (e) { /* ignore */ }
   const me = rec = new SR();
-  me.lang = LANG; me.interimResults = true; me.maxAlternatives = 1;
+  me.lang = (call && (call.step === 'reading' || call.step === 'confirm')) ? 'en-IN' : LANG; me.interimResults = true; me.maxAlternatives = 1;
   me.onresult = e => {
     if (!call) return;
     const r = e.results[e.results.length - 1], t = r[0].transcript;
@@ -161,8 +164,8 @@ function handle(raw) {
     return ask('Ye doctor se poochhna theek rahega. Ghar walon ko bata diya jayega. Ab batayiye.');
   }
   if (call.step === 'med') {
-    if (hasWord(t, NO) || /nahi|नहीं/.test(t)) call.med = 'missed (self-reported)';
-    else if (hasWord(t, YES)) call.med = 'taken (self-reported)';
+    if (no(t)) call.med = 'missed (self-reported)';
+    else if (yes(t)) call.med = 'taken (self-reported)';
     else return fail();
     call.fails = 0; call.step = 'feel';
     return ask('Tabiyat kaisi hai?');
@@ -173,11 +176,11 @@ function handle(raw) {
     else call.symptoms.push('No concern reported');
     call.fails = 0; call.step = 'reading';
     const pre = call.level === 'urgent' ? 'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye. ' : '';
-    return ask(pre + 'Aaj BP ya sugar check kiya? Reading bataiye, ya nahi boliye.');
+    return ask(pre + 'Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.');
   }
   if (call.step === 'reading') {
     const r = parseReading(t);
-    if (!r && (hasWord(t, NO) || /nahi|नहीं/.test(t))) return finish('Answered', false);
+    if (!r && (no(t))) return finish('Answered', false);
     if (!r) return fail();
     if (r.type === 'invalid') return ask('Ye number theek nahi lag raha. Phir se boliye.');
     call.pending = r; call.step = 'confirm'; call.fails = 0;
@@ -188,8 +191,8 @@ function handle(raw) {
     const r = parseReading(t);
     if (r && r.type === 'invalid') return ask('Ye number theek nahi lag raha. Phir se boliye.');
     if (r) { call.pending = r; return ask(`Maine ${fmt(r)} suna. Sahi hai?`); }
-    if (hasWord(t, NO) || /nahi|नहीं/.test(t)) return ask('Theek hai, sahi reading phir se bataiye.');
-    if (hasWord(t, YES)) {
+    if (no(t)) return ask('Theek hai, sahi reading phir se bataiye.');
+    if (yes(t)) {
       call.readings.push(call.pending); // saved as confirmed only now
       if (outOfRange(call.pending) && call.level === 'routine') call.level = 'attention';
       call.pending = null;
