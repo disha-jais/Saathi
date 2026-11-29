@@ -11,6 +11,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 let S = load() || { consent: { calls: false, share: false }, records: [], alert: null };
 let call = null, rec = null, silenceTimer = null;
+S.prefs = S.prefs || { size: 'normal', slow: false };
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable: demo still works */ } }
@@ -65,18 +66,18 @@ function toDeva(p) {
   return DEVA[p] || p; // Devanagari is read far more naturally by Hindi voices
 }
 function speak(text) {
-  addMsg('s', text);
+  addMsg('s', text); setMic('Saathi is speaking...', false);
   return new Promise(res => {
     if (!('speechSynthesis' in window)) return res();
     const av = $('avatar');
-    const done = () => { av.classList.remove('speaking'); res(); };
+    const done = () => { av.classList.remove('speaking'); $('wave').classList.remove('speaking'); res(); };
     try {
-      speechSynthesis.cancel(); av.classList.add('speaking');
+      speechSynthesis.cancel(); av.classList.add('speaking'); $('wave').classList.add('speaking');
       const parts = text.split(/(?<=[.?!])\s+/).map(toDeva);
       setTimeout(done, 15000); // never block the demo
       parts.forEach((p, i) => {
         const u = new SpeechSynthesisUtterance(p);
-        u.lang = 'hi-IN'; u.rate = 0.88; u.pitch = 1.05;
+        u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05;
         if (VOICE) u.voice = VOICE;
         if (i === parts.length - 1) { u.onend = done; u.onerror = done; }
         speechSynthesis.speak(u);
@@ -86,33 +87,51 @@ function speak(text) {
 }
 function listen() {
   if (!call) return;
-  clearTimeout(silenceTimer);
-  silenceTimer = setTimeout(onSilence, 8000);
+  call.waiting = true;
+  clearTimeout(silenceTimer); silenceTimer = setTimeout(onSilence, 8000);
   if (!SR) return setMic('Speech recognition is not supported here. Please type below.', false);
-  try {
-    rec = new SR(); rec.lang = 'hi-IN'; rec.interimResults = false; rec.maxAlternatives = 1;
-    rec.onresult = e => { clearTimeout(silenceTimer); handle(e.results[0][0].transcript); };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setMic('Microphone blocked. Please type below.', false); };
-    rec.onend = () => setMic('Listening is off', false);
-    rec.start(); setMic('Listening... speak now', true);
-  } catch (e) { setMic('Could not start the microphone. Please type below.', false); }
+  startRec();
 }
-function stopListening() { clearTimeout(silenceTimer); try { rec && rec.abort(); } catch (e) { /* ignore */ } setMic('Listening is off', false); }
-function setMic(msg, on) { $('mic').textContent = msg; $('mic').classList.toggle('on', on); }
-function addMsg(who, text) { const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; $('chat').appendChild(d); $('chat').scrollTop = 1e6; }
+function startRec() {
+  if (!call || !call.waiting || call.blocked) return;
+  try { rec && rec.abort(); } catch (e) { /* ignore */ }
+  const me = rec = new SR();
+  me.lang = 'hi-IN'; me.interimResults = false; me.maxAlternatives = 1;
+  me.onresult = e => { if (!call) return; call.waiting = false; clearTimeout(silenceTimer); handle(e.results[0][0].transcript); };
+  me.onerror = e => {
+    if (!call) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { call.blocked = true; setMic('Microphone blocked. Allow it in the browser, or type below.', false); }
+    if (e.error === 'network') { call.blocked = true; setMic('Chrome speech needs internet. Please type below.', false); }
+  };
+  me.onend = () => { // Chrome ends recognition after a few quiet seconds, so restart while we wait for a reply
+    if (me !== rec) return;
+    if (call && call.waiting && !call.blocked) setTimeout(startRec, 250); else if (!call || !call.blocked) setMic('Waiting', false);
+  };
+  try { me.start(); setMic('Listening... speak now', true); } catch (e) { setMic('Could not start the microphone. Tap to speak, or type below.', false); }
+}
+function stopListening() {
+  clearTimeout(silenceTimer);
+  if (call) call.waiting = false;
+  const old = rec; rec = null;
+  try { old && old.abort(); } catch (e) { /* ignore */ }
+  setMic('Listening is off', false);
+}
+function setMic(msg, on) { $('mic').textContent = msg; $('mic').classList.toggle('on', on); $('wave').classList.toggle('listening', on); }
+function addMsg(who, text) { $(who === 's' ? 'asked' : 'said').textContent = text; }
 
-async function ask(text) { await speak(text); listen(); }
+async function ask(text) { stopListening(); await speak(text); listen(); }
 function onSilence() {
   if (!call) return;
   call.silence++;
   if (call.silence >= 2) return finish('Unanswered (no response)', true);
   ask('Sharma ji, aap sun pa rahe hain?');
 }
+$('speakBtn').onclick = () => { if (!call) return; call.blocked = false; call.waiting = true; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } listen(); };
 
 // ---------- call flow ----------
 function startCall() {
   call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [] };
-  $('chat').innerHTML = ''; show('incall');
+  $('asked').textContent = ''; $('said').textContent = ''; show('incall');
   ask('Namaste Sharma ji! Main hoon Saathi. Aaj aapka din kaisa raha? Aapne dawai li?');
 }
 function fail() {
@@ -180,7 +199,7 @@ async function finish(status, silent) {
   show('idle');
 }
 function record(r) {
-  S.records.unshift(r); S.records = S.records.slice(0, 8);
+  S.records.unshift(r); S.records = S.records.slice(0, 30);
   if (r.level === 'urgent') S.alert = { ts: r.ts, claimedBy: null, claimedAt: null, resolvedBy: null, resolvedAt: null, deadline: r.ts + 120000 };
   save(); renderDash();
 }
@@ -190,6 +209,26 @@ const ICON = { routine: '✓', attention: '▲', urgent: '!', none: '○' };
 const LABEL = { routine: 'Routine', attention: 'Attention', urgent: 'Urgent', none: 'Not completed (not an emergency)' };
 function badge(l) { return `<span class="badge ${l}"><span aria-hidden="true">${ICON[l]}</span>${LABEL[l]}</span>`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const when = ts => new Date(ts).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function chart(b) {
+  if (b.length < 2) return '';
+  const W = 300, H = 90, x = i => 10 + i * (W - 20) / (b.length - 1), y = v => H - 8 - (v - 40) * (H - 16) / 160;
+  const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#193b36" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#25bfa9" stroke-width="2"/></svg><p class="note">Dark line: upper number. Teal line: lower number. mmHg. Confirmed readings only.</p>`;
+}
+function extras() {
+  const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5);
+  const done = wk.filter(x => x.status === 'Answered').length, dec = wk.filter(x => /declined/.test(x.status)).length;
+  const last = S.records.find(x => x.status === 'Answered');
+  const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
+  const bp = pts.filter(p => p.q.type === 'bp').slice(-8);
+  const al = S.alert, open = al && !al.resolvedAt;
+  let h = `<h3>This week</h3><p class="card2">${wk.length} check-in attempts: ${done} completed · ${dec} declined · ${wk.length - done - dec} not completed</p>`;
+  h += `<h3>Last completed check-in</h3><p class="card2">${last ? when(last.ts) : 'None yet'}</p>`;
+  h += `<h3>Family coordination</h3><p class="card2">Priya (daughter) and Rohit (son): ${open ? (al.claimedBy ? al.claimedBy + ' is responding since ' + clock(al.claimedAt) : 'waiting for someone to respond') : 'no active alert'}</p>`;
+  h += '<h3>Confirmed readings</h3>' + (pts.length ? chart(bp) + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</li>`).join('') + '</ul>' : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown here.</p>');
+  return h;
+}
 function renderDash() {
   const r = S.records[0], box = $('dash');
   if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; $('history').innerHTML = ''; return; }
@@ -212,6 +251,7 @@ function renderDash() {
     if (ok && r.med !== 'not reported') h += `<p><strong>Summary:</strong> Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ${esc(med)}. ${r.level === 'routine' ? (r.symptoms.length ? 'Koi dikkat report nahi ki.' : '') : 'Dhyan dene wali baat report hui.'}</p>`;
   }
   if (S.alert && (r.level === 'urgent' || !S.alert.resolvedAt)) h += alertHtml();
+  if (S.consent.share) h += extras();
   box.innerHTML = h;
   $('history').innerHTML = S.records.map(x => `<li>${clock(x.ts)} · ${esc(x.status)} · ${LABEL[x.level]}</li>`).join('');
 }
@@ -250,10 +290,13 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   if (!S.consent.calls) return alert('Tick the calls consent first.');
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
-$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
+$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
 $('supportNote').textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.') + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice found on this device, so Saathi will use the default voice.');
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);
 function setView(v) { document.body.dataset.view = v; $('tab-elder').setAttribute('aria-pressed', v === 'elder'); $('tab-family').setAttribute('aria-pressed', v === 'family'); if (v === 'family') renderDash(); }
 $('tab-elder').onclick = () => setView('elder'); $('tab-family').onclick = () => setView('family');
-syncConsent(); show('idle'); setView('elder');
+function applyPrefs() { document.body.dataset.size = S.prefs.size; $('p-size').value = S.prefs.size; $('p-speed').value = S.prefs.slow ? 'slow' : 'normal'; }
+$('p-size').onchange = () => { S.prefs.size = $('p-size').value; save(); applyPrefs(); };
+$('p-speed').onchange = () => { S.prefs.slow = $('p-speed').value === 'slow'; save(); };
+applyPrefs(); syncConsent(); show('idle'); setView('elder');
