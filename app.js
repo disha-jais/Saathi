@@ -11,8 +11,10 @@ let LANG = 'hi-IN';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 let S = load() || { consent: { calls: false, share: false }, records: [], alert: null };
-let call = null, rec = null, silenceTimer = null;
+let call = null, rec = null, silenceTimer = null, convoRef = null;
 S.prefs = S.prefs || { size: 'normal', slow: false };
+S.profile = S.profile || { conditions: '', meds: '', allergies: '', doctor: '', doctorPhone: '', limits: { sysHi: 160, diaHi: 100, sysLo: 90, diaLo: 60, sugarHi: 250, sugarLo: 70 } };
+Object.assign(LIMITS, S.profile.limits);
 S.sched = S.sched || { main: '09:00', eve: { on: false, t: '19:00' }, bed: { on: false, t: '21:30' }, fired: {} };
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
@@ -129,7 +131,7 @@ function stopListening() {
   setMic('Listening is off', false);
 }
 function setMic(msg, on) { $('mic').textContent = msg; $('mic').classList.toggle('on', on); $('wave').classList.toggle('listening', on); }
-function addMsg(who, text) { $(who === 's' ? 'asked' : 'said').textContent = text; }
+function addMsg(who, text) { $(who === 's' ? 'asked' : 'said').textContent = text; if (convoRef) convoRef.push({ w: who, t: text, ts: Date.now() }); }
 
 async function ask(text) { stopListening(); await speak(text); listen(); }
 function onSilence() {
@@ -143,7 +145,8 @@ $('speakBtn').onclick = () => { if (!call) return; call.blocked = false; call.wa
 // ---------- call flow ----------
 function startCall() {
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then(st => st.getTracks().forEach(t => t.stop())).catch(() => setMic('Microphone blocked. Allow it in the browser, or type below.', false));
-  call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [] };
+  call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [], convo: [] };
+  convoRef = call.convo;
   $('asked').textContent = ''; $('said').textContent = ''; show('incall');
   ask('Namaste Sharma ji! Main hoon Saathi. Aaj aapka din kaisa raha? Aapne dawai li?');
 }
@@ -208,11 +211,11 @@ async function finish(status, silent) {
   if (!silent && status === 'Answered') await speak('Kal phir baat karenge. Apna khayal rakhiye.');
   if (c.med === 'missed (self-reported)' && c.level === 'routine') c.level = 'attention';
   record({ ts: Date.now(), status, level: status === 'Answered' ? c.level : 'none', med: c.med || 'not reported',
-    symptoms: c.symptoms, readings: c.readings, awaiting: c.pending, flagged: c.flagged, notes: c.notes });
-  show('idle');
+    symptoms: c.symptoms, readings: c.readings, awaiting: c.pending, flagged: c.flagged, notes: c.notes, convo: c.convo });
+  convoRef = null; show('idle');
 }
 function record(r) {
-  S.records.unshift(r); S.records = S.records.slice(0, 30);
+  S.records.unshift(r); S.records = S.records.slice(0, 200);
   if (r.level === 'urgent') S.alert = { ts: r.ts, claimedBy: null, claimedAt: null, resolvedBy: null, resolvedAt: null, deadline: r.ts + 120000 };
   save(); renderDash();
 }
@@ -228,6 +231,45 @@ function chart(b) {
   const W = 300, H = 90, x = i => 10 + i * (W - 20) / (b.length - 1), y = v => H - 8 - (v - 40) * (H - 16) / 160;
   const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#193b36" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#25bfa9" stroke-width="2"/></svg><p class="note">Dark line: upper number. Teal line: lower number. mmHg. Confirmed readings only.</p>`;
+}
+const convoHtml = x => (x.convo && x.convo.length)
+  ? '<div class="convo">' + x.convo.map(m => `<p class="${m.w}"><span class="k">${m.w === 's' ? 'Saathi asked' : 'Papa replied'} · ${clock(m.ts)}</span>${esc(m.t)}</p>`).join('') + '<p class="note">This is the text Saathi heard. It can contain speech-recognition errors.</p></div>'
+  : '<p class="note">No conversation recorded.</p>';
+const dayOf = ts => new Date(ts).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const medOf = x => /missed/.test(x.med) ? 'Missed' : /taken/.test(x.med) ? 'Taken' : 'Not collected';
+const symOf = x => { const real = x.symptoms.filter(s => s !== 'No concern reported'); return !x.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') : 'No symptoms or concerns reported'; };
+const recDetail = x => `<p><b>Medicine:</b> ${medOf(x)} (self-reported)<br><b>Symptoms:</b> ${symOf(x)}<br><b>Confirmed readings:</b> ${x.readings.length ? x.readings.map(q => esc(fmt(q))).join(', ') : 'None'}</p>` + convoHtml(x);
+function doctorText() {
+  const p = S.profile, L = ['Self-reported check-in log from Saathi (prototype, sample data). Not a medical record.'];
+  if (p.conditions) L.push('Conditions (entered by family): ' + p.conditions);
+  if (p.meds) L.push('Medicines (entered by family): ' + p.meds);
+  S.records.slice().reverse().forEach(x => L.push(`${dayOf(x.ts)} ${clock(x.ts)} | ${x.status} | medicine: ${medOf(x)} | symptoms: ${x.symptoms.length ? x.symptoms.join('; ') : 'not collected'} | confirmed readings: ${x.readings.length ? x.readings.map(fmt).join(', ') : 'none'}`));
+  return L.join('\n');
+}
+function renderHistory() {
+  const box = $('histBody');
+  if (!S.consent.share) { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
+  if (!S.records.length) { box.innerHTML = '<p class="note">No check-ins yet.</p>'; return; }
+  const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
+  let h = '<h3>Confirmed readings</h3>' + (pts.length
+    ? chart(pts.filter(p => p.q.type === 'bp').slice(-14)) + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th></tr></thead><tbody>' + pts.slice().reverse().map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</td></tr>`).join('') + '</tbody></table>'
+    : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown.</p>');
+  const days = {}; S.records.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
+  h += '<h3>Check-ins by day</h3>' + Object.keys(days).map(d => `<h4>${d}</h4><ul>` + days[d].map(x => `<li><details><summary>${clock(x.ts)} · ${esc(x.status)}${x.status === 'Answered' ? ' · ' + LABEL[x.level] : ''}</summary>${recDetail(x)}</details></li>`).join('') + '</ul>').join('');
+  h += '<h3>Share with a doctor</h3><button id="copyDoc">Copy summary for doctor</button><p class="note">Share only with Sharma ji\'s consent. This is a self-reported log, not a medical record.</p>';
+  box.innerHTML = h;
+  $('copyDoc').onclick = () => { const t = doctorText(); navigator.clipboard.writeText(t).then(() => { $('copyDoc').textContent = 'Copied'; }, () => prompt('Copy this text:', t)); };
+}
+function renderProfile() {
+  const p = S.profile, f = (id, label, val, ph) => `<label class="fld">${label}<textarea id="${id}" rows="2" placeholder="${ph}">${esc(val)}</textarea></label>`;
+  $('profBody').innerHTML = '<p class="soft2">Entered by the family. Not verified by a doctor. Only add what Sharma ji has agreed to share. Not a secure health-record system.</p>'
+    + f('pf-cond', 'Health conditions', p.conditions, 'e.g. high blood pressure, diabetes') + f('pf-meds', 'Regular medicines (name, dose, time)', p.meds, 'e.g. Amlodipine 5 mg, morning') + f('pf-all', 'Allergies', p.allergies, '')
+    + `<label class="fld">Doctor's name<input id="pf-doc" value="${esc(p.doctor)}"></label><label class="fld">Doctor's phone<input id="pf-ph" value="${esc(p.doctorPhone)}" inputmode="tel"></label>`
+    + '<h3>Alert limits</h3><p class="note">Illustrative values that flag a reading as Attention. Ask Sharma ji\'s doctor before changing them. Not medical advice.</p><div class="lims">'
+    + [['sysHi', 'Upper BP number: high above'], ['diaHi', 'Lower BP number: high above'], ['sysLo', 'Upper BP number: low below'], ['diaLo', 'Lower BP number: low below'], ['sugarHi', 'Sugar: high above (mg/dL)'], ['sugarLo', 'Sugar: low below (mg/dL)']].map(([k, l]) => `<label class="fld">${l}<input type="number" id="lim-${k}" value="${p.limits[k]}"></label>`).join('') + '</div>';
+  const map = { 'pf-cond': 'conditions', 'pf-meds': 'meds', 'pf-all': 'allergies', 'pf-doc': 'doctor', 'pf-ph': 'doctorPhone' };
+  Object.keys(map).forEach(id => { $(id).onchange = () => { S.profile[map[id]] = $(id).value; save(); }; });
+  Object.keys(p.limits).forEach(k => { $('lim-' + k).onchange = () => { const v = +$('lim-' + k).value; if (v > 0 && v < 1000) { S.profile.limits[k] = v; Object.assign(LIMITS, S.profile.limits); save(); } }; });
 }
 function ago(ts) {
   const m = Math.round((Date.now() - ts) / 60000);
@@ -257,7 +299,7 @@ function glance(r) { // the 5-second view: what Papa reported, when he last spok
 function renderDash() {
   const hr = new Date().getHours();
   $('h-fam').textContent = `Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}, Priya`;
-  $('history').innerHTML = S.records.slice(0, 6).map(x => `<li>${when(x.ts)} · ${esc(x.status)}${x.status === 'Answered' ? ' · ' + LABEL[x.level] : ''}</li>`).join('') || '<li class="note">No activity yet.</li>';
+  $('history').innerHTML = S.records.slice(0, 6).map(x => x.status === 'Answered' ? `<li><details><summary>${when(x.ts)} · Answered · ${LABEL[x.level]}</summary>${convoHtml(x)}</details></li>` : `<li>${when(x.ts)} · ${esc(x.status)}</li>`).join('') || '<li class="note">No activity yet.</li>';
   const r = S.records[0], box = $('dash');
   if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; return; }
   if (!S.consent.share && r.level !== 'urgent') { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
@@ -277,7 +319,7 @@ function renderDash() {
     <div class="card2"><div class="k">Symptoms</div><div class="metric">${sym}</div>${r.symptoms.length ? '<span class="tag">Reported by Papa</span>' : ''}</div>
     <div class="card2"><div class="k">Confirmed readings</div><div class="metric">${rd}</div>${r.readings.length ? '' : '<p class="note">No BP or sugar readings have been confirmed.</p>'}</div>
     ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation</div><div class="metric">${esc(fmt(call.pending))}</div></div>` : ''}</div>`;
-  if (ok && med !== 'Not collected') h += `<details class="card2"><summary>Call summary</summary><p>Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ${med}. ${r.level === 'routine' && r.symptoms.length ? 'Koi dikkat report nahi ki.' : r.level !== 'routine' ? 'Dhyan dene wali baat report hui.' : ''}</p>${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}</details>`;
+  if (ok) h += `<details class="card2"><summary>Call summary and conversation</summary>${med !== 'Not collected' ? '<p>Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ' + med + '. ' + (r.level === 'routine' && r.symptoms.length ? 'Koi dikkat report nahi ki.' : r.level !== 'routine' ? 'Dhyan dene wali baat report hui.' : '') + '</p>' : ''}${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}${convoHtml(r)}</details>`;
   const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5);
   const days = new Set(wk.filter(x => x.status === 'Answered').map(x => new Date(x.ts).toDateString())).size;
   const done = wk.filter(x => x.status === 'Answered').length, dec = wk.filter(x => /declined/.test(x.status)).length;
@@ -323,12 +365,18 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   if (!S.consent.calls) return alert('Tick the calls consent first.');
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
-$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
+$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched, profile: S.profile }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
 $('supportNote').textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.') + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice found on this device, so Saathi will use the default voice.');
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);
-function setView(v) { document.body.dataset.view = v; $('tab-elder').setAttribute('aria-pressed', v === 'elder'); $('tab-family').setAttribute('aria-pressed', v === 'family'); if (v === 'family') renderDash(); }
-$('tab-elder').onclick = () => setView('elder'); $('tab-family').onclick = () => setView('family');
+function setView(v) {
+  document.body.dataset.view = v;
+  ['elder', 'family', 'history', 'profile'].forEach(k => $('tab-' + k).setAttribute('aria-pressed', k === v));
+  if (v === 'family') { renderDash(); applySched(); }
+  if (v === 'history') renderHistory();
+  if (v === 'profile') renderProfile();
+}
+['elder', 'family', 'history', 'profile'].forEach(k => { $('tab-' + k).onclick = () => setView(k); });
 function applyPrefs() { document.body.dataset.size = S.prefs.size; $('p-size').value = S.prefs.size; $('p-speed').value = S.prefs.slow ? 'slow' : 'normal'; }
 $('p-size').onchange = () => { S.prefs.size = $('p-size').value; save(); applyPrefs(); };
 $('p-speed').onchange = () => { S.prefs.slow = $('p-speed').value === 'slow'; save(); };
@@ -339,9 +387,19 @@ function nextCall() {
   const later = t.find(x => mins(x) > cur);
   return later ? 'today at ' + t12(later) : 'tomorrow at ' + t12(t[0]);
 }
+function slotStatus(t) { // status of today's scheduled check-in at time t
+  const d = new Date(), at = ts => { const [h, m] = ts.split(':').map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime(); };
+  const all = times(), i = all.indexOf(t), start = at(t), end = i < all.length - 1 ? at(all[i + 1]) : start + 864e5;
+  if (Date.now() < start) return 'Upcoming';
+  const recs = S.records.filter(x => x.ts >= start && x.ts < end);
+  return recs.some(x => x.status === 'Answered') ? 'Completed' : recs.length ? 'Not completed' : 'Due: no call yet';
+}
 function applySched() {
   $('t-main').value = S.sched.main; $('x-eve').checked = S.sched.eve.on; $('t-eve').value = S.sched.eve.t; $('x-bed').checked = S.sched.bed.on; $('t-bed').value = S.sched.bed.t;
-  const txt = S.consent.calls ? 'Next call: ' + nextCall() : 'Calls are paused';
+  const sl = times().map(t => ({ t, st: slotStatus(t) }));
+  $('slots').innerHTML = sl.map(x => `<li>${t12(x.t)}: ${x.st}</li>`).join('');
+  const due = sl.find(x => x.st === 'Due: no call yet');
+  const txt = !S.consent.calls ? 'Calls are paused' : due ? `Your ${t12(due.t)} check-in is waiting. Tap Start today's call.` : 'Next call: ' + nextCall();
   $('nextcall').textContent = txt; $('nextline').textContent = txt;
 }
 function schedChanged() {
