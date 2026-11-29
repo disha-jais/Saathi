@@ -26,6 +26,7 @@
       <h2 class="hello">Namaste Sharma ji!</h2>
       <p class="lead">Chaliye, aaj aapka haal-chaal poochte hain.</p>
       <p class="note">A short daily conversation with Saathi.</p>
+      <p class="note" id="nextline"></p>
       <button id="start" class="pill" disabled>Start today's call <span class="tag">Demo</span></button>
       <p class="note" id="supportNote"></p>
       <div id="consent" class="soft">
@@ -71,11 +72,19 @@
   </section>
 
   <section class="dashboard" aria-labelledby="h-fam">
-    <h2 id="h-fam">Sharma ji's daily wellbeing</h2>
-    <p class="note">Family view for Priya and Rohit</p>
+    <h2 id="h-fam">Good evening, Priya</h2>
+    <p class="note">Sharma ji's wellbeing overview</p>
     <div id="dash"></div>
     <h3>Recent activity</h3>
     <ul id="history"></ul>
+    <h3>Call schedule</h3>
+    <div class="card2">
+      <label class="set">Daily call time <input type="time" id="t-main" value="09:00"></label>
+      <label class="set"><span><input type="checkbox" id="x-eve"> Evening check-in</span><input type="time" id="t-eve" value="19:00"></label>
+      <label class="set"><span><input type="checkbox" id="x-bed"> Bedtime check-in</span><input type="time" id="t-bed" value="21:30"></label>
+      <p class="note" id="nextcall"></p>
+      <p class="note">One daily call is the default. Evening and bedtime are optional. In this demo, calls ring only while this page is open.</p>
+    </div>
     <p class="note safety">Saathi cannot detect a fall or emergency if the elder cannot answer or speak. Self-reported information only. No medical advice. Not a secure health-record system.</p>
   </section>
 </main>

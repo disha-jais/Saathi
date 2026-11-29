@@ -13,6 +13,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let S = load() || { consent: { calls: false, share: false }, records: [], alert: null };
 let call = null, rec = null, silenceTimer = null;
 S.prefs = S.prefs || { size: 'normal', slow: false };
+S.sched = S.sched || { main: '09:00', eve: { on: false, t: '19:00' }, bed: { on: false, t: '21:30' }, fired: {} };
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable: demo still works */ } }
@@ -228,47 +229,67 @@ function chart(b) {
   const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#193b36" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#25bfa9" stroke-width="2"/></svg><p class="note">Dark line: upper number. Teal line: lower number. mmHg. Confirmed readings only.</p>`;
 }
-function extras() {
-  const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5);
-  const done = wk.filter(x => x.status === 'Answered').length, dec = wk.filter(x => /declined/.test(x.status)).length;
-  const last = S.records.find(x => x.status === 'Answered');
-  const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
-  const bp = pts.filter(p => p.q.type === 'bp').slice(-8);
-  const al = S.alert, open = al && !al.resolvedAt;
-  let h = `<h3>This week</h3><p class="card2">${wk.length} check-in attempts: ${done} completed · ${dec} declined · ${wk.length - done - dec} not completed</p>`;
-  h += `<h3>Last completed check-in</h3><p class="card2">${last ? when(last.ts) : 'None yet'}</p>`;
-  h += `<h3>Family coordination</h3><p class="card2">Priya (daughter) and Rohit (son): ${open ? (al.claimedBy ? al.claimedBy + ' is responding since ' + clock(al.claimedAt) : 'waiting for someone to respond') : 'no active alert'}</p>`;
-  h += '<h3>Confirmed readings</h3>' + (pts.length ? chart(bp) + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</li>`).join('') + '</ul>' : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown here.</p>');
-  return h;
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60);
+  return h < 24 ? h + ' h ago' : Math.round(h / 24) + ' d ago';
+}
+function glance(r) { // the 5-second view: what Papa reported, when he last spoke, does anyone need to respond
+  const last = S.records.find(x => x.status === 'Answered'), open = S.alert && !S.alert.resolvedAt;
+  let said = 'Nothing reported yet';
+  if (last) {
+    const p = [], real = last.symptoms.filter(x => x !== 'No concern reported');
+    if (/taken/.test(last.med)) p.push('medicine taken'); else if (/missed/.test(last.med)) p.push('medicine missed');
+    if (real.length) p.push(real.join('; ')); else if (last.symptoms.length) p.push('no concerns reported');
+    if (last.readings.length) p.push(last.readings.map(fmt).join(', ') + ' (confirmed)');
+    said = p.join(' · ') || 'Call answered, nothing collected';
+  }
+  let need = 'No open alert', cls = 'routine';
+  if (open) { cls = 'urgent'; need = S.alert.claimedBy ? S.alert.claimedBy + ' is responding' : 'Yes: please check on Papa now'; }
+  else if (r.level === 'attention') { cls = 'attention'; need = 'Worth a call: something was reported'; }
+  else if (r.status !== 'Answered') { cls = 'none'; need = 'Check-in not completed. Not an alert, but consider calling.'; }
+  return `<div class="glance ${cls}"><div class="g"><span class="k">Papa reported</span><span class="gv">${esc(said)} <span class="tag">Self-reported</span></span></div>
+    <div class="g"><span class="k">Last spoke</span><span class="gv">${last ? when(last.ts) + ' (' + ago(last.ts) + ')' : 'No completed check-in yet'}</span></div>
+    <div class="g"><span class="k">Does anyone need to respond?</span><span class="gv big2">${esc(need)}</span></div></div>`;
 }
 function renderDash() {
+  const hr = new Date().getHours();
+  $('h-fam').textContent = `Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}, Priya`;
+  $('history').innerHTML = S.records.slice(0, 6).map(x => `<li>${when(x.ts)} · ${esc(x.status)}${x.status === 'Answered' ? ' · ' + LABEL[x.level] : ''}</li>`).join('') || '<li class="note">No activity yet.</li>';
   const r = S.records[0], box = $('dash');
-  if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; $('history').innerHTML = ''; return; }
-  const ok = r.status === 'Answered';
-  let h = `<div class="status ${r.level}"><div class="k">Today's check-in</div><div class="big">${ok ? 'Completed' : 'Not completed'}</div>
-    <div class="note">${clock(r.ts)} · Simulated call · ${esc(r.status)}</div><p>${badge(r.level)}</p>`;
-  h += ok ? (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
+  if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; return; }
+  if (!S.consent.share && r.level !== 'urgent') { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
+  const ok = r.status === 'Answered', today = new Date(r.ts).toDateString() === new Date().toDateString();
+  let h = glance(r);
+  if (S.alert && !S.alert.resolvedAt) h += alertHtml();
+  h += `<div class="status ${r.level}"><div class="k">${today ? "Today's check-in" : 'Latest check-in'}</div><div class="big">${ok ? 'Completed' : 'Not completed'}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + when(r.ts)} · ${esc(r.status)}</div><p>${badge(r.level)}</p>`;
+  h += ok ? '<p>Papa answered the check-in. This reflects what he reported during the conversation, not an independent health assessment.</p>' + (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
           : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
   h += '</div>';
-  if (!S.consent.share && r.level !== 'urgent') {
-    h += '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>';
-  } else {
-    const med = r.med === 'not reported' ? 'Not collected' : r.med;
-    const sym = r.symptoms.length ? r.symptoms.map(esc).join('; ') : 'Not collected';
-    const rd = r.readings.length ? r.readings.map(fmt).join(', ') : (ok ? 'No readings confirmed' : 'Not collected');
-    h += `<div class="grid3"><div class="card2"><div class="k">Medicine (self-reported)</div>${esc(med)}</div>
-      <div class="card2"><div class="k">Symptoms</div>${sym}</div>
-      <div class="card2"><div class="k">Confirmed readings</div>${esc(rd)}</div>
-      ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation</div>${esc(fmt(call.pending))}</div>` : ''}</div>`;
-    if (ok && r.med !== 'not reported') h += `<p><strong>Summary:</strong> Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ${esc(med)}. ${r.level === 'routine' ? (r.symptoms.length ? 'Koi dikkat report nahi ki.' : '') : 'Dhyan dene wali baat report hui.'}</p>`;
-  }
-  if (S.alert && (r.level === 'urgent' || !S.alert.resolvedAt)) h += alertHtml();
-  if (S.consent.share) h += extras();
+  const med = /missed/.test(r.med) ? 'Missed' : /taken/.test(r.med) ? 'Taken' : 'Not collected';
+  const real = r.symptoms.filter(x => x !== 'No concern reported');
+  const sym = !r.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') : 'No symptoms or concerns reported';
+  const rd = r.readings.length ? r.readings.map(x => esc(fmt(x))).join(', ') : 'No readings yet';
+  h += `<h3>Today's update</h3><div class="grid3">
+    <div class="card2"><div class="k">Medicine</div><div class="metric">${med}</div>${med === 'Not collected' ? '' : '<span class="tag">Self-reported</span>'}</div>
+    <div class="card2"><div class="k">Symptoms</div><div class="metric">${sym}</div>${r.symptoms.length ? '<span class="tag">Reported by Papa</span>' : ''}</div>
+    <div class="card2"><div class="k">Confirmed readings</div><div class="metric">${rd}</div>${r.readings.length ? '' : '<p class="note">No BP or sugar readings have been confirmed.</p>'}</div>
+    ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation</div><div class="metric">${esc(fmt(call.pending))}</div></div>` : ''}</div>`;
+  if (ok && med !== 'Not collected') h += `<details class="card2"><summary>Call summary</summary><p>Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ${med}. ${r.level === 'routine' && r.symptoms.length ? 'Koi dikkat report nahi ki.' : r.level !== 'routine' ? 'Dhyan dene wali baat report hui.' : ''}</p>${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}</details>`;
+  const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5);
+  const days = new Set(wk.filter(x => x.status === 'Answered').map(x => new Date(x.ts).toDateString())).size;
+  const done = wk.filter(x => x.status === 'Answered').length, dec = wk.filter(x => /declined/.test(x.status)).length;
+  const last = S.records.find(x => x.status === 'Answered');
+  h += `<h3>This week</h3><div class="card2"><div class="metric">${days} of 7 days with a completed check-in</div><p class="note">${wk.length} attempts: ${done} completed · ${dec} declined · ${wk.length - done - dec} not completed. Several attempts on one day count as one day.</p><p class="note">Last completed check-in: ${last ? when(last.ts) : 'None yet'}</p></div>`;
+  const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
+  if (pts.length) h += '<h3>Reading history</h3><div class="card2">' + chart(pts.filter(p => p.q.type === 'bp').slice(-8)) + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</li>`).join('') + '</ul></div>';
+  h += `<h3>Family coordination</h3><div class="card2"><div class="chips"><span class="chip"><b>Priya</b> · Daughter</span><span class="chip"><b>Rohit</b> · Son</span></div>${S.alert ? (S.alert.resolvedAt ? alertHtml() : '<p class="note">Alert open. See the top of this page.</p>') : '<p class="note">No active alert.</p>'}</div>`;
   box.innerHTML = h;
-  $('history').innerHTML = S.records.map(x => `<li>${clock(x.ts)} · ${esc(x.status)} · ${LABEL[x.level]}</li>`).join('');
 }
 function alertHtml() {
-  const a = S.alert; let h = '<div class="alertbox"><strong>Urgent alert sent to emergency contacts (simulated)</strong><br>Elder was told to seek medical help and call 112. Saathi cannot call an ambulance.';
+  const a = S.alert; let h = '<div class="alertbox"><strong>Urgent alert, raised ' + clock(a.ts) + ' (simulated)</strong><br>Elder was told to seek medical help and call 112. Saathi cannot call an ambulance.';
   if (a.resolvedAt) return h + `<br>Resolved by ${a.resolvedBy} at ${clock(a.resolvedAt)}.</div>`;
   if (a.claimedBy) h += `<br>${a.claimedBy} is responding since ${clock(a.claimedAt)}. Acknowledged does not mean resolved.<div class="row wrap"><button data-resolve="1">Mark resolved</button></div>`;
   else {
@@ -288,7 +309,7 @@ $('dash').addEventListener('click', e => {
 const SUB = { idle: 'Aapka apna health companion', ring: 'Calling you... (simulated)', incall: 'On call (simulated)' };
 function show(which) { ['idle', 'ring', 'incall'].forEach(id => $(id).classList.toggle('hidden', id !== which)); $('callsub').textContent = SUB[which]; }
 function syncConsent() {
-  S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; save();
+  S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; save(); if ($('nextcall')) applySched();
   $('start').disabled = !S.consent.calls; renderDash();
 }
 $('c-calls').checked = S.consent.calls; $('c-share').checked = S.consent.share;
@@ -302,7 +323,7 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   if (!S.consent.calls) return alert('Tick the calls consent first.');
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
-$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
+$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
 $('supportNote').textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.') + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice found on this device, so Saathi will use the default voice.');
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);
@@ -311,4 +332,27 @@ $('tab-elder').onclick = () => setView('elder'); $('tab-family').onclick = () =>
 function applyPrefs() { document.body.dataset.size = S.prefs.size; $('p-size').value = S.prefs.size; $('p-speed').value = S.prefs.slow ? 'slow' : 'normal'; }
 $('p-size').onchange = () => { S.prefs.size = $('p-size').value; save(); applyPrefs(); };
 $('p-speed').onchange = () => { S.prefs.slow = $('p-speed').value === 'slow'; save(); };
-applyPrefs(); syncConsent(); show('idle'); setView('elder');
+const times = () => [S.sched.main].concat(S.sched.eve.on ? [S.sched.eve.t] : [], S.sched.bed.on ? [S.sched.bed.t] : []).sort();
+const t12 = x => { const [h, m] = x.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+function nextCall() {
+  const d = new Date(), cur = d.getHours() * 60 + d.getMinutes(), mins = x => +x.slice(0, 2) * 60 + +x.slice(3, 5), t = times();
+  const later = t.find(x => mins(x) > cur);
+  return later ? 'today at ' + t12(later) : 'tomorrow at ' + t12(t[0]);
+}
+function applySched() {
+  $('t-main').value = S.sched.main; $('x-eve').checked = S.sched.eve.on; $('t-eve').value = S.sched.eve.t; $('x-bed').checked = S.sched.bed.on; $('t-bed').value = S.sched.bed.t;
+  const txt = S.consent.calls ? 'Next call: ' + nextCall() : 'Calls are paused';
+  $('nextcall').textContent = txt; $('nextline').textContent = txt;
+}
+function schedChanged() {
+  S.sched.main = $('t-main').value || '09:00'; S.sched.eve = { on: $('x-eve').checked, t: $('t-eve').value || '19:00' }; S.sched.bed = { on: $('x-bed').checked, t: $('t-bed').value || '21:30' };
+  save(); applySched();
+}
+['t-main', 'x-eve', 't-eve', 'x-bed', 't-bed'].forEach(id => $(id).onchange = schedChanged);
+setInterval(() => { // demo: a scheduled call rings while this page is open and calls are consented
+  applySched();
+  if (call || !S.consent.calls) return;
+  const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), key = d.toDateString() + ' ' + hm;
+  if (times().includes(hm) && !S.sched.fired[key]) { S.sched.fired[key] = 1; save(); setView('elder'); show('ring'); }
+}, 15000);
+applyPrefs(); applySched(); syncConsent(); show('idle'); setView('elder');
