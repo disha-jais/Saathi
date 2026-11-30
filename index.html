@@ -10,6 +10,7 @@
 <header>
   <h1>Saathi</h1>
   <p class="note">Prototype. The call is simulated in your browser. All data is sample or self-reported.</p>
+  <p class="note" style="margin:10px 0 0">Prototype views for the demo. Sharma ji only uses Elder view.</p>
   <div class="tabs" role="group" aria-label="Choose a view">
     <button id="tab-elder" aria-pressed="true">Elder view</button>
     <button id="tab-family" aria-pressed="false">Family view</button>
@@ -31,6 +32,12 @@
       <p class="note" id="nextline"></p>
       <button id="start" class="pill" disabled>Start today's call <span class="tag">Demo</span></button>
       <p class="note" id="supportNote"></p>
+      <div class="soft helpbox">
+        <strong>Need help, Sharma ji?</strong>
+        <p class="note">Tap here if you want to tell your family something.</p>
+        <button id="helpBtn" class="pill small">Talk to Saathi</button>
+        <p class="note">This is not an emergency service. For urgent help, call 112.</p>
+      </div>
       <div id="consent" class="soft">
         <strong>Before we begin</strong>
         <label><input type="checkbox" id="c-calls"> Daily calls are on</label>
@@ -54,6 +61,7 @@
         </div>
       </details>
     </div>
+    <div id="done" class="body hidden"><div id="donebody"></div></div>
     <div id="ring" class="body hidden">
       <div class="row spread">
         <button id="decline" class="rb bad"><span class="c" aria-hidden="true">✕</span>Not now (Baad mein)</button>
@@ -61,11 +69,12 @@
       </div>
     </div>
     <div id="incall" class="body hidden">
+      <div id="timer" class="timer">Call connected · 00:00</div>
       <div id="wave" class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="mic" class="mic">Listening is off</div>
       <div class="k">Saathi asked</div><p id="asked" class="said" aria-live="polite"></p>
       <div class="k">You said</div><p id="said" class="said"></p>
-      <div class="row wrap"><button type="button" id="speakBtn">Tap to speak</button><button type="button" id="replay">Hear again</button></div>
+      <div class="row wrap"><button type="button" id="speakBtn">Tap to speak</button><button type="button" id="replay">Repeat question</button></div>
       <form id="typed" class="row">
         <input id="typedText" autocomplete="off" placeholder="Type here if speaking does not work" aria-label="Type your reply">
         <button type="submit" class="pill small">Send</button>

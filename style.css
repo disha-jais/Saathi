@@ -104,3 +104,7 @@ body{background:var(--bg)}
 .phone,.dashboard{box-shadow:0 6px 18px rgba(80,60,30,.10)}
 
 audio{width:100%;margin:6px 0}.aud{margin:8px 0}
+
+.timer{text-align:center;font-weight:600;color:var(--grey);margin-bottom:4px}
+.helpbox{margin-top:16px}.helpbox .pill{width:100%;margin-top:6px}
+#donebody dl{margin:12px 0}

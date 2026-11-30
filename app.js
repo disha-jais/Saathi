@@ -11,6 +11,7 @@ let LANG = 'hi-IN';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 let S = load() || { consent: { calls: false, share: false }, records: [], alert: null };
+let timerId = null;
 let call = null, rec = null, silenceTimer = null, convoRef = null;
 S.prefs = S.prefs || { size: 'normal', slow: false };
 S.profile = S.profile || { conditions: '', meds: '', allergies: '', doctor: '', doctorPhone: '', limits: { sysHi: 160, diaHi: 100, sysLo: 90, diaLo: 60, sugarHi: 250, sugarLo: 70 } };
@@ -48,11 +49,12 @@ document.addEventListener('click', async e => {
 });
 const words = t => t.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
 const UNWELL = /(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन/i;
+const FINE = /\b(theek|thik|achha|accha|badhiya|mast|fine|good|ok|okay|alright)\b|ठीक|अच्छा|बढ़िया|मस्त/i;
 const yes = t => /\b(haan|han|haa|yes|yeah|ok|okay|sahi|theek|thik|ji|le li|li hai|liya|le liya)\b/.test(t) || /हाँ|हां|हा |ले ली|ली है|लिया|सही|ठीक|जी/.test(t);
 const no = t => /\b(nahi|nahin|nai|nhi|no|nope|bhool)\b/.test(t) || /नहीं|नही|नहि|भूल/.test(t);
 const hasAny = (t, list) => list.some(k => t.includes(k));
 const hasWord = (t, list) => words(t).some(w => list.includes(w));
-const clock = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const clock = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
 // ---------- parsing ----------
 function parseReading(t) {
@@ -75,15 +77,17 @@ function outOfRange(r) {
 }
 
 // ---------- speech ----------
-let VOICE = null;
+let VOICE = null, VOICE_EN = null;
 function pickVoice() {
   if (!('speechSynthesis' in window)) return;
   const vs = speechSynthesis.getVoices().filter(v => /^hi/i.test(v.lang));
   VOICE = vs.find(v => v.localService && /swara|lekha|kalpana|neerja/i.test(v.name)) || vs.find(v => /google/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
+  VOICE_EN = speechSynthesis.getVoices().find(v => /^en-IN/i.test(v.lang)) || null;
+  updateSupport();
 }
 if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); }
 const DEVA = {
-  'Namaste Sharma ji!': 'नमस्ते शर्मा जी!', 'Main hoon Saathi.': 'मैं हूँ साथी।',
+  'Namaste Sharma ji!': 'नमस्ते शर्मा जी!', 'Aaj aap kaise hain?': 'आज आप कैसे हैं?', 'Boliye Sharma ji, aap apne ghar walon ko kya batana chahte hain?': 'बोलिए शर्मा जी, आप अपने घर वालों को क्या बताना चाहते हैं?', 'Ye emergency service nahi hai.': 'ये इमरजेंसी सेवा नहीं है।', 'Ye kab se lag raha hai?': 'ये कब से लग रहा है?', 'Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?': 'थोड़ा और बताइए, आप कैसा महसूस कर रहे हैं?', 'Achha, maine note kar liya.': 'अच्छा, मैंने नोट कर लिया।', 'Main hoon Saathi.': 'मैं हूँ साथी।',
   'Aaj aapka din kaisa raha?': 'आज आपका दिन कैसा रहा?', 'Aapne dawai li?': 'आपने दवाई ली?',
   'Tabiyat kaisi hai?': 'तबीयत कैसी है?', 'Maaf kijiye, phir se boliye.': 'माफ़ कीजिए, फिर से बोलिए।',
   'Mujhe samajh nahi aaya.': 'मुझे समझ नहीं आया।', 'Ghar walon ko bata diya jayega.': 'घर वालों को बता दिया जाएगा।',
@@ -106,14 +110,14 @@ function speak(text, quiet) {
   setMic('Saathi is speaking...', false);
   return new Promise(res => {
     if (!('speechSynthesis' in window)) return res();
-    const av = $('avatar'), wave = $('wave'), parts = text.split(/(?<=[.?!])\s+/).map(toDeva);
+    const av = $('avatar'), wave = $('wave'), parts = text.split(/(?<=[.?!])\s+/).map(p => VOICE ? toDeva(p) : p); // Devanagari only if a Hindi voice exists
     let i = 0, over = false, keep = null;
     const done = () => { if (over) return; over = true; clearInterval(keep); av.classList.remove('speaking'); wave.classList.remove('speaking'); res(); };
     const say = tries => { // one sentence at a time; Chrome drops long or queued speech
       if (over) return;
       if (i >= parts.length) return done();
       const u = new SpeechSynthesisUtterance(parts[i]); let started = false, moved = false;
-      u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05; if (VOICE) u.voice = VOICE;
+      u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05; if (VOICE) u.voice = VOICE; else { u.lang = 'en-IN'; if (VOICE_EN) u.voice = VOICE_EN; }
       const go = () => { if (moved) return; moved = true; i++; setTimeout(() => say(0), 120); };
       u.onstart = () => { started = true; }; u.onend = go; u.onerror = go;
       speechSynthesis.speak(u);
@@ -162,6 +166,11 @@ function startRec() {
   };
   try { me.start(); setMic('Listening... speak now', true); } catch (e) { setMic('Could not start the microphone. Tap to speak, or type below.', false); }
 }
+function updateSupport() {
+  const el = $('supportNote'); if (!el) return;
+  el.textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.')
+    + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice is installed on this device, so Saathi speaks Hinglish in an Indian-English voice. Install a Hindi voice for a natural sound.');
+}
 function stopListening() {
   clearTimeout(silenceTimer);
   if (call) call.waiting = false;
@@ -183,15 +192,18 @@ $('replay').onclick = () => { if (!call || !call.lastAsked) return; stopListenin
 $('speakBtn').onclick = () => { if (!call) return; call.blocked = false; call.waiting = true; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } listen(); };
 
 // ---------- call flow ----------
-function startCall() {
+function startCall(help) {
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
     if (S.consent.record && S.consent.share && window.MediaRecorder && call) { try { chunks = []; recorder = new MediaRecorder(st); recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; recorder.start(); recStream = st; return; } catch (e) { /* recording unavailable */ } }
     st.getTracks().forEach(t => t.stop());
   }).catch(() => setMic('Microphone blocked. Allow it in the browser, or type below.', false));
-  call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [], convo: [] };
+  call = { step: help ? 'help' : 'feel', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [], convo: [] };
   convoRef = call.convo;
   $('asked').textContent = ''; $('said').textContent = ''; show('incall');
-  ask('Namaste Sharma ji! Main hoon Saathi. Aaj aapka din kaisa raha? Aapne dawai li?');
+  call.t0 = Date.now(); clearInterval(timerId);
+  const tick = () => { if (!call) return clearInterval(timerId); const q = Math.floor((Date.now() - call.t0) / 1000); $('timer').textContent = 'Call connected · ' + String(Math.floor(q / 60)).padStart(2, '0') + ':' + String(q % 60).padStart(2, '0'); };
+  timerId = setInterval(tick, 1000); tick();
+  ask(help ? 'Boliye Sharma ji, aap apne ghar walon ko kya batana chahte hain?' : 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?');
 }
 function fail() {
   call.fails++; call.notes.push('Saathi did not understand: "' + call.lastRaw + '"');
@@ -206,13 +218,18 @@ function handle(raw) {
   clearTimeout(silenceTimer); stopListening(); call.silence = 0;
   const t = raw.toLowerCase();
   addMsg('u', raw);
-  if (/doctor|dose|kitni goli|do goli|extra|zyada/.test(t) && call.step !== 'confirm') {
+  if (/doctor|dose|kitni goli|do goli|extra|zyada/.test(t) && call.step !== 'confirm' && call.step !== 'help') {
     call.notes.push('Elder asked a medicine question');
     return ask('Ye doctor se poochhna theek rahega. Ghar walon ko bata diya jayega. Ab batayiye.');
   }
   call.lastRaw = raw;
   const prompts = { med: 'Aapne dawai li?', feel: 'Tabiyat kaisi hai?', reading: 'Koi BP ya sugar reading hai? Nahi hai to nahi boliye.' };
   const ADVICE = 'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye. ';
+  if (call.step === 'help') { // "Need help" button: a free message for the family, not an emergency call
+    const urgent = hasAny(t, URGENT);
+    call.helpMsg = raw; call.level = urgent ? 'urgent' : 'attention'; call.step = 'closing';
+    return speak((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Ye emergency service nahi hai.').then(() => finish('Help request', true));
+  }
   if (call.step === 'detail') { // free description after "I am not well": accept it, whatever it is
     const urgent = hasAny(t, URGENT);
     call.symptoms.push(raw);
@@ -220,11 +237,17 @@ function handle(raw) {
     const next = call.resume; call.resume = null; call.step = next; call.fails = 0;
     return ask((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. ' + prompts[next]);
   }
+  if (call.step === 'since') { // follow-up after a named symptom: how long / more detail
+    const urgent = hasAny(t, URGENT);
+    call.symptoms.push('Details: ' + raw); if (urgent) call.level = 'urgent';
+    call.step = 'med'; call.fails = 0;
+    return ask((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Aapne dawai li?');
+  }
   if (call.step !== 'confirm' && UNWELL.test(t)) {
     const urgent = hasAny(t, URGENT);
     call.symptoms.push(raw); call.notes.push('Elder said they are not well');
     if (urgent) call.level = 'urgent'; else if (call.level !== 'urgent') call.level = 'attention';
-    call.resume = call.step === 'feel' ? 'reading' : call.step; call.step = 'detail'; call.fails = 0;
+    call.resume = call.step === 'feel' ? 'med' : call.step; call.step = 'detail'; call.fails = 0;
     return ask((urgent ? ADVICE : '') + 'Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.');
   }
   if ((call.step === 'med' || call.step === 'reading') && hasAny(t, URGENT)) {
@@ -235,16 +258,16 @@ function handle(raw) {
     if (no(t)) call.med = 'missed (self-reported)';
     else if (yes(t)) call.med = 'taken (self-reported)';
     else return fail();
-    call.fails = 0; call.step = 'feel';
-    return ask('Theek hai, maine note kar liya. Tabiyat kaisi hai?');
+    call.fails = 0; call.step = 'reading';
+    return ask('Theek hai, maine note kar liya. Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.');
   }
   if (call.step === 'feel') {
-    if (hasAny(t, URGENT)) { call.symptoms.push(raw); call.level = 'urgent'; }
-    else if (hasAny(t, ATTN)) { call.symptoms.push(raw); if (call.level !== 'urgent') call.level = 'attention'; }
-    else call.symptoms.push('No concern reported');
-    call.fails = 0; call.step = 'reading';
-    const pre = call.level === 'urgent' ? 'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye. ' : '';
-    return ask(pre + 'Theek hai, maine note kar liya. Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.');
+    if (hasAny(t, URGENT)) { call.symptoms.push(raw); call.level = 'urgent'; call.notes.push('Serious symptom mentioned'); call.step = 'med'; call.fails = 0; return ask(ADVICE + 'Theek hai, maine note kar liya. Aapne dawai li?'); }
+    if (hasAny(t, ATTN)) { call.symptoms.push(raw); if (call.level !== 'urgent') call.level = 'attention'; call.step = 'since'; call.fails = 0; return ask('Theek hai, maine note kar liya. Ye kab se lag raha hai?'); }
+    if (FINE.test(t)) { call.symptoms.push('No concern reported'); call.step = 'med'; call.fails = 0; return ask('Achha, maine note kar liya. Aapne dawai li?'); }
+    if (!call.clarified) { call.clarified = true; return ask('Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?'); }
+    call.symptoms.push(raw); call.notes.push('Answer about how he feels was unclear'); call.step = 'med'; call.fails = 0;
+    return ask('Theek hai, maine note kar liya. Aapne dawai li?');
   }
   if (call.step === 'reading') {
     const r = parseReading(t);
@@ -273,12 +296,20 @@ async function finish(status, silent) {
   if (!call) return;
   const c = call; call = null; stopListening();
   if (!silent && status === 'Answered') await speak('Kal phir baat karenge. Apna khayal rakhiye.');
+  const reasons = status === 'Help request' ? ['Papa asked to tell the family something: "' + (c.helpMsg || '') + '"'] : status !== 'Answered' ? ['Check-in not completed (' + status + ')'] : [];
+  if (status === 'Answered') {
+    if (/missed/.test(c.med || '')) reasons.push('Medicine reported as missed');
+    c.symptoms.filter(x => x !== 'No concern reported').forEach(x => reasons.push('Reported: "' + x + '"'));
+    c.readings.filter(outOfRange).forEach(q => reasons.push('Reading ' + fmt(q) + ' is outside the set limits'));
+    if (c.flagged) reasons.push('Saathi could not understand some answers');
+  }
   const ts = Date.now(); let audio; const blob = await stopRecording();
-  if (status === 'Answered' && blob && blob.size > 0 && await putAudio(ts, blob)) audio = ts;
+  if ((status === 'Answered' || status === 'Help request') && blob && blob.size > 0 && await putAudio(ts, blob)) audio = ts;
   if (c.med === 'missed (self-reported)' && c.level === 'routine') c.level = 'attention';
-  record({ ts, audio, status, level: status === 'Answered' ? c.level : 'none', med: c.med || 'not reported',
+  record({ ts, audio, reasons, helpMsg: c.helpMsg, status, level: (status === 'Answered' || status === 'Help request') ? c.level : 'none', med: c.med || 'not reported',
     symptoms: c.symptoms, readings: c.readings, awaiting: c.pending, flagged: c.flagged, notes: c.notes, convo: c.convo });
-  convoRef = null; show('idle');
+  clearInterval(timerId); convoRef = null;
+  if (status === 'Answered' || status === 'Help request') { renderDone(S.records[0]); show('done'); } else show('idle');
 }
 function record(r) {
   S.records.unshift(r); S.records = S.records.slice(0, 200);
@@ -291,7 +322,7 @@ const ICON = { routine: '✓', attention: '▲', urgent: '!', none: '○' };
 const LABEL = { routine: 'Routine', attention: 'Attention', urgent: 'Urgent', none: 'Not completed (not an emergency)' };
 function badge(l) { return `<span class="badge ${l}"><span aria-hidden="true">${ICON[l]}</span>${LABEL[l]}</span>`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const when = ts => new Date(ts).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = ts => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
 function chart(b) {
   if (b.length < 2) return '';
   const W = 300, H = 90, x = i => 10 + i * (W - 20) / (b.length - 1), y = v => H - 8 - (v - 40) * (H - 16) / 160;
@@ -319,11 +350,11 @@ function renderHistory() {
   if (!S.consent.share) { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
   if (!S.records.length) { box.innerHTML = '<p class="note">No check-ins yet.</p>'; return; }
   const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
-  let h = '<h3>Confirmed readings</h3>' + (pts.length
+  let h = '<h3>Status over time</h3><div class="chips">' + S.records.slice(0, 10).reverse().map(x => `<span class="chip">${new Date(x.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(x.ts)} · ${(x.status === 'Answered' || x.status === 'Help request') ? LABEL[x.level] : 'Not completed'}</span>`).join('') + '</div><h3>Confirmed readings</h3>' + (pts.length
     ? chart(pts.filter(p => p.q.type === 'bp').slice(-14)) + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th></tr></thead><tbody>' + pts.slice().reverse().map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</td></tr>`).join('') + '</tbody></table>'
     : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown.</p>');
   const days = {}; S.records.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
-  h += '<h3>Check-ins by day</h3>' + Object.keys(days).map(d => `<h4>${d}</h4><ul>` + days[d].map(x => `<li><details><summary>${clock(x.ts)} · ${esc(x.status)}${x.status === 'Answered' ? ' · ' + LABEL[x.level] : ''}</summary>${recDetail(x)}</details></li>`).join('') + '</ul>').join('');
+  h += '<h3>Check-ins by day</h3>' + Object.keys(days).map(d => `<h4>${d}</h4><ul>` + days[d].map(x => `<li><details><summary>${clock(x.ts)} · ${esc(x.status)}${(x.status === 'Answered' || x.status === 'Help request') ? ' · ' + LABEL[x.level] : ''}</summary>${recDetail(x)}</details></li>`).join('') + '</ul>').join('');
   h += '<h3>Share with a doctor</h3><button id="copyDoc">Copy summary for doctor</button><p class="note">Share only with Sharma ji\'s consent. This is a self-reported log, not a medical record.</p>';
   box.innerHTML = h; hydrateAudio();
   $('copyDoc').onclick = () => { const t = doctorText(); navigator.clipboard.writeText(t).then(() => { $('copyDoc').textContent = 'Copied'; }, () => prompt('Copy this text:', t)); };
@@ -338,6 +369,31 @@ function renderProfile() {
   const map = { 'pf-cond': 'conditions', 'pf-meds': 'meds', 'pf-all': 'allergies', 'pf-doc': 'doctor', 'pf-ph': 'doctorPhone' };
   Object.keys(map).forEach(id => { $(id).onchange = () => { S.profile[map[id]] = $(id).value; save(); }; });
   Object.keys(p.limits).forEach(k => { $('lim-' + k).onchange = () => { const v = +$('lim-' + k).value; if (v > 0 && v < 1000) { S.profile.limits[k] = v; Object.assign(LIMITS, S.profile.limits); save(); } }; });
+}
+function renderDone(r) {
+  const help = r.status === 'Help request', shared = S.consent.share ? 'Shared with family' : 'Not shared (sharing is off)';
+  let d = r.level === 'urgent' ? '<div class="alertbox"><b>Please get medical help now. Call 112 if you need to.</b><br>Your family has been told.</div>' : '';
+  d += `<div class="k">${help ? 'Your message' : "Today's check-in"}</div><div class="big">${help ? 'Message sent' : 'Completed'}</div>`;
+  d += `<p class="lead">${help ? 'Aapka sandesh ghar walon ko bhej diya gaya.' : 'Shabash, Sharma ji! Aapki aaj ki baat-cheet poori ho gayi.'}</p><dl>`;
+  d += help ? `<dt>You said</dt><dd>${esc(r.helpMsg || '')}</dd>` : `<dt>Medicine</dt><dd>${medOf(r)}</dd><dt>Health reading</dt><dd>${r.readings.length ? 'Confirmed' : 'None given'}</dd>`;
+  d += `<dt>Family update</dt><dd>${shared}</dd></dl><p class="note">Your responses are self-reported.${help ? ' This is not an emergency service. For urgent help, call 112.' : ''}</p><button id="doneBtn" class="pill">Back to home</button>`;
+  $('donebody').innerHTML = d; $('doneBtn').onclick = () => show('idle');
+}
+function followUp(r) {
+  if (r.level === 'urgent') return 'Check on Papa now. If you cannot reach him, ask a neighbour to go, or call 112.';
+  if (r.status === 'Help request') return 'Call Papa and listen to what he wants to tell you. This is not an emergency service.';
+  if (r.level === 'attention') return 'Call Papa today and ask how he is feeling. Consider telling his doctor if you are worried.';
+  if (r.status !== 'Answered') return 'Try calling Papa. A missed check-in is not an emergency by itself.';
+  return 'No follow-up suggested.';
+}
+function summaryText(x) {
+  if (x.status === 'Help request') return 'Papa left a message for the family: "' + (x.helpMsg || '') + '"';
+  if (x.status !== 'Answered') return 'The check-in was not completed, so nothing was collected.';
+  const real = x.symptoms.filter(q => q !== 'No concern reported' && !/^Details: /.test(q)), det = x.symptoms.filter(q => /^Details: /.test(q)).map(q => q.slice(9));
+  const p = [real.length ? `Papa said: "${real.join('; ')}"${det.length ? ' (' + det.join('; ') + ')' : ''}.` : x.symptoms.length ? 'Papa reported no concerns.' : 'How he feels was not collected.'];
+  p.push(/taken/.test(x.med) ? 'He says he took his medicine.' : /missed/.test(x.med) ? 'He says he did not take his medicine.' : 'Medicine: not collected.');
+  p.push(x.readings.length ? 'Confirmed reading: ' + x.readings.map(fmt).join(', ') + '.' : 'No readings confirmed.');
+  return p.join(' ');
 }
 function ago(ts) {
   const m = Math.round((Date.now() - ts) / 60000);
@@ -358,26 +414,29 @@ function glance(r) { // the 5-second view: what Papa reported, when he last spok
   }
   let need = 'No open alert', cls = 'routine';
   if (open) { cls = 'urgent'; need = S.alert.claimedBy ? S.alert.claimedBy + ' is responding' : 'Yes: please check on Papa now'; }
+  else if (r.status === 'Help request') { cls = 'attention'; need = 'Papa left a message for the family'; }
   else if (r.level === 'attention') { cls = 'attention'; need = 'Worth a call: something was reported'; }
   else if (r.status !== 'Answered') { cls = 'none'; need = 'Check-in not completed. Not an alert, but consider calling.'; }
+  const why = (r.reasons || []).join(' · ');
+  const extra = (r.level === 'attention' || r.level === 'urgent' || r.status !== 'Answered') ? `<div class="g"><span class="k">Why flagged</span><span class="gv">${esc(why || 'See the details below')}</span></div><div class="g"><span class="k">Suggested follow-up</span><span class="gv">${esc(followUp(r))}</span></div>` : '';
   return `<div class="glance ${cls}"><div class="g"><span class="k">Papa reported</span><span class="gv">${esc(said)} <span class="tag">Self-reported</span></span></div>
     <div class="g"><span class="k">Last spoke</span><span class="gv">${last ? when(last.ts) + ' (' + ago(last.ts) + ')' : 'No completed check-in yet'}</span></div>
-    <div class="g"><span class="k">Does anyone need to respond?</span><span class="gv big2">${esc(need)}</span></div></div>`;
+    <div class="g"><span class="k">Does anyone need to respond?</span><span class="gv big2">${esc(need)}</span></div>${extra}</div>`;
 }
 function renderDash() {
   const hr = new Date().getHours();
   $('h-fam').textContent = `Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}, Priya`;
-  $('history').innerHTML = S.records.slice(0, 6).map(x => x.status === 'Answered' ? `<li><details><summary>${when(x.ts)} · Answered · ${LABEL[x.level]}</summary>${convoHtml(x)}</details></li>` : `<li>${when(x.ts)} · ${esc(x.status)}</li>`).join('') || '<li class="note">No activity yet.</li>';
+  $('history').innerHTML = S.records.slice(0, 6).map(x => (x.status === 'Answered' || x.status === 'Help request') ? `<li><details><summary>${when(x.ts)} · ${esc(x.status)} · ${LABEL[x.level]}</summary>${convoHtml(x)}</details></li>` : `<li>${when(x.ts)} · ${esc(x.status)}</li>`).join('') || '<li class="note">No activity yet.</li>';
   const r = S.records[0], box = $('dash');
   if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; return; }
   if (!S.consent.share && r.level !== 'urgent') { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
   const ok = r.status === 'Answered', today = new Date(r.ts).toDateString() === new Date().toDateString();
   let h = glance(r);
   if (S.alert && !S.alert.resolvedAt) h += alertHtml();
-  h += `<div class="status ${r.level}"><div class="k">${today ? "Today's check-in" : 'Latest check-in'}</div><div class="big">${ok ? 'Completed' : 'Not completed'}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + when(r.ts)} · ${esc(r.status)}</div><p>${badge(r.level)}</p>`;
+  h += `<div class="status ${r.level}"><div class="k">${today ? "Today's check-in" : 'Latest check-in'}</div><div class="big">${ok ? 'Completed' : r.status === 'Help request' ? 'Message from Papa' : 'Not completed'}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + when(r.ts)} · ${esc(r.status)}</div><p>${badge(r.level)}</p>`;
   h += ok ? '<p>Papa answered the check-in. This reflects what he reported during the conversation, not an independent health assessment.</p>' + (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
-          : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
-  h += '</div>';
+          : r.status === 'Help request' ? '<p>Papa used the help button to tell the family something. This is not an emergency call.</p>' : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
+  h += '<p><b>Summary:</b> ' + esc(summaryText(r)) + '</p></div>';
   const med = /missed/.test(r.med) ? 'Missed' : /taken/.test(r.med) ? 'Taken' : 'Not collected';
   const real = r.symptoms.filter(x => x !== 'No concern reported');
   const sym = !r.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') : 'No symptoms or concerns reported';
@@ -388,7 +447,7 @@ function renderDash() {
     <div class="card2"><div class="k">Confirmed readings</div><div class="metric">${rd}</div>${r.readings.length ? '' : '<p class="note">No BP or sugar readings have been confirmed.</p>'}</div>
     ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation</div><div class="metric">${esc(fmt(call.pending))}</div></div>` : ''}</div>`;
   if (ok) h += `<details class="card2" open><summary>Call summary and conversation</summary>${med !== 'Not collected' ? '<p>Papa ne call par baat ki. Goli lene ki jaankari (self-reported): ' + med + '. ' + (r.level === 'routine' && r.symptoms.length ? 'Koi dikkat report nahi ki.' : r.level !== 'routine' ? 'Dhyan dene wali baat report hui.' : '') + '</p>' : ''}${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}${convoHtml(r)}</details>`;
-  const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5);
+  const wk = S.records.filter(x => Date.now() - x.ts < 7 * 864e5 && x.status !== 'Help request');
   const days = new Set(wk.filter(x => x.status === 'Answered').map(x => new Date(x.ts).toDateString())).size;
   const done = wk.filter(x => x.status === 'Answered').length, dec = wk.filter(x => /declined/.test(x.status)).length;
   const last = S.records.find(x => x.status === 'Answered');
@@ -416,8 +475,8 @@ $('dash').addEventListener('click', e => {
 });
 
 // ---------- wiring ----------
-const SUB = { idle: 'Aapka apna health companion', ring: 'Calling you... (simulated)', incall: 'On call (simulated)' };
-function show(which) { ['idle', 'ring', 'incall'].forEach(id => $(id).classList.toggle('hidden', id !== which)); $('callsub').textContent = SUB[which]; }
+const SUB = { done: 'Call completed', idle: 'Aapka apna health companion', ring: 'Calling you... (simulated)', incall: 'On call (simulated)' };
+function show(which) { ['idle', 'ring', 'incall', 'done'].forEach(id => $(id).classList.toggle('hidden', id !== which)); $('callsub').textContent = SUB[which]; }
 function syncConsent() {
   S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; S.consent.record = $('c-rec').checked; save(); if ($('nextcall')) applySched();
   $('start').disabled = !S.consent.calls; renderDash();
@@ -425,16 +484,17 @@ function syncConsent() {
 $('c-calls').checked = S.consent.calls; $('c-share').checked = S.consent.share; $('c-rec').checked = !!S.consent.record;
 $('c-calls').onchange = $('c-share').onchange = $('c-rec').onchange = syncConsent;
 $('start').onclick = () => { if (!S.consent.calls) return; show('ring'); };
-$('answer').onclick = startCall;
+$('answer').onclick = () => startCall(false);
+$('helpBtn').onclick = () => startCall(true);
 $('decline').onclick = () => { speak('Theek hai, aap jab chahein baat kar sakte hain.'); record({ ts: Date.now(), status: 'Unanswered (declined, simulated)', level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] }); show('idle'); };
-$('end').onclick = () => finish('Answered', true);
+$('end').onclick = () => finish(call && (call.med || call.symptoms.length || call.readings.length || call.helpMsg) ? (call.helpMsg ? 'Help request' : 'Answered') : 'Call ended early', true);
 $('typed').onsubmit = e => { e.preventDefault(); const v = $('typedText').value.trim(); $('typedText').value = ''; if (v && call) { clearTimeout(silenceTimer); handle(v); } };
 document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   if (!S.consent.calls) return alert('Tick the calls consent first.');
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
 $('reset').onclick = () => { try { indexedDB.deleteDatabase('saathi-audio'); } catch (e) { /* ignore */ } S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched, profile: S.profile }; save(); $('c-calls').checked = $('c-share').checked = $('c-rec').checked = false; syncConsent(); };
-$('supportNote').textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.') + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice found on this device, so Saathi will use the default voice.');
+updateSupport(); setTimeout(pickVoice, 1500);
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);
 function setView(v) {
@@ -449,7 +509,7 @@ function applyPrefs() { document.body.dataset.size = S.prefs.size; $('p-size').v
 $('p-size').onchange = () => { S.prefs.size = $('p-size').value; save(); applyPrefs(); };
 $('p-speed').onchange = () => { S.prefs.slow = $('p-speed').value === 'slow'; save(); };
 const times = () => [S.sched.main].concat(S.sched.eve.on ? [S.sched.eve.t] : [], S.sched.bed.on ? [S.sched.bed.t] : []).sort();
-const t12 = x => { const [h, m] = x.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+const t12 = x => { const [h, m] = x.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }); };
 function nextCall() {
   const d = new Date(), cur = d.getHours() * 60 + d.getMinutes(), mins = x => +x.slice(0, 2) * 60 + +x.slice(3, 5), t = times();
   const later = t.find(x => mins(x) > cur);
@@ -459,7 +519,7 @@ function slotStatus(t) { // status of today's scheduled check-in at time t
   const d = new Date(), at = ts => { const [h, m] = ts.split(':').map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime(); };
   const all = times(), i = all.indexOf(t), start = at(t), end = i < all.length - 1 ? at(all[i + 1]) : start + 864e5;
   if (Date.now() < start) return 'Upcoming';
-  const recs = S.records.filter(x => x.ts >= start && x.ts < end);
+  const recs = S.records.filter(x => x.ts >= start && x.ts < end && x.status !== 'Help request');
   return recs.some(x => x.status === 'Answered') ? 'Completed' : recs.length ? 'Not completed' : 'Due: no call yet';
 }
 function applySched() {
