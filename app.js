@@ -15,6 +15,7 @@ let timerId = null;
 let call = null, rec = null, silenceTimer = null, convoRef = null;
 S.prefs = S.prefs || { size: 'normal', slow: false };
 S.profile = S.profile || { conditions: '', meds: '', allergies: '', doctor: '', doctorPhone: '', limits: { sysHi: 160, diaHi: 100, sysLo: 90, diaLo: 60, sugarHi: 250, sugarLo: 70 } };
+S.profile.contactName = S.profile.contactName || ''; S.profile.contactPhone = S.profile.contactPhone || '';
 Object.assign(LIMITS, S.profile.limits);
 S.sched = S.sched || { main: '09:00', eve: { on: false, t: '19:00' }, bed: { on: false, t: '21:30' }, fired: {} };
 
@@ -45,6 +46,8 @@ const spokenSummary = x => `Check-in on ${when(x.ts)}. Medicine: ${medOf(x).toLo
 document.addEventListener('click', async e => {
   const d = e.target.dataset || {};
   if (d.delaud) { await delAudio(+d.delaud); const r = S.records.find(x => x.audio === +d.delaud); if (r) delete r.audio; save(); const v = document.body.dataset.view; if (v === 'family') renderDash(); if (v === 'history') renderHistory(); }
+  if (d.rev) { const r = S.records.find(x => x.ts === +d.ts); if (r) { r.review = { state: d.rev, by: S.actor, ts: Date.now() }; save(); const v = document.body.dataset.view; if (v === 'family') renderDash(); if (v === 'history') renderHistory(); } }
+  if (d.addnote) { const t = $('noteText').value.trim(); if (t) { S.notes.unshift({ ts: Date.now(), by: S.actor, text: t }); S.notes = S.notes.slice(0, 50); noteDraft = ''; save(); renderDash(); } }
   if (d.listen) { const x = S.records.find(r => r.ts === +d.listen); if (x && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(spokenSummary(x)); u.lang = 'en-IN'; u.rate = 0.95; speechSynthesis.speak(u); } }
 });
 const words = t => t.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
@@ -72,8 +75,9 @@ function parseReading(t) {
 }
 const fmt = r => r.type === 'bp' ? `${r.s} over ${r.d}` : `sugar ${r.v} mg/dL`;
 function outOfRange(r) {
-  if (r.type === 'bp') return r.s > LIMITS.sysHi || r.d > LIMITS.diaHi || r.s < LIMITS.sysLo || r.d < LIMITS.diaLo;
-  return r.v > LIMITS.sugarHi || r.v < LIMITS.sugarLo;
+  const hi = (v, l) => l != null && v > l, lo = (v, l) => l != null && v < l; // an unset limit never flags a reading
+  if (r.type === 'bp') return hi(r.s, LIMITS.sysHi) || hi(r.d, LIMITS.diaHi) || lo(r.s, LIMITS.sysLo) || lo(r.d, LIMITS.diaLo);
+  return hi(r.v, LIMITS.sugarHi) || lo(r.v, LIMITS.sugarLo);
 }
 
 // ---------- speech ----------
@@ -120,7 +124,7 @@ function speak(text, quiet) {
       u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05; if (VOICE) u.voice = VOICE; else { u.lang = 'en-IN'; if (VOICE_EN) u.voice = VOICE_EN; }
       const go = () => { if (moved) return; moved = true; i++; setTimeout(() => say(0), 120); };
       u.onstart = () => { started = true; }; u.onend = go; u.onerror = go;
-      speechSynthesis.speak(u);
+      try { speechSynthesis.speak(u); } catch (e) { go(); return; }
       setTimeout(() => { // never started: reset the engine and retry this sentence once
         if (!started && !moved && !over && !speechSynthesis.speaking) {
           moved = true; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
@@ -299,13 +303,14 @@ async function finish(status, silent) {
   const reasons = status === 'Help request' ? ['Papa asked to tell the family something: "' + (c.helpMsg || '') + '"'] : status !== 'Answered' ? ['Check-in not completed (' + status + ')'] : [];
   if (status === 'Answered') {
     if (/missed/.test(c.med || '')) reasons.push('Medicine reported as missed');
-    c.symptoms.filter(x => x !== 'No concern reported').forEach(x => reasons.push('Reported: "' + x + '"'));
+    c.symptoms.filter(x => x !== 'No concern reported' && !/^Details: /.test(x)).forEach(x => reasons.push('Reported: "' + x + '"'));
     c.readings.filter(outOfRange).forEach(q => reasons.push('Reading ' + fmt(q) + ' is outside the set limits'));
     if (c.flagged) reasons.push('Saathi could not understand some answers');
   }
   const ts = Date.now(); let audio; const blob = await stopRecording();
   if ((status === 'Answered' || status === 'Help request') && blob && blob.size > 0 && await putAudio(ts, blob)) audio = ts;
   if (c.med === 'missed (self-reported)' && c.level === 'routine') c.level = 'attention';
+  if (status === 'Answered' && c.level === 'routine' && (!c.med || !c.symptoms.length || c.notes.some(n => /unclear/.test(n)) || c.flagged)) { c.level = 'unknown'; reasons.push('Some information was missing or unclear'); }
   record({ ts, audio, reasons, helpMsg: c.helpMsg, status, level: (status === 'Answered' || status === 'Help request') ? c.level : 'none', med: c.med || 'not reported',
     symptoms: c.symptoms, readings: c.readings, awaiting: c.pending, flagged: c.flagged, notes: c.notes, convo: c.convo });
   clearInterval(timerId); convoRef = null;
@@ -318,8 +323,8 @@ function record(r) {
 }
 
 // ---------- dashboard ----------
-const ICON = { routine: '✓', attention: '▲', urgent: '!', none: '○' };
-const LABEL = { routine: 'Routine', attention: 'Attention', urgent: 'Urgent', none: 'Not completed (not an emergency)' };
+const ICON = { routine: '✓', attention: '▲', urgent: '!', unknown: '?', none: '○' };
+const LABEL = { routine: 'Routine', attention: 'Attention', urgent: 'Urgent', unknown: 'Unknown (not enough information)', none: 'Not completed (not an emergency)' };
 function badge(l) { return `<span class="badge ${l}"><span aria-hidden="true">${ICON[l]}</span>${LABEL[l]}</span>`; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const when = ts => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
@@ -336,7 +341,7 @@ const audioBlock = x => (x.status === 'Answered' ? `<p><button data-listen="${x.
 const convoHtml = x => audioBlock(x) + convoText(x);
 const dayOf = ts => new Date(ts).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const medOf = x => /missed/.test(x.med) ? 'Missed' : /taken/.test(x.med) ? 'Taken' : 'Not collected';
-const symOf = x => { const real = x.symptoms.filter(s => s !== 'No concern reported'); return !x.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') : 'No symptoms or concerns reported'; };
+const symOf = x => { const real = x.symptoms.filter(s => s !== 'No concern reported' && !/^Details: /.test(s)), det = x.symptoms.filter(s => /^Details: /.test(s)).map(s => s.slice(9)); return !x.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') + (det.length ? ' (' + det.map(esc).join('; ') + ')' : '') : 'No symptoms or concerns reported'; };
 const recDetail = x => `<p><b>Medicine:</b> ${medOf(x)} (self-reported)<br><b>Symptoms:</b> ${symOf(x)}<br><b>Confirmed readings:</b> ${x.readings.length ? x.readings.map(q => esc(fmt(q))).join(', ') : 'None'}</p>` + convoHtml(x);
 function doctorText() {
   const p = S.profile, L = ['Self-reported check-in log from Saathi (prototype, sample data). Not a medical record.'];
@@ -349,29 +354,37 @@ function renderHistory() {
   const box = $('histBody');
   if (!S.consent.share) { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
   if (!S.records.length) { box.innerHTML = '<p class="note">No check-ins yet.</p>'; return; }
-  const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
-  let h = '<h3>Status over time</h3><div class="chips">' + S.records.slice(0, 10).reverse().map(x => `<span class="chip">${new Date(x.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(x.ts)} · ${(x.status === 'Answered' || x.status === 'Help request') ? LABEL[x.level] : 'Not completed'}</span>`).join('') + '</div><h3>Confirmed readings</h3>' + (pts.length
+  const F = S.filters = S.filters || { range: 'all', level: 'all' };
+  const done = x => x.status === 'Answered' || x.status === 'Help request';
+  const recs = S.records.filter(x => (F.range === 'all' || Date.now() - x.ts < +F.range * 864e5) && (F.level === 'all' || (F.level === 'unanswered' ? !done(x) : done(x) && x.level === F.level)));
+  const sel = (id, opts, v) => `<select id="${id}">` + opts.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('') + '</select>';
+  const filt = '<div class="row wrap">' + sel('f-range', [['all', 'All time'], ['7', 'Last 7 days'], ['30', 'Last 30 days']], F.range) + sel('f-level', [['all', 'All levels'], ['routine', 'Routine'], ['attention', 'Attention'], ['urgent', 'Urgent'], ['unknown', 'Unknown'], ['unanswered', 'Unanswered']], F.level) + '</div>';
+  const wire = () => { $('f-range').onchange = () => { S.filters.range = $('f-range').value; save(); renderHistory(); }; $('f-level').onchange = () => { S.filters.level = $('f-level').value; save(); renderHistory(); }; };
+  if (!recs.length) { box.innerHTML = filt + concernsHtml() + '<p class="note">No check-ins match these filters.</p>'; wire(); return; }
+  const pts = []; recs.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
+  let h = filt + concernsHtml() + '<h3>Status over time</h3><div class="chips">' + recs.slice(0, 10).reverse().map(x => `<span class="chip">${new Date(x.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(x.ts)} · ${(x.status === 'Answered' || x.status === 'Help request') ? LABEL[x.level] : 'Not completed'}</span>`).join('') + '</div><h3>Confirmed readings</h3>' + (pts.length
     ? chart(pts.filter(p => p.q.type === 'bp').slice(-14)) + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th></tr></thead><tbody>' + pts.slice().reverse().map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</td></tr>`).join('') + '</tbody></table>'
     : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown.</p>');
-  const days = {}; S.records.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
+  const days = {}; recs.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
   h += '<h3>Check-ins by day</h3>' + Object.keys(days).map(d => `<h4>${d}</h4><ul>` + days[d].map(x => `<li><details><summary>${clock(x.ts)} · ${esc(x.status)}${(x.status === 'Answered' || x.status === 'Help request') ? ' · ' + LABEL[x.level] : ''}</summary>${recDetail(x)}</details></li>`).join('') + '</ul>').join('');
   h += '<h3>Share with a doctor</h3><button id="copyDoc">Copy summary for doctor</button><p class="note">Share only with Sharma ji\'s consent. This is a self-reported log, not a medical record.</p>';
-  box.innerHTML = h; hydrateAudio();
+  box.innerHTML = h; hydrateAudio(); wire();
   $('copyDoc').onclick = () => { const t = doctorText(); navigator.clipboard.writeText(t).then(() => { $('copyDoc').textContent = 'Copied'; }, () => prompt('Copy this text:', t)); };
 }
 function renderProfile() {
   const p = S.profile, f = (id, label, val, ph) => `<label class="fld">${label}<textarea id="${id}" rows="2" placeholder="${ph}">${esc(val)}</textarea></label>`;
-  $('profBody').innerHTML = '<p class="soft2">Entered by the family. Not verified by a doctor. Only add what Sharma ji has agreed to share. Not a secure health-record system.</p>'
-    + f('pf-cond', 'Health conditions', p.conditions, 'e.g. high blood pressure, diabetes') + f('pf-meds', 'Regular medicines (name, dose, time)', p.meds, 'e.g. Amlodipine 5 mg, morning') + f('pf-all', 'Allergies', p.allergies, '')
-    + `<label class="fld">Doctor's name<input id="pf-doc" value="${esc(p.doctor)}"></label><label class="fld">Doctor's phone<input id="pf-ph" value="${esc(p.doctorPhone)}" inputmode="tel"></label>`
-    + '<h3>Alert limits</h3><p class="note">Illustrative values that flag a reading as Attention. Ask Sharma ji\'s doctor before changing them. Not medical advice.</p><div class="lims">'
-    + [['sysHi', 'Upper BP number: high above'], ['diaHi', 'Lower BP number: high above'], ['sysLo', 'Upper BP number: low below'], ['diaLo', 'Lower BP number: low below'], ['sugarHi', 'Sugar: high above (mg/dL)'], ['sugarLo', 'Sugar: low below (mg/dL)']].map(([k, l]) => `<label class="fld">${l}<input type="number" id="lim-${k}" value="${p.limits[k]}"></label>`).join('') + '</div>';
-  const map = { 'pf-cond': 'conditions', 'pf-meds': 'meds', 'pf-all': 'allergies', 'pf-doc': 'doctor', 'pf-ph': 'doctorPhone' };
-  Object.keys(map).forEach(id => { $(id).onchange = () => { S.profile[map[id]] = $(id).value; save(); }; });
-  Object.keys(p.limits).forEach(k => { $('lim-' + k).onchange = () => { const v = +$('lim-' + k).value; if (v > 0 && v < 1000) { S.profile.limits[k] = v; Object.assign(LIMITS, S.profile.limits); save(); } }; });
+  const filled = [p.conditions, p.meds, p.allergies, p.doctor, p.doctorPhone, p.contactName, p.contactPhone].filter(v => (v || '').trim()).length;
+  $('profBody').innerHTML = `<p class="note"><b>Profile completeness:</b> ${filled} of 7 details entered. All optional. <span id="profUpd">${p.updated ? 'Last updated ' + when(p.updated) + ' by ' + esc(p.updatedBy || 'Family') : 'Not updated yet'}</span></p>` + '<p class="soft2">Entered by the family. Not verified by a doctor. Only add what Sharma ji has agreed to share. Not a secure health-record system.</p>'
+    + f('pf-cond', 'Health conditions', p.conditions, 'e.g. high blood pressure, diabetes') + f('pf-meds', 'Regular medicines (name, dose, time, how often)', p.meds, 'e.g. Amlodipine, 5 mg, morning, once a day') + f('pf-all', 'Allergies', p.allergies, '')
+    + `<label class="fld">Doctor's name<input id="pf-doc" value="${esc(p.doctor)}"></label><label class="fld">Doctor's phone<input id="pf-ph" value="${esc(p.doctorPhone)}" inputmode="tel"></label><label class="fld">Primary family contact (name)<input id="pf-cn" value="${esc(p.contactName)}"></label><label class="fld">Primary family contact (phone)<input id="pf-cp" value="${esc(p.contactPhone)}" inputmode="tel"></label>`
+    + '<h3>Alert limits</h3><p class="note">Illustrative prototype settings, not medical recommendations. Enter limits given by Sharma ji\'s doctor. A blank limit means not set, and readings are not flagged against it. Limits are never the only basis for emergency decisions.</p><div class="lims">'
+    + [['sysHi', 'Upper BP number: high above'], ['diaHi', 'Lower BP number: high above'], ['sysLo', 'Upper BP number: low below'], ['diaLo', 'Lower BP number: low below'], ['sugarHi', 'Sugar: high above (mg/dL)'], ['sugarLo', 'Sugar: low below (mg/dL)']].map(([k, l]) => `<label class="fld">${l}<input type="number" id="lim-${k}" value="${p.limits[k] == null ? '' : p.limits[k]}" placeholder="Not set"></label>`).join('') + '</div>';
+  const map = { 'pf-cond': 'conditions', 'pf-meds': 'meds', 'pf-all': 'allergies', 'pf-doc': 'doctor', 'pf-ph': 'doctorPhone', 'pf-cn': 'contactName', 'pf-cp': 'contactPhone' };
+  Object.keys(map).forEach(id => { $(id).onchange = () => { S.profile[map[id]] = $(id).value; S.profile.updated = Date.now(); S.profile.updatedBy = S.actor; save(); renderProfile(); }; });
+  Object.keys(p.limits).forEach(k => { $('lim-' + k).onchange = () => { const raw = $('lim-' + k).value, v = raw === '' ? null : +raw; if (v === null || (v > 0 && v < 1000)) { S.profile.limits[k] = v; S.profile.updated = Date.now(); S.profile.updatedBy = S.actor; Object.assign(LIMITS, S.profile.limits); save(); } }; });
 }
 function renderDone(r) {
-  const help = r.status === 'Help request', shared = S.consent.share ? 'Shared with family' : 'Not shared (sharing is off)';
+  const help = r.status === 'Help request', shared = help ? 'Your message was sent' : S.consent.share ? 'Shared with family' : 'Not shared (sharing is off)';
   let d = r.level === 'urgent' ? '<div class="alertbox"><b>Please get medical help now. Call 112 if you need to.</b><br>Your family has been told.</div>' : '';
   d += `<div class="k">${help ? 'Your message' : "Today's check-in"}</div><div class="big">${help ? 'Message sent' : 'Completed'}</div>`;
   d += `<p class="lead">${help ? 'Aapka sandesh ghar walon ko bhej diya gaya.' : 'Shabash, Sharma ji! Aapki aaj ki baat-cheet poori ho gayi.'}</p><dl>`;
@@ -382,6 +395,7 @@ function renderDone(r) {
 function followUp(r) {
   if (r.level === 'urgent') return 'Check on Papa now. If you cannot reach him, ask a neighbour to go, or call 112.';
   if (r.status === 'Help request') return 'Call Papa and listen to what he wants to tell you. This is not an emergency service.';
+  if (r.level === 'unknown') return 'Consider calling Papa. Saathi did not collect enough information today.';
   if (r.level === 'attention') return 'Call Papa today and ask how he is feeling. Consider telling his doctor if you are worried.';
   if (r.status !== 'Answered') return 'Try calling Papa. A missed check-in is not an emergency by itself.';
   return 'No follow-up suggested.';
@@ -395,6 +409,23 @@ function summaryText(x) {
   p.push(x.readings.length ? 'Confirmed reading: ' + x.readings.map(fmt).join(', ') + '.' : 'No readings confirmed.');
   return p.join(' ');
 }
+let noteDraft = '';
+S.notes = S.notes || []; S.actor = S.actor || 'Priya';
+const unresolved = () => S.records.filter(x => (x.level === 'attention' || x.level === 'urgent') && (x.status === 'Answered' || x.status === 'Help request') && !x.review);
+function concernsHtml() {
+  const open = unresolved(), done = S.records.filter(x => x.review).slice(0, 3);
+  let h = '<h3>Unresolved concerns</h3>' + (open.length ? '' : '<p class="note">No unresolved concerns.</p>');
+  h += open.map(x => `<div class="card2"><div class="k">${when(x.ts)} · ${LABEL[x.level]}</div><p>${esc((x.reasons || []).join(' · ') || summaryText(x))}</p><p class="note">Stays open until the family reviews it, even if a later call goes well.</p><div class="row wrap"><button data-rev="reviewed" data-ts="${x.ts}">Mark as reviewed</button><button data-rev="contacted" data-ts="${x.ts}">Mark as contacted</button></div></div>`).join('');
+  return h + done.map(x => `<p class="note">${when(x.ts)} concern marked ${x.review.state} by ${esc(x.review.by)} at ${clock(x.review.ts)}.</p>`).join('');
+}
+function notesHtml() {
+  return `<h3>Family notes</h3><div class="card2"><label class="set">Writing as <select id="actor"><option>Priya</option><option>Rohit</option></select></label><textarea id="noteText" rows="2" placeholder="e.g. I spoke to Papa at 2 PM. He says he is feeling better."></textarea><p><button data-addnote="1">Add note</button></p>${S.notes.slice(0, 5).map(n => `<p class="note"><b>${esc(n.by)}</b> · ${when(n.ts)}<br>${esc(n.text)}</p>`).join('')}</div>`;
+}
+function wireNotes() {
+  const a = $('actor'), t = $('noteText'); if (!a || !t) return;
+  a.value = S.actor; a.onchange = () => { S.actor = a.value; save(); };
+  t.value = noteDraft; t.oninput = () => { noteDraft = t.value; };
+}
 function ago(ts) {
   const m = Math.round((Date.now() - ts) / 60000);
   if (m < 1) return 'just now';
@@ -403,22 +434,25 @@ function ago(ts) {
   return h < 24 ? h + ' h ago' : Math.round(h / 24) + ' d ago';
 }
 function glance(r) { // the 5-second view: what Papa reported, when he last spoke, does anyone need to respond
-  const last = S.records.find(x => x.status === 'Answered'), open = S.alert && !S.alert.resolvedAt;
+  const last = S.records.find(x => x.status === 'Answered'), open = S.alert && !S.alert.resolvedAt, unres = unresolved().length;
   let said = 'Nothing reported yet';
   if (last) {
-    const p = [], real = last.symptoms.filter(x => x !== 'No concern reported');
+    const p = [], real = last.symptoms.filter(x => x !== 'No concern reported' && !/^Details: /.test(x));
     if (/taken/.test(last.med)) p.push('medicine taken'); else if (/missed/.test(last.med)) p.push('medicine missed');
-    if (real.length) p.push(real.join('; ')); else if (last.symptoms.length) p.push('no concerns reported');
+    const det = last.symptoms.filter(q => /^Details: /.test(q)).map(q => q.slice(9));
+    if (real.length) p.push(real.join('; ') + (det.length ? ' (' + det.join('; ') + ')' : '')); else if (last.symptoms.length) p.push('no concerns reported');
     if (last.readings.length) p.push(last.readings.map(fmt).join(', ') + ' (confirmed)');
     said = p.join(' · ') || 'Call answered, nothing collected';
   }
   let need = 'No open alert', cls = 'routine';
   if (open) { cls = 'urgent'; need = S.alert.claimedBy ? S.alert.claimedBy + ' is responding' : 'Yes: please check on Papa now'; }
-  else if (r.status === 'Help request') { cls = 'attention'; need = 'Papa left a message for the family'; }
-  else if (r.level === 'attention') { cls = 'attention'; need = 'Worth a call: something was reported'; }
+  else if (r.status === 'Help request' && !r.review) { cls = 'attention'; need = 'Papa left a message for the family'; }
+  else if (r.level === 'attention' && !r.review) { cls = 'attention'; need = 'Worth a call: something was reported'; }
+  else if (unres) { cls = 'attention'; need = unres + ' unresolved concern' + (unres > 1 ? 's' : '') + ' from earlier check-ins'; }
+  else if (r.level === 'unknown') { cls = 'none'; need = 'Not enough information collected today'; }
   else if (r.status !== 'Answered') { cls = 'none'; need = 'Check-in not completed. Not an alert, but consider calling.'; }
   const why = (r.reasons || []).join(' · ');
-  const extra = (r.level === 'attention' || r.level === 'urgent' || r.status !== 'Answered') ? `<div class="g"><span class="k">Why flagged</span><span class="gv">${esc(why || 'See the details below')}</span></div><div class="g"><span class="k">Suggested follow-up</span><span class="gv">${esc(followUp(r))}</span></div>` : '';
+  const extra = ((r.level === 'attention' || r.level === 'urgent' || r.level === 'unknown' || r.status !== 'Answered') && !r.review) ? `<div class="g"><span class="k">Why flagged</span><span class="gv">${esc(why || 'See the details below')}</span></div><div class="g"><span class="k">Suggested follow-up</span><span class="gv">${esc(followUp(r))}</span></div>` : '';
   return `<div class="glance ${cls}"><div class="g"><span class="k">Papa reported</span><span class="gv">${esc(said)} <span class="tag">Self-reported</span></span></div>
     <div class="g"><span class="k">Last spoke</span><span class="gv">${last ? when(last.ts) + ' (' + ago(last.ts) + ')' : 'No completed check-in yet'}</span></div>
     <div class="g"><span class="k">Does anyone need to respond?</span><span class="gv big2">${esc(need)}</span></div>${extra}</div>`;
@@ -429,17 +463,23 @@ function renderDash() {
   $('history').innerHTML = S.records.slice(0, 6).map(x => (x.status === 'Answered' || x.status === 'Help request') ? `<li><details><summary>${when(x.ts)} · ${esc(x.status)} · ${LABEL[x.level]}</summary>${convoHtml(x)}</details></li>` : `<li>${when(x.ts)} · ${esc(x.status)}</li>`).join('') || '<li class="note">No activity yet.</li>';
   const r = S.records[0], box = $('dash');
   if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; return; }
-  if (!S.consent.share && r.level !== 'urgent') { box.innerHTML = '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>'; return; }
+  if (!S.consent.share && r.level !== 'urgent') { // a help message is shared on purpose; nothing else is
+    const hm = S.records.find(x => x.status === 'Help request' && !x.review);
+    box.innerHTML = (hm ? `<div class="status attention"><div class="k">Message from Papa · ${when(hm.ts)}</div><div class="big">${esc(hm.helpMsg || '')}</div><p class="note">He used the help button, so this message was shared. His other check-in details are not shared.</p><div class="row wrap"><button data-rev="reviewed" data-ts="${hm.ts}">Mark as reviewed</button><button data-rev="contacted" data-ts="${hm.ts}">Mark as contacted</button></div></div>` : '') + '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>';
+    return;
+  }
   const ok = r.status === 'Answered', today = new Date(r.ts).toDateString() === new Date().toDateString();
   let h = glance(r);
   if (S.alert && !S.alert.resolvedAt) h += alertHtml();
+  h += concernsHtml();
+  if (r.review) h += `<p class="note">Latest check-in marked ${r.review.state} by ${esc(r.review.by)}, ${when(r.review.ts)}.</p>`;
   h += `<div class="status ${r.level}"><div class="k">${today ? "Today's check-in" : 'Latest check-in'}</div><div class="big">${ok ? 'Completed' : r.status === 'Help request' ? 'Message from Papa' : 'Not completed'}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + when(r.ts)} · ${esc(r.status)}</div><p>${badge(r.level)}</p>`;
   h += ok ? '<p>Papa answered the check-in. This reflects what he reported during the conversation, not an independent health assessment.</p>' + (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
           : r.status === 'Help request' ? '<p>Papa used the help button to tell the family something. This is not an emergency call.</p>' : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
   h += '<p><b>Summary:</b> ' + esc(summaryText(r)) + '</p></div>';
   const med = /missed/.test(r.med) ? 'Missed' : /taken/.test(r.med) ? 'Taken' : 'Not collected';
   const real = r.symptoms.filter(x => x !== 'No concern reported');
-  const sym = !r.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') : 'No symptoms or concerns reported';
+  const sym = symOf(r);
   const rd = r.readings.length ? r.readings.map(x => esc(fmt(x))).join(', ') : 'No readings yet';
   h += `<h3>Today's update</h3><div class="grid3">
     <div class="card2"><div class="k">Medicine</div><div class="metric">${med}</div>${med === 'Not collected' ? '' : '<span class="tag">Self-reported</span>'}</div>
@@ -455,7 +495,8 @@ function renderDash() {
   const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
   if (pts.length) h += '<h3>Reading history</h3><div class="card2">' + chart(pts.filter(p => p.q.type === 'bp').slice(-8)) + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</li>`).join('') + '</ul></div>';
   h += `<h3>Family coordination</h3><div class="card2"><div class="chips"><span class="chip"><b>Priya</b> · Daughter</span><span class="chip"><b>Rohit</b> · Son</span></div>${S.alert ? (S.alert.resolvedAt ? alertHtml() : '<p class="note">Alert open. See the top of this page.</p>') : '<p class="note">No active alert.</p>'}</div>`;
-  box.innerHTML = h; hydrateAudio();
+  h += notesHtml();
+  box.innerHTML = h; hydrateAudio(); wireNotes();
 }
 function alertHtml() {
   const a = S.alert; let h = '<div class="alertbox"><strong>Urgent alert, raised ' + clock(a.ts) + ' (simulated)</strong><br>Elder was told to seek medical help and call 112. Saathi cannot call an ambulance.';

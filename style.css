@@ -108,3 +108,5 @@ audio{width:100%;margin:6px 0}.aud{margin:8px 0}
 .timer{text-align:center;font-weight:600;color:var(--grey);margin-bottom:4px}
 .helpbox{margin-top:16px}.helpbox .pill{width:100%;margin-top:6px}
 #donebody dl{margin:12px 0}
+.badge.unknown{color:var(--grey)}.status.unknown{background:var(--bg)}
+#noteText{display:block;width:100%;font:inherit;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card);margin:8px 0}
