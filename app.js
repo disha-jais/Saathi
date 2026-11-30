@@ -74,10 +74,10 @@ const hasWord = (t, list) => words(t).some(w => list.includes(w));
 const clock = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\b(am|pm)\b/, m => m.toUpperCase());
 
 // ---------- parsing ----------
-function parseReading(t) {
+function parseReading(t, kind) {
   t = t.replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));
   const nums = (t.match(/\d{2,3}/g) || []).map(Number);
-  if (/sugar|शुगर|glucose/i.test(t) && nums.length) {
+  if ((kind === 'sugar' || /sugar|शुगर|glucose/i.test(t)) && nums.length) {
     const v = nums[0];
     return v >= 20 && v <= 600 ? { type: 'sugar', v } : { type: 'invalid' };
   }
@@ -118,6 +118,10 @@ const DEVA = {
   'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.': 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।',
   'Boliye, main sun raha hoon.': 'बोलिए, मैं सुन रहा हूँ।', 'Aap neeche type bhi kar sakte hain.': 'आप नीचे टाइप भी कर सकते हैं।', 'Ghar walon ko bhej doon?': 'घर वालों को भेज दूँ?', 'Haan ya nahi boliye.': 'हाँ या नहीं बोलिए।', 'Theek hai, phir se boliye. Aap kya batana chahte hain?': 'ठीक है, फिर से बोलिए। आप क्या बताना चाहते हैं?',
   'Kya aap kuch aur kehna chahte hain, ya call band kar doon?': 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?',
+  'Aaj aapne kya check kiya, BP, sugar, ya dono?': 'आज आपने क्या चेक किया, बी पी, शुगर, या दोनों?',
+  'BP ki reading bataiye, jaise 150 over 95.': 'बी पी की रीडिंग बताइए, जैसे 150 ओवर 95।', 'Pehle BP ki reading bataiye, jaise 150 over 95.': 'पहले बी पी की रीडिंग बताइए, जैसे 150 ओवर 95।',
+  'Sugar ki reading bataiye, jaise 120.': 'शुगर की रीडिंग बताइए, जैसे 120।', 'Ab sugar ki reading bataiye, jaise 120.': 'अब शुगर की रीडिंग बताइए, जैसे 120।',
+  'Reading bataiye, ya nahi boliye.': 'रीडिंग बताइए, या नहीं बोलिए।',
   'Aaj BP ya sugar check kiya?': 'आज बी पी या शुगर चेक किया?', 'Reading bataiye, jaise 150 over 95, ya nahi boliye.': 'रीडिंग बताइए, जैसे 150 ओवर 95, या नहीं बोलिए।'
 };
 function toDeva(p) {
@@ -263,7 +267,7 @@ function handle(raw) {
     return ask('Ye doctor se poochhna theek rahega. Ghar walon ko bata diya jayega. Ab batayiye.');
   }
   call.lastRaw = raw;
-  const prompts = { med: 'Aapne dawai li?', feel: 'Tabiyat kaisi hai?', reading: 'Koi BP ya sugar reading hai? Nahi hai to nahi boliye.' };
+  const prompts = { med: 'Aapne dawai li?', feel: 'Tabiyat kaisi hai?', whichcheck: 'Aaj aapne kya check kiya, BP, sugar, ya dono?', reading: 'Reading bataiye, ya nahi boliye.' };
   const ADVICE = 'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye. ';
   if (call.step === 'helpconfirm') { // read the message back before sending it to the family
     const sendIt = /\b(haan|han|haa|yes|ok|okay|sahi|theek|thik|ji|bhej|bhejo|send)\b/.test(t) || /हाँ|हां|ठीक|सही|भेज/.test(t);
@@ -294,7 +298,7 @@ function handle(raw) {
     call.symptoms.push(raw);
     if (urgent) call.level = 'urgent'; else if (call.level !== 'urgent') call.level = 'attention';
     const next = call.resume; call.resume = null; call.step = next; call.fails = 0;
-    return ask((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. ' + prompts[next]);
+    return ask((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. ' + (next === 'reading' ? readingQ(call.kind) : prompts[next]));
   }
   if (call.step === 'since') { // follow-up after a named symptom: how long / more detail
     const urgent = hasAny(t, URGENT);
@@ -309,16 +313,16 @@ function handle(raw) {
     call.resume = call.step === 'feel' ? 'med' : call.step; call.step = 'detail'; call.fails = 0;
     return ask((urgent ? ADVICE : '') + 'Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.');
   }
-  if ((call.step === 'med' || call.step === 'reading') && hasAny(t, URGENT)) {
+  if ((call.step === 'med' || call.step === 'whichcheck' || call.step === 'reading') && hasAny(t, URGENT)) {
     call.symptoms.push(raw); call.level = 'urgent'; call.notes.push('Serious symptom mentioned');
-    return ask(ADVICE + prompts[call.step]);
+    return ask(ADVICE + (call.step === 'reading' ? readingQ(call.kind) : prompts[call.step]));
   }
   if (call.step === 'med') {
     if (no(t)) call.med = 'missed (self-reported)';
     else if (yes(t)) call.med = 'taken (self-reported)';
     else return fail();
-    call.fails = 0; call.step = 'reading';
-    return ask('Theek hai, maine note kar liya. Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.');
+    call.fails = 0; call.step = 'whichcheck';
+    return ask('Theek hai, maine note kar liya. Aaj aapne kya check kiya, BP, sugar, ya dono?');
   }
   if (call.step === 'feel') {
     if (hasAny(t, URGENT)) { call.symptoms.push(raw); call.level = 'urgent'; call.notes.push('Serious symptom mentioned'); call.step = 'med'; call.fails = 0; return ask(ADVICE + 'Theek hai, maine note kar liya. Aapne dawai li?'); }
@@ -328,9 +332,19 @@ function handle(raw) {
     call.symptoms.push(raw); call.notes.push('Answer about how he feels was unclear'); call.step = 'med'; call.fails = 0;
     return ask('Theek hai, maine note kar liya. Aapne dawai li?');
   }
+  if (call.step === 'whichcheck') {
+    const bp = /\b(bp|b p|pressure|blood pressure)\b/.test(t) || /बीपी|बी पी|प्रेशर/.test(t);
+    const sg = /\b(sugar|glucose|shugar)\b/.test(t) || /शुगर|चीनी/.test(t);
+    const both = /\b(dono|both|dono(n)?)\b/.test(t) || /दोनों|दोनो/.test(t) || (bp && sg);
+    if (both) call.queue = ['bp', 'sugar']; else if (bp) call.queue = ['bp']; else if (sg) call.queue = ['sugar'];
+    else if (no(t)) return askMore('Theek hai, maine note kar liya. ');
+    else return fail();
+    call.fails = 0; call.step = 'reading'; call.kind = call.queue.shift();
+    if (!/\d/.test(t)) return ask(readingQ(call.kind, both));
+  }
   if (call.step === 'reading') {
-    const r = parseReading(t);
-    if (!r && (no(t))) return askMore('Theek hai, maine note kar liya. ');
+    const r = parseReading(t, call.kind);
+    if (!r && (no(t))) return nextReading('Theek hai, maine note kar liya. ');
     if (!r) return fail();
     if (r.type === 'invalid') return ask('Ye number theek nahi lag raha. Phir se boliye.');
     call.pending = r; call.step = 'confirm'; call.fails = 0;
@@ -338,7 +352,7 @@ function handle(raw) {
     return ask(`Maine ${fmt(r)} suna. Sahi hai?`);
   }
   if (call.step === 'confirm') {
-    const r = parseReading(t);
+    const r = parseReading(t, call.kind);
     if (r && r.type === 'invalid') return ask('Ye number theek nahi lag raha. Phir se boliye.');
     if (r) { call.pending = r; return ask(`Maine ${fmt(r)} suna. Sahi hai?`); }
     if (no(t)) return ask('Theek hai, sahi reading phir se bataiye.');
@@ -346,10 +360,15 @@ function handle(raw) {
       call.readings.push(call.pending); // saved as confirmed only now
       if (outOfRange(call.pending) && call.level === 'routine') call.level = 'attention';
       call.pending = null;
-      return askMore('Theek hai, maine note kar liya. ');
+      return nextReading('Theek hai, maine note kar liya. ');
     }
     return fail();
   }
+}
+const readingQ = (k, both) => k === 'bp' ? (both ? 'Pehle BP ki reading bataiye, jaise 150 over 95.' : 'BP ki reading bataiye, jaise 150 over 95.') : (both ? 'Ab sugar ki reading bataiye, jaise 120.' : 'Sugar ki reading bataiye, jaise 120.');
+function nextReading(pre) { // after one reading is confirmed or skipped, ask for the other if he checked both
+  if (call.queue && call.queue.length) { call.kind = call.queue.shift(); call.step = 'reading'; call.fails = 0; return ask(pre + readingQ(call.kind, true)); }
+  return askMore(pre);
 }
 async function finish(status, silent) {
   if (!call) return;
@@ -416,10 +435,10 @@ function chart(b) {
   const xl = b.map((p, i) => (i % step === 0 || i === b.length - 1) ? `<text x="${x(i)}" y="${H - B + 14}" font-size="10" text-anchor="middle" fill="#2a3a33">${dayShort(p.ts)}</text><text x="${x(i)}" y="${H - B + 26}" font-size="9" text-anchor="middle" fill="#5b675e">${tm(p.ts)}</text>` : '').join('');
   const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
   const dots = (k, col) => b.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.q[k])}" r="4" fill="${col}"/>`).join('');
-  const vals = b.length <= 8 ? b.map((p, i) => `<text x="${x(i)}" y="${y(p.q.s) - 8}" font-size="10" font-weight="700" text-anchor="middle" fill="#2a3a33">${p.q.s}/${p.q.d}</text>`).join('') : '';
+  const vals = b.length <= 8 ? b.map((p, i) => `<text x="${x(i)}" y="${y(p.q.s) - 8}" font-size="11" font-weight="700" text-anchor="middle" fill="#2a3a33">${p.q.s}</text><text x="${x(i)}" y="${y(p.q.d) + 17}" font-size="11" font-weight="700" text-anchor="middle" fill="#9a520f">${p.q.d}</text>`).join('') : '';
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings by date and time, in mmHg" class="chart">${grid}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#5b675e"/><line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#5b675e"/><text x="4" y="10" font-size="10" fill="#5b675e">mmHg</text><polyline points="${line('s')}" fill="none" stroke="#2a3a33" stroke-width="2.5"/><polyline points="${line('d')}" fill="none" stroke="#b5651d" stroke-width="2.5"/>${dots('s', '#2a3a33')}${dots('d', '#b5651d')}${vals}${xl}</svg>`;
 }
-const legend = '<ul class="legend"><li>Upper number (systolic): dark line</li><li>Lower number (diastolic): orange line</li><li>Unit: mmHg</li><li>Only readings explicitly confirmed by Sharma ji are included.</li></ul>';
+const legend = '<ul class="legend"><li><span class="dotk" style="background:#2a3a33"></span>Dark dot = upper number (systolic), shown above the dot</li><li><span class="dotk" style="background:#b5651d"></span>Orange dot = lower number (diastolic), shown below the dot</li><li>Unit: mmHg</li><li>Only readings explicitly confirmed by Sharma ji are included.</li></ul>';
 const convoText = x => (x.convo && x.convo.length)
   ? '<div class="convo"><h4>Full conversation, word for word</h4>' + x.convo.map(m => `<p class="${m.w}"><span class="k">${m.w === 's' ? 'Saathi asked' : 'Papa replied'} · ${clock(m.ts)}</span>${esc(m.t)}</p>`).join('') + '<p class="note">Shown exactly as Saathi heard it. It can contain speech-recognition errors.</p></div>'
   : '<p class="note">No conversation recorded.</p>';
