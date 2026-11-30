@@ -1,4 +1,4 @@
-# 🧡 Saathi
+# Saathi
 
 **A voice-first daily wellbeing call for elders, with a calm dashboard for their family.**
 Built for the Wispr x Scaler hackathon, Round 2 (theme: Healthcare access).
@@ -6,6 +6,18 @@ Built for the Wispr x Scaler hackathon, Round 2 (theme: Healthcare access).
 Sharma ji (65+, lives alone) gets a short, simulated call in Hindi/Hinglish. His daughter Priya and son Rohit see what he *actually said*, what needs attention, and what to do next.
 
 > ⚠️ **Prototype.** The call is simulated in the browser. All data is sample or self-reported. Saathi gives no medical advice, is not an emergency service, and **cannot detect a fall or emergency if the elder cannot answer or speak.** For urgent help, call 112.
+
+## 📸 Screenshots
+
+| Elder View | Message sent | Family View |
+|---|---|---|
+| ![Elder View](screenshots/1-elder-view.png) | ![Message sent](screenshots/2-message-sent.png) | ![Family View](screenshots/3-family-view.png) |
+
+| History | Health Profile |
+|---|---|
+| ![History](screenshots/4-history.png) | ![Health Profile](screenshots/5-health-profile.png) |
+
+*Sample data shown. Screenshots are taken from the running prototype.*
 
 ## 🚀 Run it (one command)
 
@@ -22,7 +34,8 @@ No Docker? Open `index.html` in Chrome, or serve the folder with any static serv
 1. **👴 Elder View** → tick *Daily calls are on* and *Family sharing is on* → **📞 Start today's call** → **Answer**.
 2. Speak (🎤 Tap to speak) or type. Try a normal reply, a headache, or a BP such as "150 over 95", then correct it ("nahi, 140 over 90").
 3. Tap **🗣️ Talk to Saathi** to leave a free message for the family. Saathi reads it back before sending.
-4. Switch to **👪 Family View**, **🕒 History** and **🩺 Health Profile** to see the same records everywhere.
+4. Use **Load sample data** under *Demo controls* if the pages look empty, or **Reset all data** to start clean.
+5. Switch to **👪 Family View**, **🕒 History** and **🩺 Health Profile** to see the same records everywhere.
 
 ## ✨ What it does
 
