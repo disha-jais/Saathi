@@ -159,3 +159,7 @@ details.cd.urg{border-color:var(--bad)}details.cd h4{margin:8px 0 2px}
 .grid3 .k{font-size:17px;font-weight:700;color:var(--ink)}
 
 .sampleNote{background:var(--beige);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--grey);margin:0 0 10px}
+
+/* demo controls: compact buttons */
+.demo .row.wrap{gap:8px}
+.demo .row.wrap button{font-size:14px;font-weight:600;min-height:38px;padding:6px 12px;border-radius:10px;border-width:1px}
