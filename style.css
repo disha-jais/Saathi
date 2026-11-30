@@ -102,3 +102,5 @@ h4{font-size:16px;margin:16px 0 4px;color:var(--grey);font-weight:600}
 
 body{background:var(--bg)}
 .phone,.dashboard{box-shadow:0 6px 18px rgba(80,60,30,.10)}
+
+audio{width:100%;margin:6px 0}.aud{margin:8px 0}

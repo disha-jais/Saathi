@@ -19,6 +19,33 @@ S.sched = S.sched || { main: '09:00', eve: { on: false, t: '19:00' }, bed: { on:
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable: demo still works */ } }
+let recorder = null, chunks = [], recStream = null;
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('saathi-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function audioOp(mode, fn) { try { const db = await idb(); return await new Promise((res, rej) => { const t = db.transaction('a', mode), q = fn(t.objectStore('a')); t.oncomplete = () => res(q.result === undefined ? true : q.result); t.onerror = () => rej(t.error); }); } catch (e) { return null; } }
+const putAudio = (k, b) => audioOp('readwrite', st => st.put(b, k));
+const getAudio = k => audioOp('readonly', st => st.get(k));
+const delAudio = k => audioOp('readwrite', st => st.delete(k));
+function stopRecording() {
+  return new Promise(res => {
+    const off = () => { recStream && recStream.getTracks().forEach(t => t.stop()); recStream = null; };
+    if (!recorder || recorder.state === 'inactive') { off(); recorder = null; return res(null); }
+    const type = recorder.mimeType || 'audio/webm', r = recorder; recorder = null;
+    r.onstop = () => { off(); res(chunks.length ? new Blob(chunks, { type }) : null); };
+    try { r.stop(); } catch (e) { off(); res(null); }
+  });
+}
+async function hydrateAudio() {
+  for (const el of document.querySelectorAll('.aud')) {
+    const k = +el.dataset.k, blob = await getAudio(k);
+    el.innerHTML = blob ? `<h4>Voice recording</h4><audio controls src="${URL.createObjectURL(blob)}"></audio><p class="note">Papa's voice, recorded with his consent. It may also pick up Saathi's voice.</p><button data-delaud="${k}">Delete recording</button>` : '<p class="note">Recording not available.</p>';
+  }
+}
+const spokenSummary = x => `Check-in on ${when(x.ts)}. Medicine: ${medOf(x).toLowerCase()}, self-reported. Symptoms: ${x.symptoms.length ? (x.symptoms.filter(t => t !== 'No concern reported').join('. ') || 'none reported') : 'not collected'}. Confirmed readings: ${x.readings.length ? x.readings.map(fmt).join(', ') : 'none'}. This is what Papa reported, not a medical assessment.`;
+document.addEventListener('click', async e => {
+  const d = e.target.dataset || {};
+  if (d.delaud) { await delAudio(+d.delaud); const r = S.records.find(x => x.audio === +d.delaud); if (r) delete r.audio; save(); const v = document.body.dataset.view; if (v === 'family') renderDash(); if (v === 'history') renderHistory(); }
+  if (d.listen) { const x = S.records.find(r => r.ts === +d.listen); if (x && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(spokenSummary(x)); u.lang = 'en-IN'; u.rate = 0.95; speechSynthesis.speak(u); } }
+});
 const words = t => t.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
 const UNWELL = /(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन/i;
 const yes = t => /\b(haan|han|haa|yes|yeah|ok|okay|sahi|theek|thik|ji|le li|li hai|liya|le liya)\b/.test(t) || /हाँ|हां|हा |ले ली|ली है|लिया|सही|ठीक|जी/.test(t);
@@ -52,7 +79,7 @@ let VOICE = null;
 function pickVoice() {
   if (!('speechSynthesis' in window)) return;
   const vs = speechSynthesis.getVoices().filter(v => /^hi/i.test(v.lang));
-  VOICE = vs.find(v => /swara|lekha|kalpana|neerja|google/i.test(v.name)) || vs[0] || null;
+  VOICE = vs.find(v => v.localService && /swara|lekha|kalpana|neerja/i.test(v.name)) || vs.find(v => /google/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
 }
 if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); }
 const DEVA = {
@@ -74,24 +101,34 @@ function toDeva(p) {
   if (m) return 'मैंने ' + m[1].replace(/over/g, 'ओवर').replace(/sugar/g, 'शुगर').replace(/mg\/dL/g, 'एम जी') + ' सुना।';
   return DEVA[p] || p; // Devanagari is read far more naturally by Hindi voices
 }
-function speak(text) {
-  addMsg('s', text); setMic('Saathi is speaking...', false);
+function speak(text, quiet) {
+  if (!quiet) addMsg('s', text);
+  setMic('Saathi is speaking...', false);
   return new Promise(res => {
     if (!('speechSynthesis' in window)) return res();
-    const av = $('avatar');
-    const done = () => { av.classList.remove('speaking'); $('wave').classList.remove('speaking'); res(); };
-    try {
-      speechSynthesis.cancel(); av.classList.add('speaking'); $('wave').classList.add('speaking');
-      const parts = text.split(/(?<=[.?!])\s+/).map(toDeva);
-      setTimeout(done, Math.min(15000, 2500 + text.length * 70)); // never block the demo
-      parts.forEach((p, i) => {
-        const u = new SpeechSynthesisUtterance(p);
-        u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05;
-        if (VOICE) u.voice = VOICE;
-        if (i === parts.length - 1) { u.onend = done; u.onerror = done; }
-        speechSynthesis.speak(u);
-      });
-    } catch (e) { done(); }
+    const av = $('avatar'), wave = $('wave'), parts = text.split(/(?<=[.?!])\s+/).map(toDeva);
+    let i = 0, over = false, keep = null;
+    const done = () => { if (over) return; over = true; clearInterval(keep); av.classList.remove('speaking'); wave.classList.remove('speaking'); res(); };
+    const say = tries => { // one sentence at a time; Chrome drops long or queued speech
+      if (over) return;
+      if (i >= parts.length) return done();
+      const u = new SpeechSynthesisUtterance(parts[i]); let started = false, moved = false;
+      u.lang = 'hi-IN'; u.rate = (S.prefs && S.prefs.slow) ? 0.72 : 0.88; u.pitch = 1.05; if (VOICE) u.voice = VOICE;
+      const go = () => { if (moved) return; moved = true; i++; setTimeout(() => say(0), 120); };
+      u.onstart = () => { started = true; }; u.onend = go; u.onerror = go;
+      speechSynthesis.speak(u);
+      setTimeout(() => { // never started: reset the engine and retry this sentence once
+        if (!started && !moved && !over && !speechSynthesis.speaking) {
+          moved = true; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+          if (tries < 1) setTimeout(() => say(tries + 1), 200); else { i++; setTimeout(() => say(0), 100); }
+        }
+      }, 3000);
+    };
+    try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    av.classList.add('speaking'); wave.classList.add('speaking');
+    keep = setInterval(() => { try { if (speechSynthesis.speaking) { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) { /* ignore */ } }, 9000);
+    setTimeout(() => say(0), 150);
+    setTimeout(done, 30000); // never block the demo
   });
 }
 function listen() {
@@ -135,18 +172,22 @@ function stopListening() {
 function setMic(msg, on) { $('mic').textContent = msg; $('mic').classList.toggle('on', on); $('wave').classList.toggle('listening', on); }
 function addMsg(who, text) { $(who === 's' ? 'asked' : 'said').textContent = text; if (convoRef) convoRef.push({ w: who, t: text, ts: Date.now() }); }
 
-async function ask(text) { stopListening(); await speak(text); listen(); }
+async function ask(text) { if (call) call.lastAsked = text; stopListening(); await speak(text); listen(); }
 function onSilence() {
   if (!call) return;
   call.silence++;
   if (call.silence >= 2) return finish('Unanswered (no response)', true);
   ask('Sharma ji, aap sun pa rahe hain?');
 }
+$('replay').onclick = () => { if (!call || !call.lastAsked) return; stopListening(); speak(call.lastAsked, true).then(listen); };
 $('speakBtn').onclick = () => { if (!call) return; call.blocked = false; call.waiting = true; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } listen(); };
 
 // ---------- call flow ----------
 function startCall() {
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then(st => st.getTracks().forEach(t => t.stop())).catch(() => setMic('Microphone blocked. Allow it in the browser, or type below.', false));
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
+    if (S.consent.record && S.consent.share && window.MediaRecorder && call) { try { chunks = []; recorder = new MediaRecorder(st); recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; recorder.start(); recStream = st; return; } catch (e) { /* recording unavailable */ } }
+    st.getTracks().forEach(t => t.stop());
+  }).catch(() => setMic('Microphone blocked. Allow it in the browser, or type below.', false));
   call = { step: 'med', med: null, symptoms: [], readings: [], pending: null, level: 'routine', silence: 0, fails: 0, flagged: false, notes: [], convo: [] };
   convoRef = call.convo;
   $('asked').textContent = ''; $('said').textContent = ''; show('incall');
@@ -232,8 +273,10 @@ async function finish(status, silent) {
   if (!call) return;
   const c = call; call = null; stopListening();
   if (!silent && status === 'Answered') await speak('Kal phir baat karenge. Apna khayal rakhiye.');
+  const ts = Date.now(); let audio; const blob = await stopRecording();
+  if (status === 'Answered' && blob && blob.size > 0 && await putAudio(ts, blob)) audio = ts;
   if (c.med === 'missed (self-reported)' && c.level === 'routine') c.level = 'attention';
-  record({ ts: Date.now(), status, level: status === 'Answered' ? c.level : 'none', med: c.med || 'not reported',
+  record({ ts, audio, status, level: status === 'Answered' ? c.level : 'none', med: c.med || 'not reported',
     symptoms: c.symptoms, readings: c.readings, awaiting: c.pending, flagged: c.flagged, notes: c.notes, convo: c.convo });
   convoRef = null; show('idle');
 }
@@ -255,9 +298,11 @@ function chart(b) {
   const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#2a3a33" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#b5651d" stroke-width="2"/></svg><p class="note">Dark line: upper number. Orange line: lower number. mmHg. Confirmed readings only.</p>`;
 }
-const convoHtml = x => (x.convo && x.convo.length)
+const convoText = x => (x.convo && x.convo.length)
   ? '<div class="convo"><h4>Full conversation, word for word</h4>' + x.convo.map(m => `<p class="${m.w}"><span class="k">${m.w === 's' ? 'Saathi asked' : 'Papa replied'} · ${clock(m.ts)}</span>${esc(m.t)}</p>`).join('') + '<p class="note">Shown exactly as Saathi heard it. It can contain speech-recognition errors.</p></div>'
   : '<p class="note">No conversation recorded.</p>';
+const audioBlock = x => (x.status === 'Answered' ? `<p><button data-listen="${x.ts}">Listen to summary</button></p>` : '') + (x.audio ? `<div class="aud" data-k="${x.audio}"></div>` : '');
+const convoHtml = x => audioBlock(x) + convoText(x);
 const dayOf = ts => new Date(ts).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const medOf = x => /missed/.test(x.med) ? 'Missed' : /taken/.test(x.med) ? 'Taken' : 'Not collected';
 const symOf = x => { const real = x.symptoms.filter(s => s !== 'No concern reported'); return !x.symptoms.length ? 'Not collected' : real.length ? real.map(esc).join('; ') : 'No symptoms or concerns reported'; };
@@ -280,7 +325,7 @@ function renderHistory() {
   const days = {}; S.records.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
   h += '<h3>Check-ins by day</h3>' + Object.keys(days).map(d => `<h4>${d}</h4><ul>` + days[d].map(x => `<li><details><summary>${clock(x.ts)} · ${esc(x.status)}${x.status === 'Answered' ? ' · ' + LABEL[x.level] : ''}</summary>${recDetail(x)}</details></li>`).join('') + '</ul>').join('');
   h += '<h3>Share with a doctor</h3><button id="copyDoc">Copy summary for doctor</button><p class="note">Share only with Sharma ji\'s consent. This is a self-reported log, not a medical record.</p>';
-  box.innerHTML = h;
+  box.innerHTML = h; hydrateAudio();
   $('copyDoc').onclick = () => { const t = doctorText(); navigator.clipboard.writeText(t).then(() => { $('copyDoc').textContent = 'Copied'; }, () => prompt('Copy this text:', t)); };
 }
 function renderProfile() {
@@ -351,7 +396,7 @@ function renderDash() {
   const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
   if (pts.length) h += '<h3>Reading history</h3><div class="card2">' + chart(pts.filter(p => p.q.type === 'bp').slice(-8)) + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(fmt(p.q))}${p.q.type === 'bp' ? ' mmHg' : ''}</li>`).join('') + '</ul></div>';
   h += `<h3>Family coordination</h3><div class="card2"><div class="chips"><span class="chip"><b>Priya</b> · Daughter</span><span class="chip"><b>Rohit</b> · Son</span></div>${S.alert ? (S.alert.resolvedAt ? alertHtml() : '<p class="note">Alert open. See the top of this page.</p>') : '<p class="note">No active alert.</p>'}</div>`;
-  box.innerHTML = h;
+  box.innerHTML = h; hydrateAudio();
 }
 function alertHtml() {
   const a = S.alert; let h = '<div class="alertbox"><strong>Urgent alert, raised ' + clock(a.ts) + ' (simulated)</strong><br>Elder was told to seek medical help and call 112. Saathi cannot call an ambulance.';
@@ -374,11 +419,11 @@ $('dash').addEventListener('click', e => {
 const SUB = { idle: 'Aapka apna health companion', ring: 'Calling you... (simulated)', incall: 'On call (simulated)' };
 function show(which) { ['idle', 'ring', 'incall'].forEach(id => $(id).classList.toggle('hidden', id !== which)); $('callsub').textContent = SUB[which]; }
 function syncConsent() {
-  S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; save(); if ($('nextcall')) applySched();
+  S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; S.consent.record = $('c-rec').checked; save(); if ($('nextcall')) applySched();
   $('start').disabled = !S.consent.calls; renderDash();
 }
-$('c-calls').checked = S.consent.calls; $('c-share').checked = S.consent.share;
-$('c-calls').onchange = $('c-share').onchange = syncConsent;
+$('c-calls').checked = S.consent.calls; $('c-share').checked = S.consent.share; $('c-rec').checked = !!S.consent.record;
+$('c-calls').onchange = $('c-share').onchange = $('c-rec').onchange = syncConsent;
 $('start').onclick = () => { if (!S.consent.calls) return; show('ring'); };
 $('answer').onclick = startCall;
 $('decline').onclick = () => { speak('Theek hai, aap jab chahein baat kar sakte hain.'); record({ ts: Date.now(), status: 'Unanswered (declined, simulated)', level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] }); show('idle'); };
@@ -388,7 +433,7 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   if (!S.consent.calls) return alert('Tick the calls consent first.');
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
-$('reset').onclick = () => { S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched, profile: S.profile }; save(); $('c-calls').checked = $('c-share').checked = false; syncConsent(); };
+$('reset').onclick = () => { try { indexedDB.deleteDatabase('saathi-audio'); } catch (e) { /* ignore */ } S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched, profile: S.profile }; save(); $('c-calls').checked = $('c-share').checked = $('c-rec').checked = false; syncConsent(); };
 $('supportNote').textContent = (SR ? 'Speech is available. Hindi works best in Chrome.' : 'Speech recognition is not available here. You can type every reply.') + (VOICE ? ' Voice: ' + VOICE.name + '.' : ' No Hindi voice found on this device, so Saathi will use the default voice.');
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);

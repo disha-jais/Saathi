@@ -35,6 +35,7 @@
         <strong>Before we begin</strong>
         <label><input type="checkbox" id="c-calls"> Daily calls are on</label>
         <label><input type="checkbox" id="c-share"> Family sharing is on</label>
+        <label><input type="checkbox" id="c-rec"> Record my voice so my family can listen (optional)</label>
         <p class="note">Calls and sharing are separate choices. You can pause or stop sharing at any time.</p>
       </div>
       <details class="demo">
@@ -64,7 +65,7 @@
       <div id="mic" class="mic">Listening is off</div>
       <div class="k">Saathi asked</div><p id="asked" class="said" aria-live="polite"></p>
       <div class="k">You said</div><p id="said" class="said"></p>
-      <button type="button" id="speakBtn">Tap to speak</button>
+      <div class="row wrap"><button type="button" id="speakBtn">Tap to speak</button><button type="button" id="replay">Hear again</button></div>
       <form id="typed" class="row">
         <input id="typedText" autocomplete="off" placeholder="Type here if speaking does not work" aria-label="Type your reply">
         <button type="submit" class="pill small">Send</button>
