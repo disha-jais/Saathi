@@ -157,3 +157,5 @@ details.cd{border:1px solid var(--line);border-radius:12px;padding:4px 12px;marg
 details.cd>summary{font-weight:600;color:var(--ink);font-size:16px;padding:8px 0;min-height:44px}
 details.cd.urg{border-color:var(--bad)}details.cd h4{margin:8px 0 2px}
 .grid3 .k{font-size:17px;font-weight:700;color:var(--ink)}
+
+.sampleNote{background:var(--beige);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--grey);margin:0 0 10px}

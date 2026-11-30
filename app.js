@@ -10,7 +10,18 @@ const NO = ['nahi', 'nahin', 'no', 'bhool', 'nai', 'नहीं', 'भूल'];
 let LANG = 'hi-IN';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-let S = load() || { consent: { calls: false, share: false }, records: [], alert: null };
+function seedState() { // first visit only: three days of clearly labelled sample history
+  const at = (d, h, m) => { const x = new Date(); x.setDate(x.getDate() - d); x.setHours(h, m, 0, 0); return x.getTime(); };
+  const cv = (t0, rows) => rows.map(([w, t], i) => ({ w, t, ts: t0 + i * 9000 }));
+  const rec = o => Object.assign({ reasons: [], helpMsg: undefined, level: 'routine', med: 'taken (self-reported)', symptoms: [], readings: [], awaiting: null, flagged: false, notes: [], convo: [], sample: true }, o);
+  const a = at(1, 9, 12), b = at(2, 9, 8), c = at(3, 9, 30), d = at(3, 9, 2);
+  return { consent: { calls: true, share: true, record: false }, alert: null, records: [
+    rec({ ts: a, status: 'Answered', symptoms: ['No concern reported'], readings: [{ type: 'bp', s: 138, d: 86 }], convo: cv(a, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'main theek hoon'], ['s', 'Achha, maine note kar liya. Aapne dawai li?'], ['u', 'haan le li'], ['s', 'Theek hai, maine note kar liya. Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.'], ['u', '138 over 86'], ['s', 'Maine 138 over 86 suna. Sahi hai?'], ['u', 'haan sahi hai'], ['s', 'Kal phir baat karenge. Apna khayal rakhiye.']]) }),
+    rec({ ts: b, status: 'Answered', level: 'attention', symptoms: ['sar dard ho raha hai', 'Details: kal se'], reasons: ['Reported: "sar dard ho raha hai"'], convo: cv(b, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'sar dard ho raha hai'], ['s', 'Theek hai, maine note kar liya. Ye kab se lag raha hai?'], ['u', 'kal se'], ['s', 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Aapne dawai li?'], ['u', 'haan le li']]) }),
+    rec({ ts: c, status: 'Unanswered (no response)', level: 'none', med: 'not reported', reasons: ['Check-in not completed (Unanswered (no response))'] }),
+    rec({ ts: d, status: 'Answered', symptoms: ['No concern reported'], convo: cv(d, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'badhiya hoon'], ['s', 'Achha, maine note kar liya. Aapne dawai li?'], ['u', 'haan']]) })] };
+}
+let S = load() || (localStorage.getItem('saathi-noseed') ? { consent: { calls: false, share: false }, records: [], alert: null } : seedState());
 let timerId = null;
 let call = null, rec = null, silenceTimer = null, convoRef = null;
 S.prefs = S.prefs || { size: 'normal', slow: false };
@@ -425,7 +436,7 @@ function briefHtml(x) {
 }
 function evHtml(x) {
   const st = statusOf(x), open = isConcern(x) && !x.review;
-  return `<div class="ev${open ? ' open' : ''}"><div class="k">${dayShort(x.ts)} · ${clock(x.ts)}</div><div class="evh">${iconOf(x)} ${esc(headOf(x))}</div>${briefHtml(x)}${st ? `<p class="st"><b>Status:</b> ${esc(st)}</p>` : ''}${isDone(x) ? `<div class="row wrap">${listenBtn(x)}<details class="vc"><summary>View conversation</summary>${convoBody(x)}</details></div>` : ''}</div>`;
+  return `<div class="ev${open ? ' open' : ''}"><div class="k">${dayShort(x.ts)} · ${clock(x.ts)}${x.sample ? ' <span class="tag">Sample</span>' : ''}</div><div class="evh">${iconOf(x)} ${esc(headOf(x))}</div>${briefHtml(x)}${st ? `<p class="st"><b>Status:</b> ${esc(st)}</p>` : ''}${isDone(x) ? `<div class="row wrap">${listenBtn(x)}<details class="vc"><summary>View conversation</summary>${convoBody(x)}</details></div>` : ''}</div>`;
 }
 function doctorText(range) {
   const p = S.profile, cut = range === 'all' ? 0 : Date.now() - +range * 864e5, rs = S.records.filter(x => x.ts >= cut).sort((a, b) => a.ts - b.ts), at = x => dayOf(x.ts) + ' ' + clock(x.ts);
@@ -461,7 +472,7 @@ function renderHistory() {
       ? chart(pts.filter(p => p.q.type === 'bp').slice(-14)) + legend + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th><th>Status</th></tr></thead><tbody>' + pts.concat(unc.map(x => ({ ts: x.ts, q: x.awaiting, u: 1 }))).sort((a, b) => b.ts - a.ts).map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(rstr(p.q))}</td><td>${p.u ? 'Unconfirmed' : 'Confirmed'}</td></tr>`).join('') + '</tbody></table><p class="note">Confirmed = Sharma ji agreed with the reading Saathi read back. Unconfirmed readings are never charted or counted. These readings are reported by Sharma ji and are not independently verified.</p>'
       : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown as confirmed.</p>'));
     const days = {}; recs.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
-    h += hsec('days', '📅 Check-ins by day', Object.keys(days).map((d, i) => `<details class="day"${i === 0 ? ' open' : ''}><summary><b>${d}</b> · ${days[d].length} entr${days[d].length > 1 ? 'ies' : 'y'}</summary>` + days[d].map(x => `<details class="ci"><summary><b>${clock(x.ts)} · ${esc(kindOf(x))}</b>${isDone(x) ? ' · ' + SHORT[x.level] : ''}${briefHtml(x)}${statusOf(x) ? '<span class="st"><b>Status:</b> ' + esc(statusOf(x)) + '</span>' : ''}<span class="k"> Tap to view full conversation</span></summary>${recDetail(x)}</details>`).join('') + '</details>').join(''));
+    h += hsec('days', '📅 Check-ins by day', Object.keys(days).map((d, i) => `<details class="day"${i === 0 ? ' open' : ''}><summary><b>${d}</b> · ${days[d].length} entr${days[d].length > 1 ? 'ies' : 'y'}</summary>` + days[d].map(x => `<details class="ci"><summary><b>${clock(x.ts)} · ${esc(kindOf(x))}</b>${x.sample ? ' <span class="tag">Sample</span>' : ''}${isDone(x) ? ' · ' + SHORT[x.level] : ''}${briefHtml(x)}${statusOf(x) ? '<span class="st"><b>Status:</b> ' + esc(statusOf(x)) + '</span>' : ''}<span class="k"> Tap to view full conversation</span></summary>${recDetail(x)}</details>`).join('') + '</details>').join(''));
   }
   const R = S.docRange || 'all';
   h += hsec('share', '🩺 Share a health summary', `<p class="note">Create a summary of Sharma ji's reported check-ins for a selected date range. It can include reported symptoms and concerns, self-reported medicine updates, confirmed readings and unresolved family follow-ups.</p><label class="set">Date range <select id="d-range">${[['all', 'All time'], ['7', 'Last 7 days'], ['30', 'Last 30 days']].map(([k, l]) => `<option value="${k}"${k === R ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button id="copyDoc">Copy summary for doctor</button><p class="note">Only share with Sharma ji's consent. This is a self-reported summary, not a verified medical record or medical assessment.</p>`);
@@ -528,7 +539,7 @@ const revButtons = ts => `<div class="row wrap"><button class="bg" data-rev="rev
 function concernsHtml() { // History: one dropdown per concern, dated
   const open = unresolved(), rev = S.records.filter(x => x.review && !x.linkedTo).slice(0, 3);
   let h = open.length ? keepNote : '<p class="note">No unresolved concerns.</p>';
-  h += open.map(x => `<details class="cd"><summary>${when(x.ts)} · ${esc(headOf(x))}</summary><p>${esc((x.reasons || []).join(' · ') || summaryText(x))}</p>${revButtons(x.ts)}</details>`).join('');
+  h += open.map(x => `<details class="cd"><summary>${when(x.ts)} · ${esc(headOf(x))}${x.sample ? ' (sample)' : ''}</summary><p>${esc((x.reasons || []).join(' · ') || summaryText(x))}</p>${revButtons(x.ts)}</details>`).join('');
   return h + rev.map(x => `<p class="note">${when(x.ts)} concern marked ${x.review.state} by ${esc(x.review.by)} at ${clock(x.review.ts)}.</p>`).join('');
 }
 const hasHelp = x => x.status === 'Help request' || S.records.some(k => k.linkedTo === x.ts && !k.review);
@@ -552,7 +563,7 @@ function helpCard(x) { // red, first thing the family sees
 }
 function concernDetails(x) {
   const { sym, why } = concernInfo(x);
-  return `<details class="cd${x.level === 'urgent' ? ' urg' : ''}"><summary>${when(x.ts)} · ${esc(headOf(x))}</summary>${sym ? `<p>Papa said:<br><q>${esc(sym)}</q></p>` : ''}<h4>Why this needs attention</h4><p>${esc(why)}</p><h4>Suggested next step</h4><p>${esc(followUp(x))}</p>${callBtns(x)}</details>`;
+  return `<details class="cd${x.level === 'urgent' ? ' urg' : ''}"><summary>${when(x.ts)} · ${esc(headOf(x))}${x.sample ? ' (sample)' : ''}</summary>${sym ? `<p>Papa said:<br><q>${esc(sym)}</q></p>` : ''}<h4>Why this needs attention</h4><p>${esc(why)}</p><h4>Suggested next step</h4><p>${esc(followUp(x))}</p>${callBtns(x)}</details>`;
 }
 function notesHtml() {
   return `<h4>📝 Family notes</h4><label class="set">Writing as <select id="actor"><option>Priya</option><option>Rohit</option></select></label><textarea id="noteText" rows="2" placeholder="e.g. I spoke to Papa at 2 PM. He says he is feeling better."></textarea><p><button data-addnote="1">Add note</button></p>${S.notes.slice(0, 5).map(n => `<p class="note"><b>${esc(n.by)}</b> · ${when(n.ts)}<br>${esc(n.text)}</p>`).join('')}`;
@@ -584,12 +595,12 @@ function renderDash() {
   let h = '';
   if (S.alert && !S.alert.resolvedAt) h += alertHtml();
   const hc = open.filter(hasHelp), oc = open.filter(x => !hasHelp(x));
-  h += hc.map(helpCard).join('');
+  h += hc.map(helpCard).join('') + (S.records.some(x => x.sample) ? '<p class="sampleNote">Some entries are sample data (marked Sample). Start a call in the Elder View to add your own, or use Reset all data under Demo controls to clear them.</p>' : '');
   if (oc.length) h += '<h3>⚠️ Unresolved concerns</h3>' + keepNote + oc.map(concernDetails).join('');
   if (!open.length) h += !ok && r.status !== 'Help request' ? `<div class="status none"><b>No open concerns.</b> The latest check-in was not completed. Saathi cannot tell whether Sharma ji is safe from an unanswered call, so consider calling.</div>` : '<div class="status routine">✅ <b>No open concerns.</b> Everything reported so far has been reviewed or was routine.</div>';
   h += `<h3>📋 Latest check-in</h3><div class="card2 latest"><div>💊 Medicine: <b>${last ? medOf(last) + medTag(last) : 'Not collected'}</b></div><div>🕐 Last spoke: <b>${last ? when(last.ts) : 'No completed check-in yet'}</b></div></div>`;
   const title = r.status === 'Help request' ? (r.review ? 'Message from Papa' : 'Help request') : ok ? 'Completed' : kindOf(r).replace('Unanswered · ', '');
-  h += `<h3>📞 ${today ? "Today's check-in" : 'Latest check-in'}</h3><div class="status ${r.level}"><div class="big">${esc(title)}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + dayShort(r.ts)}${r.status === 'Help request' ? ' · Help request' : ''}</div><p>${badge(r.level)}</p>`;
+  h += `<h3>📞 ${today ? "Today's check-in" : 'Most recent call'}</h3><div class="status ${r.level}"><div class="big">${esc(title)}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + dayShort(r.ts)}${r.status === 'Help request' ? ' · Help request' : ''}</div><p>${badge(r.level)}</p>`;
   h += ok ? '<p>Papa answered the check-in. This reflects what he reported during the conversation, not an independent health assessment.</p>' + (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
     : r.status === 'Help request' ? `<p>Papa used the help button to send a message to the family.${r.review ? '' : ' His message is shown at the top of this page.'}</p>${r.review ? `<p><b>Message from Papa:</b><br><q>${esc(r.helpMsg || '')}</q></p>` : ''}<p class="note">This is a family notification, not an emergency call or medical assessment.</p>` : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
   h += (ok ? '<p><b>Summary:</b> ' + esc(summaryText(r)) + '</p>' : '') + '</div>';
@@ -649,7 +660,7 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = () => {
   if (!S.consent.calls) return alert('Tick the calls consent first.');
   record({ ts: Date.now(), status: b.dataset.sim, level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] });
 });
-$('reset').onclick = () => { try { indexedDB.deleteDatabase('saathi-audio'); } catch (e) { /* ignore */ } S = { consent: { calls: false, share: false }, records: [], alert: null, prefs: S.prefs, sched: S.sched, profile: S.profile }; save(); $('c-calls').checked = $('c-share').checked = $('c-rec').checked = false; syncConsent(); };
+$('reset').onclick = async () => { try { await new Promise(r => { const q = indexedDB.deleteDatabase('saathi-audio'); q.onsuccess = q.onerror = q.onblocked = () => r(); setTimeout(r, 800); }); localStorage.removeItem(KEY); localStorage.setItem('saathi-noseed', '1'); } catch (e) { /* ignore */ } location.reload(); }; // wipes check-ins, recordings, notes, profile and settings
 updateSupport(); setTimeout(pickVoice, 1500);
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', () => { pickVoice(); });
 setInterval(() => { if (S.alert && !S.alert.claimedBy && !S.alert.resolvedAt) renderDash(); }, 5000);
