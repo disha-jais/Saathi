@@ -105,6 +105,7 @@ const DEVA = {
   'Kya takleef hai?': 'क्या तकलीफ़ है?', 'Thoda bataiye.': 'थोड़ा बताइए।', 'Koi BP ya sugar reading hai?': 'कोई बी पी या शुगर रीडिंग है?', 'Nahi hai to nahi boliye.': 'नहीं है तो नहीं बोलिए।',
   'Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.': 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।',
   'Boliye, main sun raha hoon.': 'बोलिए, मैं सुन रहा हूँ।', 'Aap neeche type bhi kar sakte hain.': 'आप नीचे टाइप भी कर सकते हैं।', 'Ghar walon ko bhej doon?': 'घर वालों को भेज दूँ?', 'Haan ya nahi boliye.': 'हाँ या नहीं बोलिए।', 'Theek hai, phir se boliye. Aap kya batana chahte hain?': 'ठीक है, फिर से बोलिए। आप क्या बताना चाहते हैं?',
+  'Kya aap kuch aur kehna chahte hain, ya call band kar doon?': 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?',
   'Aaj BP ya sugar check kiya?': 'आज बी पी या शुगर चेक किया?', 'Reading bataiye, jaise 150 over 95, ya nahi boliye.': 'रीडिंग बताइए, जैसे 150 ओवर 95, या नहीं बोलिए।'
 };
 function toDeva(p) {
@@ -192,6 +193,7 @@ function addMsg(who, text) { $(who === 's' ? 'asked' : 'said').textContent = tex
 async function ask(text) { if (call) { call.lastAsked = text; (call.askedAll = call.askedAll || []).push(text); } stopListening(); await speak(text); listen(); }
 function onSilence() {
   if (!call) return;
+  if (call.step === 'more' || call.step === 'moretext') return closeCall(); // nothing more to say: close normally, keep what was collected
   call.silence++;
   if (call.silence >= 2) return finish('Unanswered (no response)', true);
   ask('Sharma ji, aap sun pa rahe hain?');
@@ -228,6 +230,13 @@ function helpOk(raw) {
   const q = (call.askedAll || []).join(' '), asked = new Set(words(q).concat(words(toDeva(q)))); // Saathi's own question coming back through the mic
   return w.filter(x => asked.has(x)).length / w.length < 0.6;
 }
+const CLOSE = /\b(band|bas|khatam|end|bye|nahi|nahin|nhi|no|nope|nothing|enough)\b|नहीं|नही|बंद|बस|खत्म/;
+const MORE_Q = 'Kya aap kuch aur kehna chahte hain, ya call band kar doon?';
+function askMore(pre) { call.step = 'more'; return ask((pre || '') + MORE_Q); }
+function closeCall() { // speak the goodbye, then save
+  if (call.helpSent) { call.level = hasAny(call.helpMsg.toLowerCase(), URGENT) ? 'urgent' : 'attention'; return speak('Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Ye emergency service nahi hai.').then(() => new Promise(r => setTimeout(r, 600))).then(() => finish('Help request', true)); }
+  return finish(call.med || call.symptoms.length || call.readings.length ? 'Answered' : 'Call ended early', false);
+}
 function handle(raw) {
   if (!call) return;
   clearTimeout(silenceTimer); stopListening(); call.silence = 0;
@@ -237,7 +246,7 @@ function handle(raw) {
     return ask(call.helpIgnored >= 2 ? 'Aap neeche type bhi kar sakte hain. Boliye, main sun raha hoon.' : 'Boliye, main sun raha hoon.');
   }
   addMsg('u', raw);
-  if (/doctor|dose|kitni goli|do goli|extra|zyada/.test(t) && call.step !== 'confirm' && call.step !== 'help' && call.step !== 'helpconfirm') {
+  if (/doctor|dose|kitni goli|do goli|extra|zyada/.test(t) && call.step !== 'confirm' && call.step !== 'help' && call.step !== 'helpconfirm' && call.step !== 'more' && call.step !== 'moretext') {
     call.notes.push('Elder asked a medicine question');
     return ask('Ye doctor se poochhna theek rahega. Ghar walon ko bata diya jayega. Ab batayiye.');
   }
@@ -249,8 +258,20 @@ function handle(raw) {
     if (no(t)) { call.helpMsg = null; call.step = 'help'; return ask('Theek hai, phir se boliye. Aap kya batana chahte hain?'); }
     if (!sendIt) return ask('Ghar walon ko bhej doon? Haan ya nahi boliye.');
     const urgent = hasAny(call.helpMsg.toLowerCase(), URGENT);
-    call.helpSent = true; call.level = urgent ? 'urgent' : 'attention'; call.step = 'closing';
-    return speak((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Ye emergency service nahi hai.').then(() => new Promise(r => setTimeout(r, 600))).then(() => finish('Help request', true));
+    call.helpSent = true; call.level = urgent ? 'urgent' : 'attention';
+    return askMore((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. ');
+  }
+  if (call.step === 'more' || call.step === 'moretext') { // never end after one answer: ask if there is more first
+    const concern = hasAny(t, URGENT) || UNWELL.test(t) || hasAny(t, ATTN), m = words(t).filter(x => !FILL.has(x));
+    if (!concern && CLOSE.test(t)) return closeCall();
+    if (!concern && call.step === 'more' && m.length < 2) { call.step = 'moretext'; return ask('Boliye, main sun raha hoon.'); }
+    call.extra = (call.extra || 0) + 1; const urgent = hasAny(t, URGENT);
+    if (call.helpSent) call.helpMsg += ' | ' + raw;
+    else if (concern) { call.symptoms.push(raw); call.notes.push('Added at the end of the call'); } else call.notes.push('Added at the end of the call: "' + raw + '"');
+    if (urgent) call.level = 'urgent'; else if (concern && call.level !== 'urgent') call.level = 'attention';
+    if (call.helpSent) call.level = hasAny(call.helpMsg.toLowerCase(), URGENT) ? 'urgent' : 'attention';
+    if (call.extra >= 2) return speak((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya.').then(closeCall);
+    return askMore((urgent ? ADVICE : '') + 'Theek hai, maine note kar liya. ');
   }
   if (call.step === 'help') { // free message for the family: ignore echoes and one-word replies, then confirm
     call.helpMsg = raw; call.step = 'helpconfirm';
@@ -297,7 +318,7 @@ function handle(raw) {
   }
   if (call.step === 'reading') {
     const r = parseReading(t);
-    if (!r && (no(t))) return finish('Answered', false);
+    if (!r && (no(t))) return askMore('Theek hai, maine note kar liya. ');
     if (!r) return fail();
     if (r.type === 'invalid') return ask('Ye number theek nahi lag raha. Phir se boliye.');
     call.pending = r; call.step = 'confirm'; call.fails = 0;
@@ -313,7 +334,7 @@ function handle(raw) {
       call.readings.push(call.pending); // saved as confirmed only now
       if (outOfRange(call.pending) && call.level === 'routine') call.level = 'attention';
       call.pending = null;
-      return finish('Answered', false);
+      return askMore('Theek hai, maine note kar liya. ');
     }
     return fail();
   }
@@ -374,10 +395,17 @@ function statusOf(x) {
   return x.status === 'Help request' || x.linkedTo ? 'Awaiting family review' : 'Follow-up needed';
 }
 function chart(b) {
-  if (b.length < 2) return '';
-  const W = 300, H = 90, x = i => 10 + i * (W - 20) / (b.length - 1), y = v => H - 8 - (v - 40) * (H - 16) / 160;
+  if (!b.length) return '';
+  const W = 340, H = 200, L = 34, R = 14, T = 16, B = 50, pw = W - L - R, ph = H - T - B, lo = 40, hi = 200;
+  const x = i => L + (b.length === 1 ? pw / 2 : i * pw / (b.length - 1)), y = v => T + ph - (v - lo) * ph / (hi - lo);
+  const tm = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\b(am|pm)\b/, m => m.toUpperCase());
+  const grid = [60, 80, 100, 120, 140, 160, 180].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#d6c8ae" stroke-width="1"/><text x="${L - 5}" y="${y(v) + 3}" font-size="10" text-anchor="end" fill="#5b675e">${v}</text>`).join('');
+  const step = Math.ceil(b.length / 6);
+  const xl = b.map((p, i) => (i % step === 0 || i === b.length - 1) ? `<text x="${x(i)}" y="${H - B + 14}" font-size="10" text-anchor="middle" fill="#2a3a33">${dayShort(p.ts)}</text><text x="${x(i)}" y="${H - B + 26}" font-size="9" text-anchor="middle" fill="#5b675e">${tm(p.ts)}</text>` : '').join('');
   const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings over time" class="chart"><polyline points="${line('s')}" fill="none" stroke="#2a3a33" stroke-width="2"/><polyline points="${line('d')}" fill="none" stroke="#b5651d" stroke-width="2"/></svg>`;
+  const dots = (k, col) => b.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.q[k])}" r="4" fill="${col}"/>`).join('');
+  const vals = b.length <= 8 ? b.map((p, i) => `<text x="${x(i)}" y="${y(p.q.s) - 8}" font-size="10" font-weight="700" text-anchor="middle" fill="#2a3a33">${p.q.s}/${p.q.d}</text>`).join('') : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings by date and time, in mmHg" class="chart">${grid}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#5b675e"/><line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#5b675e"/><text x="4" y="10" font-size="10" fill="#5b675e">mmHg</text><polyline points="${line('s')}" fill="none" stroke="#2a3a33" stroke-width="2.5"/><polyline points="${line('d')}" fill="none" stroke="#b5651d" stroke-width="2.5"/>${dots('s', '#2a3a33')}${dots('d', '#b5651d')}${vals}${xl}</svg>`;
 }
 const legend = '<ul class="legend"><li>Upper number (systolic): dark line</li><li>Lower number (diastolic): orange line</li><li>Unit: mmHg</li><li>Only readings explicitly confirmed by Sharma ji are included.</li></ul>';
 const convoText = x => (x.convo && x.convo.length)
@@ -495,24 +523,36 @@ function summaryText(x) {
 let noteDraft = '', callHint = 0;
 S.notes = S.notes || []; S.actor = S.actor || 'Priya';
 const unresolved = () => S.records.filter(x => isConcern(x) && !x.review && !x.linkedTo);
-function concernsHtml() { // compact list, used on History
+const keepNote = '<p class="note small">Stays open until the family reviews it, even if a later call goes well.</p>';
+const revButtons = ts => `<div class="row wrap"><button class="bg" data-rev="reviewed" data-ts="${ts}">✔ Mark as reviewed</button><button class="bb" data-rev="contacted" data-ts="${ts}">☎ Mark as contacted</button></div>`;
+function concernsHtml() { // History: one dropdown per concern, dated
   const open = unresolved(), rev = S.records.filter(x => x.review && !x.linkedTo).slice(0, 3);
-  let h = '<h3>⚠️ Unresolved concerns</h3>' + (open.length ? '' : '<p class="note">No unresolved concerns.</p>');
-  h += open.map(x => `<div class="card2"><div class="k">${when(x.ts)} · ${esc(headOf(x))}</div><p>${esc((x.reasons || []).join(' · ') || summaryText(x))}</p><p class="note">Stays open until the family reviews it, even if a later call goes well.</p><div class="row wrap"><button data-rev="reviewed" data-ts="${x.ts}">Mark as reviewed</button><button data-rev="contacted" data-ts="${x.ts}">Mark as contacted</button></div></div>`).join('');
+  let h = open.length ? keepNote : '<p class="note">No unresolved concerns.</p>';
+  h += open.map(x => `<details class="cd"><summary>${when(x.ts)} · ${esc(headOf(x))}</summary><p>${esc((x.reasons || []).join(' · ') || summaryText(x))}</p>${revButtons(x.ts)}</details>`).join('');
   return h + rev.map(x => `<p class="note">${when(x.ts)} concern marked ${x.review.state} by ${esc(x.review.by)} at ${clock(x.review.ts)}.</p>`).join('');
 }
-function concernCard(x, main) {
+const hasHelp = x => x.status === 'Help request' || S.records.some(k => k.linkedTo === x.ts && !k.review);
+function concernInfo(x) {
   const kids = S.records.filter(k => k.linkedTo === x.ts && !k.review), help = x.status === 'Help request' ? x : kids[0] || null;
-  const sym = x.symptoms.filter(s => s !== 'No concern reported' && !/^Details: /.test(s))[0];
-  const why = []; if (help) why.push('Papa used the help button and asked the family to be informed.');
+  const sym = x.symptoms.filter(s => s !== 'No concern reported' && !/^Details: /.test(s))[0], why = [];
+  if (help) why.push('Papa used the help button and asked the family to be informed.');
   if (sym && x.status === 'Answered') why.push(`Papa reported "${sym}" at ${clock(x.ts)}.`);
   if (/missed/.test(x.med)) why.push('He said he did not take his medicine.');
   if (x.readings.some(outOfRange)) why.push('A confirmed reading was outside the set limits.');
   if (x.flagged) why.push('Saathi could not understand some answers.');
   if (x.level === 'urgent') why.push('Papa mentioned a serious symptom. Saathi told him to see a doctor and call 112.');
   if (!why.length) why.push((x.reasons || []).join(' · ') || 'Something was reported that needs a look.');
-  const msg = help ? help.helpMsg : sym;
-  return `<div class="attn ${x.level === 'urgent' ? 'urgent' : ''}"><h3>${main ? '⚠️ Papa needs your attention' : '⚠️ Earlier concern still open'}</h3><p class="k">${help ? 'Help request' : 'Check-in'} · ${when(help ? help.ts : x.ts)} · Simulated call</p>${msg ? `<p>${help ? 'Papa left a message for the family.' : 'Papa said:'}<br><q>${esc(msg)}</q></p>` : ''}${help && sym ? `<p class="note">Related concern: reported "${esc(sym)}" at ${when(x.ts)}.</p>` : ''}<h4>Why this needs attention</h4><p>${esc(why.join(' '))}</p><h4>Suggested next step</h4><p>${esc(followUp(help || x))}</p><div class="row wrap"><button data-callpapa="${x.ts}">📞 Call Papa</button><button data-rev="reviewed" data-ts="${x.ts}">✔ Mark as reviewed</button><button data-rev="contacted" data-ts="${x.ts}">☎ Mark as contacted</button></div>${callHint === x.ts ? '<p class="note">Saathi does not place real calls in this prototype. Please call Papa from your own phone.</p>' : ''}<p class="note">Saathi shares self-reported information and does not provide medical assessment or emergency services. If you believe Papa may be in immediate danger, contact local emergency services.</p></div>`;
+  return { help, sym, why: why.join(' ') };
+}
+const callBtns = (x, extra) => `<div class="row wrap"><button class="bd" data-callpapa="${x.ts}">📞 Call Papa</button><button class="bg" data-rev="reviewed" data-ts="${x.ts}">✔ Mark as reviewed</button><button class="bb" data-rev="contacted" data-ts="${x.ts}">☎ Mark as contacted</button></div>${callHint === x.ts ? '<p class="note">Saathi does not place real calls in this prototype. Please call Papa from your own phone.</p>' : ''}`;
+function helpCard(x) { // red, first thing the family sees
+  const { help, sym, why } = concernInfo(x);
+  const rec = help.audio ? `<div class="aud" data-k="${help.audio}"></div>` : '<p class="note">🎙️ No voice recording for this message. Papa has not turned on voice recording.</p>';
+  return `<div class="attn urgent redmsg"><h3>🚨 Papa left a message for the family</h3><p class="k">${when(help.ts)} · Help request · Simulated call</p><q>${esc(help.helpMsg || '')}</q>${rec}${sym && x !== help ? `<p class="note">Related concern: reported "${esc(sym)}" at ${when(x.ts)}.</p>` : ''}<details class="cd"><summary>Why this needs attention and suggested next step</summary><p>${esc(why)}</p><p><b>Suggested next step:</b> ${esc(followUp(help))}</p></details>${callBtns(x)}<p class="note small">Saathi shares self-reported information and does not provide medical assessment or emergency services. If you believe Papa may be in immediate danger, contact local emergency services.</p></div>`;
+}
+function concernDetails(x) {
+  const { sym, why } = concernInfo(x);
+  return `<details class="cd${x.level === 'urgent' ? ' urg' : ''}"><summary>${when(x.ts)} · ${esc(headOf(x))}</summary>${sym ? `<p>Papa said:<br><q>${esc(sym)}</q></p>` : ''}<h4>Why this needs attention</h4><p>${esc(why)}</p><h4>Suggested next step</h4><p>${esc(followUp(x))}</p>${callBtns(x)}</details>`;
 }
 function notesHtml() {
   return `<h4>📝 Family notes</h4><label class="set">Writing as <select id="actor"><option>Priya</option><option>Rohit</option></select></label><textarea id="noteText" rows="2" placeholder="e.g. I spoke to Papa at 2 PM. He says he is feeling better."></textarea><p><button data-addnote="1">Add note</button></p>${S.notes.slice(0, 5).map(n => `<p class="note"><b>${esc(n.by)}</b> · ${when(n.ts)}<br>${esc(n.text)}</p>`).join('')}`;
@@ -537,19 +577,21 @@ function renderDash() {
   if (!r) { box.innerHTML = '<div class="status none"><p class="note">No check-in yet. Switch to Elder view and start today\'s call.</p></div>'; return; }
   if (!S.consent.share && r.level !== 'urgent') { // a help message is shared on purpose; nothing else is
     const hm = S.records.find(x => x.status === 'Help request' && !x.review);
-    box.innerHTML = (hm ? `<div class="attn"><h3>⚠️ Papa needs your attention</h3><p class="k">Help request · ${when(hm.ts)}</p><p>Papa left a message for the family.<br><q>${esc(hm.helpMsg || '')}</q></p><p class="note">He used the help button, so this message was shared. His other check-in details are not shared.</p><div class="row wrap"><button data-callpapa="${hm.ts}">📞 Call Papa</button><button data-rev="reviewed" data-ts="${hm.ts}">✔ Mark as reviewed</button><button data-rev="contacted" data-ts="${hm.ts}">☎ Mark as contacted</button></div>${callHint === hm.ts ? '<p class="note">Saathi does not place real calls in this prototype. Please call Papa from your own phone.</p>' : ''}</div>` : '') + '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>';
+    box.innerHTML = (hm ? `<div class="attn urgent redmsg"><h3>🚨 Papa left a message for the family</h3><p class="k">${when(hm.ts)} · Help request</p><q>${esc(hm.helpMsg || '')}</q><p class="note">He used the help button, so this message was shared. His other check-in details are not shared.</p>${callBtns(hm)}</div>` : '') + '<p class="card2">Sharma ji has not agreed to share call details. Sharing is off.</p>';
     return;
   }
   const last = S.records.find(x => x.status === 'Answered'), open = unresolved(), ok = r.status === 'Answered', today = new Date(r.ts).toDateString() === new Date().toDateString();
-  let h = `<h3>📋 Latest check-in</h3><div class="card2 latest"><div>💊 Medicine: <b>${last ? medOf(last) + medTag(last) : 'Not collected'}</b></div><div>🕐 Last spoke: <b>${last ? when(last.ts) : 'No completed check-in yet'}</b></div></div>`;
+  let h = '';
   if (S.alert && !S.alert.resolvedAt) h += alertHtml();
-  if (open.length) h += concernCard(open[0], true) + open.slice(1).map(x => concernCard(x, false)).join('');
-  else if (!ok && r.status !== 'Help request') h += `<div class="status none"><b>No open concerns.</b> The latest check-in was not completed. Saathi cannot tell whether Sharma ji is safe from an unanswered call, so consider calling.</div>`;
-  else h += '<div class="status routine">✅ <b>No open concerns.</b> Everything reported so far has been reviewed or was routine.</div>';
-  const title = r.status === 'Help request' ? (r.review ? 'Message from Papa' : 'Papa needs your attention') : ok ? 'Completed' : kindOf(r).replace('Unanswered · ', '');
+  const hc = open.filter(hasHelp), oc = open.filter(x => !hasHelp(x));
+  h += hc.map(helpCard).join('');
+  if (oc.length) h += '<h3>⚠️ Unresolved concerns</h3>' + keepNote + oc.map(concernDetails).join('');
+  if (!open.length) h += !ok && r.status !== 'Help request' ? `<div class="status none"><b>No open concerns.</b> The latest check-in was not completed. Saathi cannot tell whether Sharma ji is safe from an unanswered call, so consider calling.</div>` : '<div class="status routine">✅ <b>No open concerns.</b> Everything reported so far has been reviewed or was routine.</div>';
+  h += `<h3>📋 Latest check-in</h3><div class="card2 latest"><div>💊 Medicine: <b>${last ? medOf(last) + medTag(last) : 'Not collected'}</b></div><div>🕐 Last spoke: <b>${last ? when(last.ts) : 'No completed check-in yet'}</b></div></div>`;
+  const title = r.status === 'Help request' ? (r.review ? 'Message from Papa' : 'Help request') : ok ? 'Completed' : kindOf(r).replace('Unanswered · ', '');
   h += `<h3>📞 ${today ? "Today's check-in" : 'Latest check-in'}</h3><div class="status ${r.level}"><div class="big">${esc(title)}</div><div class="note">${clock(r.ts)} · Simulated call${today ? '' : ' · ' + dayShort(r.ts)}${r.status === 'Help request' ? ' · Help request' : ''}</div><p>${badge(r.level)}</p>`;
   h += ok ? '<p>Papa answered the check-in. This reflects what he reported during the conversation, not an independent health assessment.</p>' + (r.flagged ? '<p>Saathi could not understand some answers. Please call him.</p>' : '')
-    : r.status === 'Help request' ? `<p>Papa used the help button to send a message to the family.</p><p><b>Message from Papa:</b><br><q>${esc(r.helpMsg || '')}</q></p><p class="note">This is a family notification, not an emergency call or medical assessment.</p>` : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
+    : r.status === 'Help request' ? `<p>Papa used the help button to send a message to the family.${r.review ? '' : ' His message is shown at the top of this page.'}</p>${r.review ? `<p><b>Message from Papa:</b><br><q>${esc(r.helpMsg || '')}</q></p>` : ''}<p class="note">This is a family notification, not an emergency call or medical assessment.</p>` : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
   h += (ok ? '<p><b>Summary:</b> ' + esc(summaryText(r)) + '</p>' : '') + '</div>';
   const med = medOf(r), none = !/taken|missed/.test(r.med);
   h += `<h3>Today's update 📊</h3><div class="grid3">
