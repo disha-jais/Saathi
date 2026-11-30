@@ -17,7 +17,7 @@ Sharma ji (65+, lives alone) gets a short, simulated call in Hindi/Hinglish. His
 |---|---|
 | ![History](screenshots/4-history.png) | ![Health Profile](screenshots/5-health-profile.png) |
 
-*Sample data shown. Screenshots are taken from the running prototype.*
+*Sample data shown: seven days of check-ins, with confirmed blood pressure and blood sugar readings charted in History. Screenshots are taken from the running prototype.*
 
 ## 🚀 Run it (one command)
 
@@ -34,7 +34,7 @@ No Docker? Open `index.html` in Chrome, or serve the folder with any static serv
 1. **👴 Elder View** → tick *Daily calls are on* and *Family sharing is on* → **📞 Start today's call** → **Answer**.
 2. Speak (🎤 Tap to speak) or type. Try a normal reply, a headache, or a BP such as "150 over 95", then correct it ("nahi, 140 over 90").
 3. Tap **🗣️ Talk to Saathi** to leave a free message for the family. Saathi reads it back before sending.
-4. Use **Load sample data** under *Demo controls* if the pages look empty, or **Reset all data** to start clean.
+4. Use **Load sample data** (seven days of check-ins with BP and sugar readings) under *Demo controls* if the pages look empty, or **Reset all data** to start clean.
 5. Switch to **👪 Family View**, **🕒 History** and **🩺 Health Profile** to see the same records everywhere.
 
 ## ✨ What it does

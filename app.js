@@ -14,12 +14,22 @@ function seedState() { // first visit only: three days of clearly labelled sampl
   const at = (d, h, m) => { const x = new Date(); x.setDate(x.getDate() - d); x.setHours(h, m, 0, 0); return x.getTime(); };
   const cv = (t0, rows) => rows.map(([w, t], i) => ({ w, t, ts: t0 + i * 9000 }));
   const rec = o => Object.assign({ reasons: [], helpMsg: undefined, level: 'routine', med: 'taken (self-reported)', symptoms: [], readings: [], awaiting: null, flagged: false, notes: [], convo: [], sample: true }, o);
+
+  const chk = (t0, mood, bp, sg) => { // routine sample call with confirmed readings
+    const rows = [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', mood], ['s', 'Achha, maine note kar liya. Aapne dawai li?'], ['u', 'haan le li'], ['s', 'Theek hai, maine note kar liya. Aaj aapne kya check kiya, BP, sugar, ya dono?'], ['u', bp && sg ? 'dono' : bp ? 'BP' : 'sugar']];
+    const rd = [];
+    if (bp) { rows.push(['s', 'Pehle BP ki reading bataiye, jaise 150 over 95.'], ['u', bp[0] + ' over ' + bp[1]], ['s', 'Maine ' + bp[0] + ' over ' + bp[1] + ' suna. Sahi hai?'], ['u', 'haan sahi hai']); rd.push({ type: 'bp', s: bp[0], d: bp[1] }); }
+    if (sg) { rows.push(['s', 'Ab sugar ki reading bataiye, jaise 120.'], ['u', String(sg)], ['s', 'Maine sugar ' + sg + ' mg/dL suna. Sahi hai?'], ['u', 'haan sahi hai']); rd.push({ type: 'sugar', v: sg }); }
+    rows.push(['s', 'Kal phir baat karenge. Apna khayal rakhiye.']);
+    return rec({ ts: t0, status: 'Answered', symptoms: ['No concern reported'], readings: rd, convo: cv(t0, rows) });
+  };
   const a = at(1, 9, 12), b = at(2, 9, 8), c = at(3, 9, 30), d = at(3, 9, 2);
   return { consent: { calls: true, share: true, record: false }, alert: null, records: [
     rec({ ts: a, status: 'Answered', symptoms: ['No concern reported'], readings: [{ type: 'bp', s: 138, d: 86 }], convo: cv(a, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'main theek hoon'], ['s', 'Achha, maine note kar liya. Aapne dawai li?'], ['u', 'haan le li'], ['s', 'Theek hai, maine note kar liya. Aaj BP ya sugar check kiya? Reading bataiye, jaise 150 over 95, ya nahi boliye.'], ['u', '138 over 86'], ['s', 'Maine 138 over 86 suna. Sahi hai?'], ['u', 'haan sahi hai'], ['s', 'Kal phir baat karenge. Apna khayal rakhiye.']]) }),
     rec({ ts: b, status: 'Answered', level: 'attention', symptoms: ['sar dard ho raha hai', 'Details: kal se'], reasons: ['Reported: "sar dard ho raha hai"'], convo: cv(b, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'sar dard ho raha hai'], ['s', 'Theek hai, maine note kar liya. Ye kab se lag raha hai?'], ['u', 'kal se'], ['s', 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Aapne dawai li?'], ['u', 'haan le li']]) }),
     rec({ ts: c, status: 'Unanswered (no response)', level: 'none', med: 'not reported', reasons: ['Check-in not completed (Unanswered (no response))'] }),
-    rec({ ts: d, status: 'Answered', symptoms: ['No concern reported'], convo: cv(d, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'badhiya hoon'], ['s', 'Achha, maine note kar liya. Aapne dawai li?'], ['u', 'haan']]) })] };
+    rec({ ts: d, status: 'Answered', symptoms: ['No concern reported'], convo: cv(d, [['s', 'Namaste Sharma ji! Main hoon Saathi. Aaj aap kaise hain?'], ['u', 'badhiya hoon'], ['s', 'Achha, maine note kar liya. Aapne dawai li?'], ['u', 'haan']]) }),
+    chk(at(4, 9, 20), 'main theek hoon', [142, 90], 128), chk(at(5, 9, 5), 'badhiya hoon', [136, 84], 118), chk(at(6, 9, 15), 'theek hoon', [148, 92], 141), chk(at(7, 9, 10), 'sab theek hai', [134, 82], 112)] };
 }
 let S = load(); if (S && !S.records.length && !localStorage.getItem('saathi-noseed') && !S.consent.calls) S = null;
 S = S || (localStorage.getItem('saathi-noseed') ? { consent: { calls: false, share: false }, records: [], alert: null } : seedState());
