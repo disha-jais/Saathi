@@ -425,20 +425,28 @@ function statusOf(x) {
   if (x.review) return (x.review.state === 'contacted' ? 'Family contacted Papa' : 'Reviewed') + ` (${x.review.by}, ${clock(x.review.ts)})`;
   return x.status === 'Help request' || x.linkedTo ? 'Awaiting family review' : 'Follow-up needed';
 }
-function chart(b) {
-  if (!b.length) return '';
-  const W = 340, H = 200, L = 34, R = 14, T = 16, B = 50, pw = W - L - R, ph = H - T - B, lo = 40, hi = 200;
-  const x = i => L + (b.length === 1 ? pw / 2 : i * pw / (b.length - 1)), y = v => T + ph - (v - lo) * ph / (hi - lo);
+function lineChart(b, key, col, label) { // one clean single-line chart
+  if (!b.length) return '<p class="note">No ' + label + ' readings yet.</p>';
+  const W = 340, H = 190, L = 40, R = 14, T = 22, B = 48, pad = 30, pw = W - L - R - 2 * pad, ph = H - T - B;
+  const vs = b.map(p => p.q[key]), step = (Math.max(...vs) - Math.min(...vs)) > 60 ? 40 : 20;
+  const lo = Math.max(0, Math.floor((Math.min(...vs) - 10) / step) * step), hi = Math.ceil((Math.max(...vs) + 10) / step) * step;
+  const x = i => L + pad + (b.length === 1 ? pw / 2 : i * pw / (b.length - 1)), y = v => T + ph - (v - lo) * ph / (hi - lo);
   const tm = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\b(am|pm)\b/, m => m.toUpperCase());
-  const grid = [60, 80, 100, 120, 140, 160, 180].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#d6c8ae" stroke-width="1"/><text x="${L - 5}" y="${y(v) + 3}" font-size="10" text-anchor="end" fill="#5b675e">${v}</text>`).join('');
-  const step = Math.ceil(b.length / 6);
-  const xl = b.map((p, i) => (i % step === 0 || i === b.length - 1) ? `<text x="${x(i)}" y="${H - B + 14}" font-size="10" text-anchor="middle" fill="#2a3a33">${dayShort(p.ts)}</text><text x="${x(i)}" y="${H - B + 26}" font-size="9" text-anchor="middle" fill="#5b675e">${tm(p.ts)}</text>` : '').join('');
-  const line = k => b.map((p, i) => `${x(i)},${y(p.q[k])}`).join(' ');
-  const dots = (k, col) => b.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.q[k])}" r="4" fill="${col}"/>`).join('');
-  const vals = b.length <= 8 ? b.map((p, i) => `<text x="${x(i)}" y="${y(p.q.s) - 8}" font-size="11" font-weight="700" text-anchor="middle" fill="#2a3a33">${p.q.s}</text><text x="${x(i)}" y="${y(p.q.d) + 17}" font-size="11" font-weight="700" text-anchor="middle" fill="#9a520f">${p.q.d}</text>`).join('') : '';
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confirmed blood pressure readings by date and time, in mmHg" class="chart">${grid}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#5b675e"/><line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#5b675e"/><text x="4" y="10" font-size="10" fill="#5b675e">mmHg</text><polyline points="${line('s')}" fill="none" stroke="#2a3a33" stroke-width="2.5"/><polyline points="${line('d')}" fill="none" stroke="#b5651d" stroke-width="2.5"/>${dots('s', '#2a3a33')}${dots('d', '#b5651d')}${vals}${xl}</svg>`;
+  let grid = ''; for (let v = lo; v <= hi; v += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#d6c8ae" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 3}" font-size="10" text-anchor="end" fill="#5b675e">${v}</text>`;
+  const every = Math.ceil(b.length / 4);
+  const xl = b.map((p, i) => (i % every === 0 || i === b.length - 1) ? `<text x="${x(i)}" y="${H - B + 16}" font-size="10" text-anchor="middle" fill="#2a3a33">${dayShort(p.ts)}</text><text x="${x(i)}" y="${H - B + 28}" font-size="9" text-anchor="middle" fill="#5b675e">${tm(p.ts)}</text>` : '').join('');
+  const pts = b.map((p, i) => `${x(i)},${y(p.q[key])}`).join(' ');
+  const dots = b.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.q[key])}" r="5" fill="${col}"/>`).join('');
+  const vals = b.length <= 8 ? b.map((p, i) => `<text x="${x(i)}" y="${y(p.q[key]) - 10}" font-size="11" font-weight="700" text-anchor="middle" fill="${col}">${p.q[key]}</text>`).join('') : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label} readings by date and time" class="chart"><line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#5b675e"/>${grid}<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#5b675e"/>${b.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>` : ''}${dots}${vals}${xl}</svg>`;
 }
-const legend = '<ul class="legend"><li><span class="dotk" style="background:#2a3a33"></span>Dark dot = upper number (systolic), shown above the dot</li><li><span class="dotk" style="background:#b5651d"></span>Orange dot = lower number (diastolic), shown below the dot</li><li>Unit: mmHg</li><li>Only readings explicitly confirmed by Sharma ji are included.</li></ul>';
+function charts(all, n) {
+  const bp = all.filter(p => p.q.type === 'bp').slice(-n), sg = all.filter(p => p.q.type === 'sugar').map(p => ({ ts: p.ts, q: { v: p.q.v } })).slice(-n);
+  return '<h4 class="ct">🟢 Upper BP number (systolic), mmHg</h4>' + lineChart(bp, 's', '#1f7a52', 'upper BP')
+    + '<h4 class="ct">🟠 Lower BP number (diastolic), mmHg</h4>' + lineChart(bp, 'd', '#b5651d', 'lower BP')
+    + '<h4 class="ct">🟣 Blood sugar, mg/dL</h4>' + lineChart(sg, 'v', '#6a4fb3', 'sugar');
+}
+const legend = '<ul class="legend"><li>🟢 Green dot = upper BP number (systolic), in mmHg</li><li>🟠 Orange dot = lower BP number (diastolic), in mmHg</li><li>🟣 Purple dot = blood sugar, in mg/dL</li><li>Each number is shown above its dot.</li><li>Only readings explicitly confirmed by Sharma ji are included.</li></ul>';
 const convoText = x => (x.convo && x.convo.length)
   ? '<div class="convo"><h4>Full conversation, word for word</h4>' + x.convo.map(m => `<p class="${m.w}"><span class="k">${m.w === 's' ? 'Saathi asked' : 'Papa replied'} · ${clock(m.ts)}</span>${esc(m.t)}</p>`).join('') + '<p class="note">Shown exactly as Saathi heard it. It can contain speech-recognition errors.</p></div>'
   : '<p class="note">No conversation recorded.</p>';
@@ -489,7 +497,7 @@ function renderHistory() {
     h += hsec('timeline', '🕒 Status over time', '<ol class="tl">' + recs.slice(0, 20).map(x => `<li><span class="k">${dayShort(x.ts)} · ${clock(x.ts)}</span> ${iconOf(x)} <b>${esc(headOf(x))}</b></li>`).join('') + '</ol>');
     const pts = []; recs.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q }))); const unc = recs.filter(x => x.awaiting);
     h += hsec('readings', '❤️ Confirmed readings', (pts.length || unc.length
-      ? chart(pts.filter(p => p.q.type === 'bp').slice(-14)) + legend + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th><th>Status</th></tr></thead><tbody>' + pts.concat(unc.map(x => ({ ts: x.ts, q: x.awaiting, u: 1 }))).sort((a, b) => b.ts - a.ts).map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(rstr(p.q))}</td><td>${p.u ? 'Unconfirmed' : 'Confirmed'}</td></tr>`).join('') + '</tbody></table><p class="note">Confirmed = Sharma ji agreed with the reading Saathi read back. Unconfirmed readings are never charted or counted. These readings are reported by Sharma ji and are not independently verified.</p>'
+      ? charts(pts, 14) + legend + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th><th>Status</th></tr></thead><tbody>' + pts.concat(unc.map(x => ({ ts: x.ts, q: x.awaiting, u: 1 }))).sort((a, b) => b.ts - a.ts).map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(rstr(p.q))}</td><td>${p.u ? 'Unconfirmed' : 'Confirmed'}</td></tr>`).join('') + '</tbody></table><p class="note">Confirmed = Sharma ji agreed with the reading Saathi read back. Unconfirmed readings are never charted or counted. These readings are reported by Sharma ji and are not independently verified.</p>'
       : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown as confirmed.</p>'));
     const days = {}; recs.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
     h += hsec('days', '📅 Check-ins by day', Object.keys(days).map((d, i) => `<details class="day"${i === 0 ? ' open' : ''}><summary><b>${d}</b> · ${days[d].length} entr${days[d].length > 1 ? 'ies' : 'y'}</summary>` + days[d].map(x => `<details class="ci"><summary><b>${clock(x.ts)} · ${esc(kindOf(x))}</b>${x.sample ? ' <span class="tag">Sample</span>' : ''}${isDone(x) ? ' · ' + SHORT[x.level] : ''}${briefHtml(x)}${statusOf(x) ? '<span class="st"><b>Status:</b> ' + esc(statusOf(x)) + '</span>' : ''}<span class="k"> Tap to view full conversation</span></summary>${recDetail(x)}</details>`).join('') + '</details>').join(''));
@@ -636,7 +644,7 @@ function renderDash() {
   const days = new Set(comp.map(x => new Date(x.ts).toDateString())).size, helps = S.records.filter(x => x.ts >= start && x.status === 'Help request').length;
   h += `<h3>📆 This week</h3><div class="card2"><div class="k">${dayShort(start)} – ${dayShort(Date.now())}</div><div class="metric">${days} of 7 days with a completed check-in</div><p class="note">${wk.length} total attempt${wk.length === 1 ? '' : 's'}: ${comp.length} completed · ${dec.length} declined · ${wk.length - comp.length - dec.length} unanswered${helps ? ' · ' + helps + ' help request' + (helps > 1 ? 's' : '') + ' (counted separately)' : ''}</p><p class="note">Multiple attempts on the same day count as one completed day.</p><p class="note">Last completed check-in: ${last ? when(last.ts) : 'None yet'}</p></div>`;
   const pts = []; S.records.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q })));
-  if (pts.length) h += '<h3>❤️ Reading history</h3><div class="card2">' + chart(pts.filter(p => p.q.type === 'bp').slice(-8)) + legend + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(rstr(p.q))}</li>`).join('') + '</ul></div>';
+  if (pts.length) h += '<h3>❤️ Reading history</h3><div class="card2">' + charts(pts, 8) + legend + '<ul>' + pts.slice(-6).reverse().map(p => `<li>${when(p.ts)}: ${esc(rstr(p.q))}</li>`).join('') + '</ul></div>';
   const unrev = S.records.filter(x => x.status === 'Help request' && !x.review).length;
   h += `<h3>👪 Family coordination</h3><div class="card2"><div class="chips"><span class="chip"><b>Priya</b> · Daughter</span><span class="chip"><b>Rohit</b> · Son</span></div>${open.length ? `<p class="metric">Family follow-up needed</p><p class="note">${unrev ? "Papa's help request is awaiting review." : open.length + ' concern' + (open.length > 1 ? 's are' : ' is') + ' awaiting review.'}</p>` : S.alert && !S.alert.resolvedAt ? '<p class="metric">Family follow-up needed</p><p class="note">An urgent alert is open. See the top of this page.</p>' : '<p class="note">No open concerns right now.</p>'}${S.alert && S.alert.resolvedAt ? alertHtml() : ''}${notesHtml()}</div>`;
   box.innerHTML = h; hydrateAudio(); wireNotes();
