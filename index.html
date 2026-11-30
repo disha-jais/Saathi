@@ -26,12 +26,12 @@
       <div class="sub" id="callsub">Aapka apna health companion</div>
     </div>
     <div id="idle" class="body">
-      <div class="bigicon" aria-hidden="true">🙏</div>
-      <h2 class="hello">Namaste Sharma ji!</h2>
+      <h2 class="hello">Namaste Sharma ji! <span aria-hidden="true">🙏</span></h2>
       <p class="lead">Chaliye, aaj aapka haal-chaal poochte hain.</p>
       <p class="note">A short daily conversation with Saathi.</p>
       <p class="sched" id="nextline"></p>
-      <button id="start" class="pill" disabled>📞 Start today's call <span class="tag">Demo</span></button>
+      <p id="startMsg" class="startmsg hidden" role="alert"></p>
+      <button id="start" class="pill">📞 Start today's call <span class="tag">Demo</span></button>
       <div class="soft helpbox">
         <strong>💬 Need help, Sharma ji?</strong>
         <p class="note">Tap here if you want to tell your family something.</p>
@@ -39,10 +39,10 @@
         <p class="emerg">🚨 This is not an emergency service. For urgent help, call 112.</p>
       </div>
       <div id="consent" class="soft">
-        <strong>✅ Before we begin</strong>
-        <label><input type="checkbox" id="c-calls"> 📞 Daily calls are on</label>
-        <label><input type="checkbox" id="c-share"> 👪 Family sharing is on</label>
-        <label><input type="checkbox" id="c-rec"> 🎙️ Record my voice so my family can listen (optional)</label>
+        <strong>Before we begin</strong>
+        <label><input type="checkbox" id="c-calls"> Daily calls are on</label>
+        <label><input type="checkbox" id="c-share"> Family sharing is on</label>
+        <label><input type="checkbox" id="c-rec"> Record my voice so my family can listen (optional)</label>
         <p class="note">Calls and sharing are separate choices. You can pause or stop sharing at any time.</p>
       </div>
       <details class="demo">

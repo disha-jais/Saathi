@@ -412,6 +412,8 @@ function doctorText(range) {
   L.push('', 'Unresolved family follow-ups:'); const un = unresolved().filter(x => x.ts >= cut); un.forEach(x => L.push('- ' + at(x) + ': ' + headOf(x))); if (!un.length) L.push('- None');
   return L.join('\n');
 }
+const histOpen = new Set(['concerns']);
+const hsec = (id, title, body) => `<details class="hsec" data-sec="${id}"${histOpen.has(id) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 const FILTERS = [['all', 'All'], ['routine', 'Routine'], ['attention', 'Attention'], ['urgent', 'Urgent'], ['help', 'Help requests'], ['unanswered', 'Unanswered']];
 function renderHistory() {
   const box = $('histBody');
@@ -420,21 +422,23 @@ function renderHistory() {
   const F = S.filters = S.filters || { range: 'all', level: 'all' };
   const recs = S.records.filter(x => (F.range === 'all' || Date.now() - x.ts < +F.range * 864e5) && (F.level === 'all' || (F.level === 'unanswered' ? !isDone(x) : F.level === 'help' ? x.status === 'Help request' : x.status === 'Answered' && x.level === F.level))).sort((a, b) => b.ts - a.ts);
   const chip = (g, k, l, v) => `<button class="fchip" data-f="${g}" data-v="${k}" aria-pressed="${k === v}">${l}</button>`;
-  const filt = '<h3>🔎 Filter history</h3><p class="k">Time period</p><div class="row wrap">' + [['all', 'All'], ['7', '7 days'], ['30', '30 days']].map(([k, l]) => chip('range', k, l, F.range)).join('') + '</div><p class="k">Check-in status</p><div class="row wrap">' + FILTERS.map(([k, l]) => chip('level', k, l, F.level)).join('') + '</div>';
-  let h = '<p class="intro">A timeline of Sharma ji\'s daily check-ins, reported concerns and confirmed health readings.<br>All information is self-reported unless otherwise stated.</p>' + concernsHtml() + filt;
+  const filt = '<p class="k">Time period</p><div class="row wrap">' + [['all', 'All'], ['7', '7 days'], ['30', '30 days']].map(([k, l]) => chip('range', k, l, F.range)).join('') + '</div><p class="k">Check-in status</p><div class="row wrap">' + FILTERS.map(([k, l]) => chip('level', k, l, F.level)).join('') + '</div>';
+  const cnt = S.records.filter(x => isConcern(x) && !x.review && !x.linkedTo).length;
+  let h = '<p class="intro">A timeline of Sharma ji\'s daily check-ins, reported concerns and confirmed health readings.<br>All information is self-reported unless otherwise stated.</p>' + hsec('concerns', '⚠️ Unresolved concerns' + (cnt ? ' (' + cnt + ')' : ''), concernsHtml().replace(/<h3>.*?<\/h3>/, '')) + hsec('filter', '🔎 Filter history', filt);
   if (!recs.length) h += '<p class="note">No check-ins match these filters.</p>';
   else {
-    h += '<h3>🕒 Status over time</h3><ol class="tl">' + recs.slice(0, 20).map(x => `<li><span class="k">${dayShort(x.ts)} · ${clock(x.ts)}</span> ${iconOf(x)} <b>${esc(headOf(x))}</b></li>`).join('') + '</ol>';
+    h += hsec('timeline', '🕒 Status over time', '<ol class="tl">' + recs.slice(0, 20).map(x => `<li><span class="k">${dayShort(x.ts)} · ${clock(x.ts)}</span> ${iconOf(x)} <b>${esc(headOf(x))}</b></li>`).join('') + '</ol>');
     const pts = []; recs.slice().reverse().forEach(x => x.readings.forEach(q => pts.push({ ts: x.ts, q }))); const unc = recs.filter(x => x.awaiting);
-    h += '<h3>❤️ Confirmed readings</h3>' + (pts.length || unc.length
+    h += hsec('readings', '❤️ Confirmed readings', (pts.length || unc.length
       ? chart(pts.filter(p => p.q.type === 'bp').slice(-14)) + legend + '<table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Reading</th><th>Status</th></tr></thead><tbody>' + pts.concat(unc.map(x => ({ ts: x.ts, q: x.awaiting, u: 1 }))).sort((a, b) => b.ts - a.ts).map(p => `<tr><td>${dayOf(p.ts)}</td><td>${clock(p.ts)}</td><td>${esc(rstr(p.q))}</td><td>${p.u ? 'Unconfirmed' : 'Confirmed'}</td></tr>`).join('') + '</tbody></table><p class="note">Confirmed = Sharma ji agreed with the reading Saathi read back. Unconfirmed readings are never charted or counted. These readings are reported by Sharma ji and are not independently verified.</p>'
-      : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown as confirmed.</p>');
+      : '<p class="note">No confirmed readings yet. Unconfirmed readings are never shown as confirmed.</p>'));
     const days = {}; recs.forEach(x => (days[dayOf(x.ts)] = days[dayOf(x.ts)] || []).push(x));
-    h += '<h3>📅 Check-ins by day</h3>' + Object.keys(days).map((d, i) => `<details class="day"${i === 0 ? ' open' : ''}><summary><b>${d}</b> · ${days[d].length} entr${days[d].length > 1 ? 'ies' : 'y'}</summary>` + days[d].map(x => `<details class="ci"><summary><b>${clock(x.ts)} · ${esc(kindOf(x))}</b>${isDone(x) ? ' · ' + SHORT[x.level] : ''}${briefHtml(x)}${statusOf(x) ? '<span class="st"><b>Status:</b> ' + esc(statusOf(x)) + '</span>' : ''}<span class="k"> Tap to view full conversation</span></summary>${recDetail(x)}</details>`).join('') + '</details>').join('');
+    h += hsec('days', '📅 Check-ins by day', Object.keys(days).map((d, i) => `<details class="day"${i === 0 ? ' open' : ''}><summary><b>${d}</b> · ${days[d].length} entr${days[d].length > 1 ? 'ies' : 'y'}</summary>` + days[d].map(x => `<details class="ci"><summary><b>${clock(x.ts)} · ${esc(kindOf(x))}</b>${isDone(x) ? ' · ' + SHORT[x.level] : ''}${briefHtml(x)}${statusOf(x) ? '<span class="st"><b>Status:</b> ' + esc(statusOf(x)) + '</span>' : ''}<span class="k"> Tap to view full conversation</span></summary>${recDetail(x)}</details>`).join('') + '</details>').join(''));
   }
   const R = S.docRange || 'all';
-  h += `<h3>🩺 Share a health summary</h3><p class="note">Create a summary of Sharma ji's reported check-ins for a selected date range. It can include reported symptoms and concerns, self-reported medicine updates, confirmed readings and unresolved family follow-ups.</p><label class="set">Date range <select id="d-range">${[['all', 'All time'], ['7', 'Last 7 days'], ['30', 'Last 30 days']].map(([k, l]) => `<option value="${k}"${k === R ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button id="copyDoc">Copy summary for doctor</button><p class="note">Only share with Sharma ji's consent. This is a self-reported summary, not a verified medical record or medical assessment.</p>`;
+  h += hsec('share', '🩺 Share a health summary', `<p class="note">Create a summary of Sharma ji's reported check-ins for a selected date range. It can include reported symptoms and concerns, self-reported medicine updates, confirmed readings and unresolved family follow-ups.</p><label class="set">Date range <select id="d-range">${[['all', 'All time'], ['7', 'Last 7 days'], ['30', 'Last 30 days']].map(([k, l]) => `<option value="${k}"${k === R ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button id="copyDoc">Copy summary for doctor</button><p class="note">Only share with Sharma ji's consent. This is a self-reported summary, not a verified medical record or medical assessment.</p>`);
   box.innerHTML = h; hydrateAudio();
+  box.querySelectorAll('details.hsec').forEach(d => d.addEventListener('toggle', () => { d.open ? histOpen.add(d.dataset.sec) : histOpen.delete(d.dataset.sec); }));
   box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.filters[b.dataset.f] = b.dataset.v; save(); renderHistory(); });
   $('d-range').onchange = () => { S.docRange = $('d-range').value; save(); };
   $('copyDoc').onclick = () => { const t = doctorText($('d-range').value); navigator.clipboard.writeText(t).then(() => { $('copyDoc').textContent = 'Copied'; }, () => prompt('Copy this text:', t)); };
@@ -548,11 +552,11 @@ function renderDash() {
     : r.status === 'Help request' ? `<p>Papa used the help button to send a message to the family.</p><p><b>Message from Papa:</b><br><q>${esc(r.helpMsg || '')}</q></p><p class="note">This is a family notification, not an emergency call or medical assessment.</p>` : '<p>The check-in was not completed. This is not automatically an emergency, and an unanswered call cannot tell Saathi whether Sharma ji is safe.</p>';
   h += (ok ? '<p><b>Summary:</b> ' + esc(summaryText(r)) + '</p>' : '') + '</div>';
   const med = medOf(r), none = !/taken|missed/.test(r.med);
-  h += `<h3>📊 Today's update</h3><div class="grid3">
-    <div class="card2"><div class="k">💊 Medicine</div><div class="metric">${med}</div>${none ? '' : '<span class="tag">Self-reported</span>'}</div>
-    <div class="card2"><div class="k">🩺 Symptoms</div><div class="metric">${symOf(r)}</div>${r.symptoms.length ? '<span class="tag">Reported by Papa</span>' : ''}</div>
-    <div class="card2"><div class="k">❤️ Confirmed readings</div><div class="metric">${r.readings.length ? r.readings.map(x => esc(rstr(x))).join(', ') : 'No readings yet'}</div>${r.readings.length ? '' : '<p class="note">No BP or sugar readings have been confirmed.</p>'}</div>
-    ${(call && call.pending) ? `<div class="card2"><div class="k">⏳ Awaiting confirmation</div><div class="metric">${esc(rstr(call.pending))}</div></div>` : ''}</div>`;
+  h += `<h3>Today's update 📊</h3><div class="grid3">
+    <div class="card2"><div class="k">Medicine 💊</div><div class="metric">${med}</div>${none ? '' : '<span class="tag">Self-reported</span>'}</div>
+    <div class="card2"><div class="k">Symptoms 🩺</div><div class="metric">${symOf(r)}</div>${r.symptoms.length ? '<span class="tag">Reported by Papa</span>' : ''}</div>
+    <div class="card2"><div class="k">Confirmed readings ❤️</div><div class="metric">${r.readings.length ? r.readings.map(x => esc(rstr(x))).join(', ') : 'No readings yet'}</div>${r.readings.length ? '' : '<p class="note">No BP or sugar readings have been confirmed.</p>'}</div>
+    ${(call && call.pending) ? `<div class="card2"><div class="k">Awaiting confirmation ⏳</div><div class="metric">${esc(rstr(call.pending))}</div></div>` : ''}</div>`;
   if (ok) h += `<details class="card2"><summary>Call summary and conversation</summary>${r.notes.length ? '<ul>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : ''}${convoHtml(r)}</details>`;
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const start = d0.getTime() - 6 * 864e5;
   const wk = S.records.filter(x => x.ts >= start && x.status !== 'Help request'), comp = wk.filter(x => x.status === 'Answered'), dec = wk.filter(x => /declined/.test(x.status));
@@ -585,12 +589,15 @@ $('dash').addEventListener('click', e => {
 const SUB = { done: 'Call completed', idle: 'Aapka apna health companion', ring: 'Calling you... (simulated)', incall: 'On call (simulated)' };
 function show(which) { ['idle', 'ring', 'incall', 'done'].forEach(id => $(id).classList.toggle('hidden', id !== which)); $('callsub').textContent = SUB[which]; }
 function syncConsent() {
-  S.consent.calls = $('c-calls').checked; S.consent.share = $('c-share').checked; S.consent.record = $('c-rec').checked; save(); if ($('nextcall')) applySched();
-  $('start').disabled = !S.consent.calls; renderDash();
+  S.consent.calls = $('c-calls').checked; if (S.consent.calls) $('startMsg').classList.add('hidden'); S.consent.share = $('c-share').checked; S.consent.record = $('c-rec').checked; save(); if ($('nextcall')) applySched();
+  renderDash();
 }
 $('c-calls').checked = S.consent.calls; $('c-share').checked = S.consent.share; $('c-rec').checked = !!S.consent.record;
 $('c-calls').onchange = $('c-share').onchange = $('c-rec').onchange = syncConsent;
-$('start').onclick = () => { if (!S.consent.calls) return; show('ring'); };
+$('start').onclick = () => {
+  if (!S.consent.calls) { $('startMsg').textContent = 'Please tick "Daily calls are on" below first, then tap Start again.'; $('startMsg').classList.remove('hidden'); $('consent').classList.add('flash'); $('c-calls').focus(); setTimeout(() => $('consent').classList.remove('flash'), 2500); return; }
+  $('startMsg').classList.add('hidden'); show('ring');
+};
 $('answer').onclick = () => startCall(false);
 $('helpBtn').onclick = () => startCall(true);
 $('decline').onclick = () => { speak('Theek hai, aap jab chahein baat kar sakte hain.'); record({ ts: Date.now(), status: 'Unanswered (declined, simulated)', level: 'none', med: 'not reported', symptoms: [], readings: [], flagged: false, notes: [] }); show('idle'); };

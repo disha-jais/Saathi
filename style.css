@@ -138,3 +138,9 @@ details.ci summary{color:var(--ink);font-size:16px}details.ci summary p{margin:2
 .psec{margin:14px 0}.psec h3{margin-top:0}.psec select,.psec textarea{font:inherit;width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
 .fld select{font:inherit;font-weight:400;width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px}
 .meds{margin:6px 0 10px}.meds li{margin:8px 0}.meds button{min-height:36px;padding:4px 12px;margin-left:8px}
+
+.startmsg{background:#f6e6c4;border:2px solid var(--warn);border-radius:12px;padding:10px 14px;font-weight:600;margin:10px 0 0}
+#consent.flash{outline:4px solid var(--warn);outline-offset:3px}
+details.hsec{border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:10px 0;background:var(--card)}
+details.hsec>summary{font-size:18px;font-weight:600;color:var(--ink);padding:10px 0;min-height:44px}
+details.hsec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
