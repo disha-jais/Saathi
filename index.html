@@ -8,14 +8,14 @@
 </head>
 <body data-view="elder">
 <header>
-  <h1>Saathi</h1>
-  <p class="note">Prototype. The call is simulated in your browser. All data is sample or self-reported.</p>
-  <p class="note" style="margin:10px 0 0">Prototype views for the demo. Sharma ji only uses Elder view.</p>
+  <h1>Saathi <span class="protoword">Prototype</span></h1>
+  <p class="note">Explore how Saathi works through a simulated browser-based call. All information shown is sample data or self-reported by the user.</p>
+  <p class="note" style="margin:6px 0 0">For this demo, Sharma ji interacts through the Elder View, while family members use the Family View to stay updated.</p>
   <div class="tabs" role="group" aria-label="Choose a view">
-    <button id="tab-elder" aria-pressed="true">Elder view</button>
-    <button id="tab-family" aria-pressed="false">Family view</button>
-    <button id="tab-history" aria-pressed="false">History</button>
-    <button id="tab-profile" aria-pressed="false">Health profile</button>
+    <button id="tab-elder" aria-pressed="true">👴 Elder View</button>
+    <button id="tab-family" aria-pressed="false">👪 Family View</button>
+    <button id="tab-history" aria-pressed="false">🕒 History</button>
+    <button id="tab-profile" aria-pressed="false">🩺 Health Profile</button>
   </div>
 </header>
 <main>
@@ -26,32 +26,36 @@
       <div class="sub" id="callsub">Aapka apna health companion</div>
     </div>
     <div id="idle" class="body">
+      <div class="bigicon" aria-hidden="true">🙏</div>
       <h2 class="hello">Namaste Sharma ji!</h2>
       <p class="lead">Chaliye, aaj aapka haal-chaal poochte hain.</p>
       <p class="note">A short daily conversation with Saathi.</p>
-      <p class="note" id="nextline"></p>
-      <button id="start" class="pill" disabled>Start today's call <span class="tag">Demo</span></button>
-      <p class="note" id="supportNote"></p>
+      <p class="sched" id="nextline"></p>
+      <button id="start" class="pill" disabled>📞 Start today's call <span class="tag">Demo</span></button>
       <div class="soft helpbox">
-        <strong>Need help, Sharma ji?</strong>
+        <strong>💬 Need help, Sharma ji?</strong>
         <p class="note">Tap here if you want to tell your family something.</p>
-        <button id="helpBtn" class="pill small">Talk to Saathi</button>
-        <p class="note">This is not an emergency service. For urgent help, call 112.</p>
+        <button id="helpBtn" class="pill small">🗣️ Talk to Saathi</button>
+        <p class="emerg">🚨 This is not an emergency service. For urgent help, call 112.</p>
       </div>
       <div id="consent" class="soft">
-        <strong>Before we begin</strong>
-        <label><input type="checkbox" id="c-calls"> Daily calls are on</label>
-        <label><input type="checkbox" id="c-share"> Family sharing is on</label>
-        <label><input type="checkbox" id="c-rec"> Record my voice so my family can listen (optional)</label>
+        <strong>✅ Before we begin</strong>
+        <label><input type="checkbox" id="c-calls"> 📞 Daily calls are on</label>
+        <label><input type="checkbox" id="c-share"> 👪 Family sharing is on</label>
+        <label><input type="checkbox" id="c-rec"> 🎙️ Record my voice so my family can listen (optional)</label>
         <p class="note">Calls and sharing are separate choices. You can pause or stop sharing at any time.</p>
       </div>
       <details class="demo">
-        <summary>Comfort settings</summary>
+        <summary>🔠 Comfort settings</summary>
         <label class="set">Text size <select id="p-size"><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select></label>
         <label class="set">Voice speed <select id="p-speed"><option value="normal">Normal</option><option value="slow">Slow</option></select></label>
       </details>
       <details class="demo">
-        <summary>Demo controls</summary>
+        <summary>🔊 Voice and microphone</summary>
+        <p class="note" id="supportNote"></p>
+      </details>
+      <details class="demo">
+        <summary>🧪 Demo controls</summary>
         <p class="note">For presenting only. These simulate call outcomes a browser cannot detect.</p>
         <div class="row wrap">
           <button data-sim="Unanswered (no response)">No response</button>
@@ -63,6 +67,9 @@
     </div>
     <div id="done" class="body hidden"><div id="donebody"></div></div>
     <div id="ring" class="body hidden">
+      <div class="ringicon" aria-hidden="true">📞</div>
+      <h2 class="hello center">Saathi is calling...</h2>
+      <p class="note center">Simulated call. Please choose one.</p>
       <div class="row spread">
         <button id="decline" class="rb bad"><span class="c" aria-hidden="true">✕</span>Not now (Baad mein)</button>
         <button id="answer" class="rb go"><span class="c" aria-hidden="true">✆</span>Answer</button>
@@ -74,12 +81,12 @@
       <div id="mic" class="mic">Listening is off</div>
       <div class="k">Saathi asked</div><p id="asked" class="said" aria-live="polite"></p>
       <div class="k">You said</div><p id="said" class="said"></p>
-      <div class="row wrap"><button type="button" id="speakBtn">Tap to speak</button><button type="button" id="replay">Repeat question</button></div>
+      <div class="row wrap"><button type="button" id="speakBtn">🎤 Tap to speak</button><button type="button" id="replay">🔁 Repeat question</button></div>
       <form id="typed" class="row">
         <input id="typedText" autocomplete="off" placeholder="Type here if speaking does not work" aria-label="Type your reply">
         <button type="submit" class="pill small">Send</button>
       </form>
-      <button id="end" class="endbtn">End call</button>
+      <button id="end" class="endbtn">📵 End call</button>
     </div>
   </section>
 
@@ -87,22 +94,20 @@
     <h2 id="h-fam">Good evening, Priya</h2>
     <p class="note">Sharma ji's wellbeing overview</p>
     <div id="dash"></div>
-    <h3>Recent activity</h3>
-    <ul id="history"></ul>
-    <h3>Call schedule</h3>
+    <h3>🗂️ Recent activity</h3>
+    <div id="history"></div>
+    <h3>⏰ Call schedule</h3>
     <div class="card2">
-      <label class="set">Daily call time <input type="time" id="t-main" value="09:00"></label>
-      <label class="set"><span><input type="checkbox" id="x-eve"> Evening check-in</span><input type="time" id="t-eve" value="19:00"></label>
-      <label class="set"><span><input type="checkbox" id="x-bed"> Bedtime check-in</span><input type="time" id="t-bed" value="21:30"></label>
+      <label class="set">Daily call <input type="time" id="t-main" value="09:00"></label>
+      <label class="set"><span><input type="checkbox" id="x-eve"> Evening check-in (optional)</span><input type="time" id="t-eve" value="19:00"></label>
+      <label class="set"><span><input type="checkbox" id="x-bed"> Bedtime check-in (optional)</span><input type="time" id="t-bed" value="21:30"></label>
       <p class="note" id="nextcall"></p>
-      <ul id="slots"></ul>
       <p class="note">One daily call is the default. Evening and bedtime are optional. In this prototype the schedule is saved and shown here, and a call rings on the elder screen if the page is open. A real Saathi would place the phone call from a server at these times, so nothing would need to be open.</p>
     </div>
     <p class="safety"><strong>Saathi cannot detect a fall or emergency if the elder cannot answer or speak. Self-reported information only. No medical advice. Not a secure health-record system.</strong></p>
   </section>
   <section class="dashboard" id="historyPanel" aria-labelledby="h-hist">
-    <h2 id="h-hist">History</h2>
-    <p class="note">Every check-in by day and time, with confirmed readings. Self-reported by Sharma ji.</p>
+    <h2 id="h-hist">Check-in history</h2>
     <div id="histBody"></div>
   </section>
   <section class="dashboard" id="profilePanel" aria-labelledby="h-prof">

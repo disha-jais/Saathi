@@ -110,3 +110,31 @@ audio{width:100%;margin:6px 0}.aud{margin:8px 0}
 #donebody dl{margin:12px 0}
 .badge.unknown{color:var(--grey)}.status.unknown{background:var(--bg)}
 #noteText{display:block;width:100%;font:inherit;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card);margin:8px 0}
+
+.protoword{font-size:16px;font-weight:500;color:var(--grey);margin-left:6px}
+.bigicon{font-size:56px;line-height:1;text-align:center;margin:2px 0 6px}
+.ringicon{font-size:76px;text-align:center;animation:ripple 1.3s infinite;border-radius:50%;width:110px;height:110px;line-height:110px;margin:6px auto 10px;background:var(--soft)}
+.center{text-align:center}
+.sched{font-size:18px;font-weight:600;background:var(--soft);border-radius:12px;padding:8px 14px;margin:8px 0}
+.emerg{font-size:15px;font-weight:600;color:var(--bad);margin:8px 0 0}
+.intro{background:var(--beige);border-radius:12px;padding:10px 14px;font-size:16px}
+.attn{border:2px solid var(--warn);background:#f6e6c4;border-radius:16px;padding:14px 18px;margin:14px 0}
+.attn.urgent{border-color:var(--bad);background:#f0d0c5}
+.attn h3{margin:0 0 4px;font-size:22px}.attn h4{margin:12px 0 2px}
+.attn .row{margin:12px 0 6px}
+q{display:block;font-size:20px;font-weight:600;margin:4px 0;quotes:"\201C" "\201D"}
+.latest{background:var(--soft);display:grid;gap:4px;font-size:18px}
+.ev{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:10px 0}
+.ev.open{border:2px solid var(--warn);background:#f6e6c4}
+.ev .evh{font-weight:700;font-size:18px}.ev p{margin:4px 0}.ev .st{color:var(--warn)}
+details.vc summary{display:inline-block;border:2px solid var(--line);border-radius:12px;padding:10px 16px;min-height:48px;font-weight:600;color:var(--ink);background:var(--card)}
+.legend{font-size:14px;color:var(--grey);margin:6px 0;padding-left:18px}.legend li{font-size:14px;margin:1px 0}
+.fchip{padding:8px 16px;min-height:44px;border-radius:999px}
+.fchip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tl{list-style:none;margin:0;padding:0 0 0 12px;border-left:3px solid var(--line)}.tl li{margin:10px 0;padding-left:10px}
+details.day{margin:10px 0}details.day>summary{font-size:17px;color:var(--ink)}
+details.ci{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}
+details.ci summary{color:var(--ink);font-size:16px}details.ci summary p{margin:2px 0}details.ci .st{display:block;color:var(--warn)}
+.psec{margin:14px 0}.psec h3{margin-top:0}.psec select,.psec textarea{font:inherit;width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+.fld select{font:inherit;font-weight:400;width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px}
+.meds{margin:6px 0 10px}.meds li{margin:8px 0}.meds button{min-height:36px;padding:4px 12px;margin-left:8px}

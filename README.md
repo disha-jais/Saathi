@@ -1,23 +1,54 @@
-# Saathi: a voice-first daily wellbeing call for elders (prototype)
+# 🧡 Saathi
 
-Healthcare access. A simulated daily call where an elder answers by speaking Hindi or Hinglish, and the family sees a careful summary with Routine, Attention or Urgent levels.
+**A voice-first daily wellbeing call for elders, with a calm dashboard for their family.**
+Built for the Wispr x Scaler hackathon, Round 2 (theme: Healthcare access).
 
-## Run it
-    docker compose up --build
-Open http://localhost:3000. No keys, no `.env` file and no backend are needed.
-(Or just open `index.html` in Chrome.)
+Sharma ji (65+, lives alone) gets a short, simulated call in Hindi/Hinglish. His daughter Priya and son Rohit see what he *actually said*, what needs attention, and what to do next.
 
-## Core flow
-1. Tick the consent boxes (calls and family sharing are separate).
-2. Start a simulated call, tap Answer.
-3. Say if you took your medicine, how you feel, and a reading such as "BP 150 over 95". Saathi reads it back; say "nahi, 140 over 95" to correct it. A reading is saved only after you confirm it.
-4. Read the family dashboard. Say "seene mein dard" to see the Urgent flow: one family member claims the alert, and it stays open until marked resolved.
+> ⚠️ **Prototype.** The call is simulated in the browser. All data is sample or self-reported. Saathi gives no medical advice, is not an emergency service, and **cannot detect a fall or emergency if the elder cannot answer or speak.** For urgent help, call 112.
 
-## What is simulated
-Calls, notifications, the 2-minute backup timer and call outcomes (phone off, network failure). Speech uses the browser Web Speech API (`hi-IN`; Chrome works best). A typed fallback works at every step. Data is sample or self-reported and stored in `localStorage`; this is not a secure health-record system. Alert limits are illustrative, not medical advice.
+## 🚀 Run it (one command)
 
-## Safety rules built in
-Everything is self-reported. No diagnosis or medicine advice. A missed or declined call is never an emergency. Saathi never claims an ambulance was sent and cannot detect a fall if the elder cannot speak.
+```bash
+docker compose up --build
+```
 
-## Environment variables
-None. Saathi needs no API keys and no `.env` file. `.env.example` is included only to show this.
+Then open **http://localhost:3000**. No API keys, no accounts, no `.env` needed (see `.env.example`).
+
+No Docker? Open `index.html` in Chrome, or serve the folder with any static server.
+
+## 🎬 Try the demo
+
+1. **👴 Elder View** → tick *Daily calls are on* and *Family sharing is on* → **📞 Start today's call** → **Answer**.
+2. Speak (🎤 Tap to speak) or type. Try a normal reply, a headache, or a BP such as "150 over 95", then correct it ("nahi, 140 over 90").
+3. Tap **🗣️ Talk to Saathi** to leave a free message for the family. Saathi reads it back before sending.
+4. Switch to **👪 Family View**, **🕒 History** and **🩺 Health Profile** to see the same records everywhere.
+
+## ✨ What it does
+
+- 🗣️ **Hindi / Hinglish voice call** using the browser's Web Speech API, with a typed fallback at every step
+- ✅ **Read-back before saving**: a BP or sugar reading counts only after Sharma ji confirms it
+- 🚦 **Rule-based alert levels** (Routine, Attention, Urgent, Unknown): no AI decides these
+- 👪 **Family View**: what Papa reported, why it needs attention, suggested next step, Call Papa, Mark as reviewed or contacted, family notes
+- 🔁 **Unresolved concerns stay open** until the family reviews them, even if a later call goes well
+- 🕒 **History**: timeline, filters, confirmed readings chart, collapsible conversations, copy-for-doctor summary
+- 🩺 **Health profile**: conditions, medicines, allergies, doctor, emergency contact, alert limits ("Not set" is never "normal")
+- 🔒 **Separate consent** for calls, sharing and voice recording. With sharing off, only Sharma ji's own help message reaches the family
+- 📵 **A missed or declined call is never treated as an emergency**
+
+## 🧱 How it is built
+
+Plain HTML, CSS and JavaScript served by nginx. No backend, no database.
+Demo data lives in the browser (`localStorage`, recordings in IndexedDB).
+
+| File | Purpose |
+|---|---|
+| `index.html`, `style.css`, `app.js` | the whole app |
+| `Dockerfile`, `docker-compose.yml` | one-command run on port 3000 |
+
+## 🚫 Honest limits
+
+- The call is **simulated**; a real version would place phone calls from a server.
+- Speech recognition needs **Chrome** and an internet connection. Voice quality depends on the voices installed on the device.
+- Tested for **Hindi and Hinglish** only. Other Indian languages are planned.
+- Alert limits are **illustrative**, not medical thresholds. Not a secure health-record system.
