@@ -8,11 +8,30 @@ const store = {
   set role(r) { r ? localStorage.setItem('saathi.role', r) : localStorage.removeItem('saathi.role'); },
   token(role) { return localStorage.getItem('saathi.token.' + role); },
   setToken(role, t) { t ? localStorage.setItem('saathi.token.' + role, t) : localStorage.removeItem('saathi.token.' + role); },
+  fams() { try { return JSON.parse(localStorage.getItem('saathi.fams')) || []; } catch { return []; } },
+  saveFams(l) { localStorage.setItem('saathi.fams', JSON.stringify(l)); },
 };
 
-async function api(path, { method = 'GET', body, role = store.role } = {}) {
+// A family phone can follow several elders (Mummy and Nani): one link token per elder.
+// 'saathi.token.family' is the elder on screen; 'saathi.fams' lists them all.
+function famList() {
+  const l = store.fams(), cur = store.token('family');
+  if (cur && !l.some(f => f.token === cur)) { l.push({ token: cur, label: '' }); store.saveFams(l); }
+  return l;
+}
+function addFam(token, label) {
+  store.saveFams([...famList().filter(f => f.token !== token), { token, label }]);
+  store.setToken('family', token);
+}
+function dropFam(token) {
+  const l = famList().filter(f => f.token !== token);
+  store.saveFams(l); store.setToken('family', l[0]?.token || null);
+  return l.length;
+}
+
+async function api(path, { method = 'GET', body, role = store.role, token } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  const t = role && store.token(role);
+  const t = token || (role && store.token(role));
   if (t) headers.Authorization = 'Bearer ' + t;
   const res = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -49,7 +68,7 @@ async function route() {
     openLive();
     demoBar(me.elder);
   } catch (e) {
-    if (e.status === 401) { store.setToken(role, null); return route(); }
+    if (e.status === 401) { role === 'family' ? dropFam(store.token('family')) : store.setToken(role, null); return route(); }
     app.innerHTML = `<section class="screen"><h1>Can't reach Saathi</h1><p class="lead">${esc(e.message)}</p><button class="primary wide" onclick="location.reload()">Try again</button></section>`;
   }
 }
@@ -61,7 +80,7 @@ function welcome() {
   $('#tryDemo').onclick = async () => {
     try {
       const d = await api('/api/demo', { method: 'POST' });
-      store.setToken('elder', d.elder_token); store.setToken('family', d.family_token);
+      store.setToken('elder', d.elder_token); addFam(d.family_token, 'Mummy');
       store.role = 'family'; route();
       toast('Sample family ready. Use 🎬 Demo at the bottom to switch phones and try things.');
     } catch (ex) { toast(ex.message); }
@@ -200,6 +219,24 @@ async function elderHome(e) {
   if (due) reminderScreen(due.today.id, due.label);
 }
 
+// Elder switcher (family phone following several elders), with a count of things waiting for review
+async function renderSwitch() {
+  const nav = $('#elderSwitch'); if (!nav) return;
+  const l = famList(), cur = store.token('family');
+  const info = await Promise.all(l.map(f => api('/api/open', { token: f.token })
+    .catch(ex => ex.status === 401 ? null : { label: f.label, open: 0 })));
+  const keep = l.filter((f, i) => info[i]).map(f => ({ ...f, ...info[l.indexOf(f)] }));
+  store.saveFams(keep.map(({ token, label }) => ({ token, label })));   // forget links that no longer work
+  if (!$('#elderSwitch')) return;
+  nav.hidden = keep.length < 2;
+  nav.innerHTML = keep.map((f, i) => `<button data-fam="${i}" aria-pressed="${f.token === cur}">${esc(f.label)}`
+    + (f.open ? ` <span class="dot" aria-label="${f.open} to review">${f.open}</span>` : '') + '</button>').join('');
+  nav.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => {
+    const f = keep[+b.dataset.fam]; if (f.token === cur) return;
+    closeLive(); store.setToken('family', f.token); famView = 'home'; window.scrollTo(0, 0); route();
+  });
+}
+
 // People nearby (family dashboard): add / remove
 function renderContacts(list, L) {
   const ul = $('#contactList'); if (!ul) return;
@@ -276,9 +313,17 @@ function reminderScreen(id, label) {
 }
 
 // ---------- family ----------
-function linkScreen() {
+function linkScreen(adding = false) {
   show('t-link');
   const form = $('#linkForm'), err = $('#linkError');
+  if (adding) {
+    $('#linkTitle').textContent = 'Follow another elder';
+    $('#linkLead').textContent = `Ask them for the 6-letter code on their Saathi screen. You'll switch between them at the top of your dashboard.`;
+    form.name.value = FAM?.myName || '';
+    const back = app.querySelector('[data-switch]');
+    back.removeAttribute('data-switch'); back.textContent = '← Back';
+    back.onclick = () => { famView = 'home'; route(); };
+  }
   form.onsubmit = async ev => {
     ev.preventDefault(); err.hidden = true;
     const code = form.code.value.replace(/[\s-]/g, '').toUpperCase();
@@ -286,8 +331,9 @@ function linkScreen() {
     if (!form.name.value.trim()) { err.textContent = 'Please type your name.'; err.hidden = false; return form.name.focus(); }
     try {
       const res = await api('/api/link', { method: 'POST', role: null, body: { code, name: form.name.value } });
-      store.setToken('family', res.token);
-      route();
+      addFam(res.token, res.elder.family_label);
+      pushForNewElder(res.token);
+      famView = 'home'; route();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   };
 }
@@ -306,6 +352,8 @@ async function familyHome(e, myName) {
   const L = e.family_label; // "Mummy", "Dadi"... never a hardcoded "Papa" or "he"
   FAM = { e, calls, myName };
   $('#famHi').textContent = `Hi ${myName}`;
+  renderSwitch();
+  $('#addElder').onclick = () => { closeLive(); linkScreen(true); };
   $('#famTitle').textContent = `${L}'s daily check-in`;
   $('#sharingOff').hidden = e.consent.share;
   $('#sharingOffText').textContent = `${L} has turned off sharing, so you'll only see messages ${L} chooses to send you.`;
@@ -901,7 +949,7 @@ async function notifyCard(L) {
     btn.disabled = true;
     try {
       if (on) {
-        await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } });
+        for (const token of pushTokens()) await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint }, token });
         localStorage.removeItem('saathi.push.' + store.role);
         const other = store.role === 'elder' ? 'family' : 'elder';
         if (localStorage.getItem('saathi.push.' + other) !== sub.endpoint) await sub.unsubscribe();
@@ -909,13 +957,21 @@ async function notifyCard(L) {
         if (await Notification.requestPermission() !== 'granted') throw new Error(say('notifyBlocked', 'Notifications were not allowed.'));
         const { key } = await api('/api/push/key');
         const s = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0)) });
-        await api('/api/push/subscribe', { method: 'POST', body: s.toJSON() });
+        for (const token of pushTokens()) await api('/api/push/subscribe', { method: 'POST', body: s.toJSON(), token });
         localStorage.setItem('saathi.push.' + store.role, s.endpoint);
       }
     } catch (ex) { toast(ex.message); }
     btn.disabled = false;
     notifyCard(L);
   };
+}
+
+function pushTokens() { return store.role === 'family' ? famList().map(f => f.token) : [store.token('elder')]; }
+async function pushForNewElder(token) {
+  // notifications already on for this phone: add the new elder too
+  const reg = pushOK() && localStorage.getItem('saathi.push.family') && await swReady;
+  const sub = reg && await reg.pushManager.getSubscription();
+  if (sub) await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON(), token }).catch(() => null);
 }
 
 // ---------- demo mode ----------
@@ -939,7 +995,8 @@ function demoBar(e) {
     if (what === 'end') {
       if (!confirm('End the demo and delete the sample family?')) return;
       await api('/api/demo', { method: 'DELETE' }).catch(() => null);
-      closeLive(); store.setToken('elder', null); store.setToken('family', null); store.role = null; busy = false;
+      closeLive(); store.setToken('elder', null); busy = false;
+      store.role = dropFam(store.token('family')) ? 'family' : null;   // other elders this phone follows stay
       bar.open = false; return route();
     }
     b.disabled = true;
@@ -950,12 +1007,29 @@ function demoBar(e) {
 }
 
 // ---------- live updates ----------
-let live = null, liveRetry = null;
+let live = null, liveRetry = null, others = [];
+const wsURL = t => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(t)}`;
+function openOthers() {
+  // the other elders this family phone follows: just a toast and the badge in the switcher
+  if (store.role !== 'family') return;
+  const cur = store.token('family');
+  for (const f of famList()) if (f.token !== cur) {
+    const ws = new WebSocket(wsURL(f.token));
+    ws.onmessage = m => {
+      const ev = JSON.parse(m.data);
+      if (ev.type === 'call_done' && ev.kind === 'help') toast(`🚨 ${f.label} sent a message. Tap ${f.label} at the top to see it.`);
+      if (['call_done', 'reviewed', 'dose', 'voice'].includes(ev.type)) renderSwitch();
+    };
+    ws.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000);
+    others.push(ws);
+  }
+}
 function openLive() {
   closeLive();
+  openOthers();
   const role = store.role, t = store.token(role);
   if (!t) return;
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(t)}`);
+  const ws = new WebSocket(wsURL(t));
   live = ws;
   ws.onmessage = async m => {
     const ev = JSON.parse(m.data);
@@ -984,6 +1058,7 @@ function openLive() {
 }
 function closeLive() {
   clearTimeout(liveRetry);
+  others.forEach(ws => { clearInterval(ws.ping); ws.onclose = null; ws.close(); }); others = [];
   if (live) { const ws = live; live = null; clearInterval(ws.ping); ws.close(); }
 }
 

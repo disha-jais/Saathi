@@ -203,8 +203,8 @@
 <!-- ===== Family: enter code ===== -->
 <template id="t-link">
   <section class="screen">
-    <h1>Link to your elder</h1>
-    <p class="lead">Ask them for the 6-letter code on their Saathi screen.</p>
+    <h1 id="linkTitle">Link to your elder</h1>
+    <p class="lead" id="linkLead">Ask them for the 6-letter code on their Saathi screen.</p>
     <form id="linkForm" novalidate>
       <label>Code<input name="code" class="codein" maxlength="7" autocapitalize="characters" autocomplete="off" placeholder="ABC123" required></label>
       <label>Your name<input name="name" autocomplete="given-name" placeholder="For example, Priya" required></label>
@@ -219,6 +219,7 @@
 <template id="t-family">
   <section class="screen">
     <div class="textsize" role="group" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
+    <nav class="elders" id="elderSwitch" aria-label="Whose dashboard" hidden></nav>
     <p class="eyebrow" id="famHi"></p>
     <h1 id="famTitle"></h1>
     <div id="helpCards"></div>
@@ -277,6 +278,7 @@
       <h2>Details</h2>
       <dl class="facts" id="facts"></dl>
     </div>
+    <button class="ghost wide" id="addElder">➕ Follow another elder (e.g. Nani)</button>
     <p class="note">Self-reported information only. Saathi gives no medical advice and cannot detect a fall or emergency if the elder cannot answer.</p>
     <button class="link" data-switch>Switch role</button>
   </section>

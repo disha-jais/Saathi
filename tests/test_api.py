@@ -515,3 +515,25 @@ def test_im_ok_breaks_not_reached_streak():
     assert any(t["key"] == "not_reached" for t in trends.compute(calls, date(2026, 3, 3)))
     calls[-1] = mk(3, "ok")
     assert not any(t["key"] == "not_reached" for t in trends.compute(calls, date(2026, 3, 3)))
+
+
+def test_one_family_phone_follows_two_elders():
+    mk = lambda label: c.post("/api/elders", json=dict(name="Kamla Devi", family_label=label, phone="9876543211",
+                                                       call_time="09:00", language="hindi")).json()
+    m, n = mk("Mummy"), mk("Nani")
+    f1 = c.post("/api/link", json=dict(code=m["elder"]["link_code"], name="Priya")).json()["token"]
+    f2 = c.post("/api/link", json=dict(code=n["elder"]["link_code"], name="Priya")).json()["token"]
+    H = lambda t: {"Authorization": "Bearer " + t}
+    talk(H(n["token"]), "help", "shaam ko call karna please", "haan")
+    assert c.get("/api/open", headers=H(f1)).json() == dict(label="Mummy", open=0)
+    assert c.get("/api/open", headers=H(f2)).json() == dict(label="Nani", open=1)
+    # the same phone's push subscription is kept for both elders
+    sub = dict(endpoint="https://push.example/abc", keys=dict(p256dh="x", auth="y"))
+    for t in (f1, f2):
+        assert c.post("/api/push/subscribe", json=sub, headers=H(t)).json()["ok"]
+    with main.db() as con:
+        assert con.execute("SELECT COUNT(*) FROM push_subs WHERE endpoint = ?", (sub["endpoint"],)).fetchone()[0] == 2
+    c.post("/api/push/unsubscribe", json=dict(endpoint=sub["endpoint"]), headers=H(f1))
+    with main.db() as con:
+        rows = con.execute("SELECT elder_id FROM push_subs WHERE endpoint = ?", (sub["endpoint"],)).fetchall()
+    assert len(rows) == 1

@@ -265,3 +265,11 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .weekrows li > span { white-space: nowrap; flex-shrink: 0; }
 .weekrows li b { font-weight: 600; }
 .weekrows li b { white-space: nowrap; }
+
+/* elder switcher on a family phone */
+.elders { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 2px; }
+.elders button { flex: none; padding: 9px 16px; border-radius: 999px; border: 2px solid #d8cdb5; background: #fffaf0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.elders button[aria-pressed=true] { background: #23392f; border-color: #23392f; color: #fff; }
+.elders .dot { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: #b3261e; color: #fff; font-size: .8em; line-height: 20px; text-align: center; }
+#addElder { margin-top: 8px; }
+@media (hover:hover) { .elders button:not([aria-pressed=true]):hover { border-color: #8a7a55; background: #fff3dc; } }

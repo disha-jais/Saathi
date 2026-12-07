@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS settings (  -- server secrets that must not live in g
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS push_subs (  -- one per phone (and role) that turned notifications on
+CREATE TABLE IF NOT EXISTS push_subs (  -- one per phone, role and elder (a family phone can follow several elders)
   id INTEGER PRIMARY KEY,
   elder_id INTEGER NOT NULL REFERENCES elders(id) ON DELETE CASCADE,
   role TEXT NOT NULL,              -- elder | family
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS push_subs (  -- one per phone (and role) that turned 
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  UNIQUE (endpoint, role)
+  UNIQUE (endpoint, role, elder_id)
 );
 CREATE TABLE IF NOT EXISTS contacts (  -- people nearby the family can ask to check, in one tap
   id INTEGER PRIMARY KEY,
@@ -188,8 +188,19 @@ MIGRATIONS = [
     ("elders", "demo", "INTEGER NOT NULL DEFAULT 0"),   # sample family from "Try a demo"
 ]
 
+def _push_subs_per_elder(c):
+    """Older databases allowed one elder per phone; rebuild with the wider UNIQUE (SQLite can't alter a constraint)."""
+    sql = (c.execute("SELECT sql FROM sqlite_master WHERE name = 'push_subs'").fetchone() or [""])[0]
+    if "UNIQUE (endpoint, role)" in sql:
+        c.execute("ALTER TABLE push_subs RENAME TO push_subs_old")
+        c.executescript(SCHEMA)
+        c.execute("INSERT INTO push_subs SELECT * FROM push_subs_old")
+        c.execute("DROP TABLE push_subs_old")
+
+
 with db() as c:
     c.executescript(SCHEMA)
+    _push_subs_per_elder(c)
     for table, col, decl in MIGRATIONS:
         if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
@@ -389,7 +400,7 @@ def push_key():
 def push_subscribe(body: PushSubIn, me=Depends(whoami)):
     with db() as con:
         con.execute("""INSERT INTO push_subs (elder_id, role, family_id, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?,?,?)
-                       ON CONFLICT (endpoint, role) DO UPDATE SET elder_id = excluded.elder_id, family_id = excluded.family_id,
+                       ON CONFLICT (endpoint, role, elder_id) DO UPDATE SET family_id = excluded.family_id,
                        p256dh = excluded.p256dh, auth = excluded.auth""",
                     (me["elder_id"], me["role"], me.get("family_id"), body.endpoint, body.keys["p256dh"], body.keys["auth"], now()))
     return dict(ok=True)
@@ -951,6 +962,14 @@ def missed_doses(con, elder_id, end_day):
     since = (end_day - timedelta(days=trends.WEEK - 1)).isoformat()
     return con.execute("SELECT COUNT(*) FROM doses WHERE elder_id = ? AND status = 'missed' AND day >= ? AND day <= ?",
                        (elder_id, since, end_day.isoformat())).fetchone()[0]
+
+
+@app.get("/api/open")
+def open_count(me=Depends(whoami)):
+    """For the elder switcher on a family phone that follows several elders: label and how many things wait for review."""
+    with db() as con:
+        e, calls, _ = finished_calls(con, me, limit=60)
+        return dict(label=e["family_label"], open=sum(1 for c in calls if c["concern"] and not c["review"]))
 
 
 @app.get("/api/trends")
