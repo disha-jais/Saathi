@@ -152,6 +152,15 @@ CREATE TABLE IF NOT EXISTS push_subs (  -- one per phone (and role) that turned 
   created_at TEXT NOT NULL,
   UNIQUE (endpoint, role)
 );
+CREATE TABLE IF NOT EXISTS contacts (  -- people nearby the family can ask to check, in one tap
+  id INTEGER PRIMARY KEY,
+  elder_id INTEGER NOT NULL REFERENCES elders(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  relation TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS family (
   id INTEGER PRIMARY KEY,
   token TEXT UNIQUE NOT NULL,
@@ -208,7 +217,7 @@ def elder_out(row, con, for_family=False):
         name=row["name"], first_name=row["name"].split()[0], family_label=row["family_label"],
         phone=row["phone"], call_time=row["call_time"], language=row["language"],
         consent=dict(calls=bool(row["consent_calls"]), share=bool(row["consent_share"]), record=bool(row["consent_record"])),
-        family=family, demo=bool(row["demo"]),
+        family=family, demo=bool(row["demo"]), contacts=contacts_out(con, row["id"]),
     )
     if not for_family:
         out["link_code"] = row["link_code"]
@@ -853,6 +862,61 @@ async def dose_action(dose_id: int, body: DoseIn, me=Depends(whoami)):
         else:
             raise HTTPException(409, "This reminder is already closed")
     await hub.send(me["elder_id"], dict(type="dose", status="taken" if body.action == "taken" else "snoozed", label=d["label"], private=True))
+    return dict(ok=True)
+
+
+# ---------- emergency contacts ----------
+class ContactIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    relation: str = Field(min_length=1, max_length=30)
+    phone: str
+
+    @field_validator("name", "relation")
+    @classmethod
+    def clean(cls, v):
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Please fill this in")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def mobile(cls, v):
+        return ElderIn.indian_mobile(v)
+
+
+def contacts_out(con, elder_id):
+    return [dict(id=r["id"], name=r["name"], relation=r["relation"], phone=r["phone"], created_by=r["created_by"])
+            for r in con.execute("SELECT * FROM contacts WHERE elder_id = ? ORDER BY id", (elder_id,))]
+
+
+@app.get("/api/contacts")
+def list_contacts(me=Depends(whoami)):
+    with db() as con:
+        return dict(contacts=contacts_out(con, me["elder_id"]))
+
+
+@app.post("/api/contacts")
+async def add_contact(body: ContactIn, me=Depends(whoami)):
+    """Family sets these up (a neighbour, a relative close by); the elder sees them as call buttons."""
+    family_only(me)
+    with db() as con:
+        if con.execute("SELECT COUNT(*) FROM contacts WHERE elder_id = ?", (me["elder_id"],)).fetchone()[0] >= 5:
+            raise HTTPException(409, "That's 5 contacts already. Remove one first.")
+        con.execute("INSERT INTO contacts (elder_id, name, relation, phone, created_by, created_at) VALUES (?,?,?,?,?,?)",
+                    (me["elder_id"], body.name, body.relation, body.phone, me["name"], now()))
+        out = contacts_out(con, me["elder_id"])
+    await hub.send(me["elder_id"], dict(type="contacts", by=me["name"]))
+    return dict(contacts=out)
+
+
+@app.delete("/api/contacts/{cid}")
+async def remove_contact(cid: int, me=Depends(whoami)):
+    family_only(me)
+    with db() as con:
+        if not con.execute("DELETE FROM contacts WHERE id = ? AND elder_id = ?", (cid, me["elder_id"])).rowcount:
+            raise HTTPException(404, "Contact not found")
+    await hub.send(me["elder_id"], dict(type="contacts", by=me["name"]))
     return dict(ok=True)
 
 

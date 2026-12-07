@@ -188,10 +188,41 @@ async function elderHome(e) {
   });
   renderReminders(reminders, e.family_label, () => route());
   notifyCard();
+  $('#sosList').innerHTML = (e.contacts || []).map(c =>
+      `<a class="sosbtn" href="tel:${esc(c.phone)}">📞 ${esc(c.name)} <small>${esc(c.relation)}</small></a>`).join('')
+    + (e.contacts?.length ? '' : `<p class="hint">${esc(t('sosEmpty'))}</p>`)
+    + `<a class="sosbtn s112" href="tel:112">${esc(t('sos112'))}</a>`;
   // last: a ring or a reminder replaces this screen
   if (td.state === 'ringing') return ring(td);
   const due = reminders.find(r => r.today?.status === 'due');
   if (due) reminderScreen(due.today.id, due.label);
+}
+
+// People nearby (family dashboard): add / remove
+function renderContacts(list, L) {
+  const ul = $('#contactList'); if (!ul) return;
+  $('#contactsHint').textContent = `Someone who can check on ${L} quickly, like a neighbour or a relative close by. They show as call buttons on ${L}'s phone, and next to urgent messages here.`;
+  ul.innerHTML = list.length ? list.map(c => `
+    <li><span><b>${esc(c.name)}</b> · ${esc(c.relation)}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></span>
+      <button class="link small" data-del-contact="${c.id}" aria-label="Remove ${esc(c.name)}">Remove</button></li>`).join('')
+    : `<li class="empty">No one added yet. Add a neighbour or relative who lives close to ${esc(L)}.</li>`;
+  ul.querySelectorAll('[data-del-contact]').forEach(b => b.onclick = async () => {
+    if (!confirm('Remove this contact?')) return;
+    b.disabled = true;
+    try { await api(`/api/contacts/${b.dataset.delContact}`, { method: 'DELETE' }); familyRefresh(); }
+    catch (ex) { toast(ex.message); b.disabled = false; }
+  });
+  const f = $('#contactForm');
+  $('#contactForm button').hidden = list.length >= 5;
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const body = Object.fromEntries(new FormData(f));
+    if (!body.name.trim() || !body.relation.trim() || !body.phone.trim()) return toast('Please fill in name, who they are, and the number');
+    f.querySelector('button').disabled = true;
+    try { await api('/api/contacts', { method: 'POST', body }); f.reset(); toast(`Added ${body.name.trim()}`); familyRefresh(); }
+    catch (ex) { toast(ex.message); }
+    f.querySelector('button').disabled = false;
+  };
 }
 
 // Medicine reminders card: the same on the elder's and the family's screen.
@@ -288,7 +319,9 @@ async function familyHome(e, myName) {
          <button data-review="reviewed" data-id="${c.id}" class="ghost">✔ Mark reviewed</button>
          <button data-note-for="${c.id}" class="link small">Add a note</button>
        </div>`;
-  const nextStep = c => c.next_step ? `<p class="next"><b>Suggested next step:</b> ${esc(c.next_step)}</p>` : '';
+  const nearby = (e.contacts || []).map(p => `<a class="callbtn ghost" href="tel:${esc(p.phone)}">📞 ${esc(p.name)} (${esc(p.relation)})</a>`).join('');
+  const nextStep = c => c.next_step ? `<p class="next"><b>Suggested next step:</b> ${esc(c.next_step)}</p>`
+    + (c.summary?.level === 'urgent' && nearby ? `<div class="nearby">${nearby}</div>` : '') : '';
   const notesFor = c => notes.filter(n => n.call_id === c.id).reverse()
     .map(n => `<p class="inote">📝 <b>${esc(n.author)}:</b> ${esc(n.text)}</p>`).join('');
 
@@ -381,6 +414,7 @@ async function familyHome(e, myName) {
   $('#openHistory').onclick = () => historyScreen(e);
   renderReminders(reminders, L, familyRefresh);
   notifyCard(L);
+  renderContacts(e.contacts || [], L);
 
   $('#facts').innerHTML = [
     ['Name', e.name], ['Daily call', e.consent.calls ? time12(e.call_time) : 'Paused'],
@@ -907,6 +941,8 @@ function openLive() {
     if (ev.type === 'call_done' && role === 'family') toast(ev.kind === 'help' ? '🚨 New message' : ev.missed ? `📵 Saathi couldn't reach ${L} today` : 'New check-in');
     if (ev.type === 'dose' && role === 'family') toast(ev.status === 'taken' ? `💊 ${L} took ${ev.label}` : ev.status === 'missed' ? `💊 ${L} hasn't confirmed ${ev.label}` : `💊 ${L} snoozed ${ev.label}`);
     if (ev.type === 'voice' && role === 'family') toast(`🎙️ ${L}'s voice message is ready to play`);
+    if (ev.type === 'contacts' && role === 'elder') toast(t('sosTitle'));
+    if (ev.type === 'contacts' && role === 'family' && ev.by !== FAM?.myName) toast(`🆘 People nearby updated by ${ev.by}`);
     if (ev.type === 'reminders' && ev.by && ev.by !== FAM?.myName) toast(`💊 Reminders updated by ${ev.by}`);
     // the daily call wins over a medicine reminder: the reminder stays due and shows again after the call
     const canRing = () => !busy || $('#remTaken');

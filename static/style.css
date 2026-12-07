@@ -231,3 +231,18 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .demoview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .demoview button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .notify-card .actions { margin-top: 10px; }
+
+/* emergency contacts */
+.sos { display: grid; gap: 10px; }
+.sosbtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-radius: 14px;
+  background: #fff4e5; color: #6b3d00; border: 2px solid #f0c27a; text-decoration: none; font-weight: 700; font-size: 1.1em; }
+.sosbtn small { font-weight: 500; opacity: .8; }
+.sosbtn.s112 { background: #b3261e; color: #fff; border-color: #b3261e; justify-content: center; }
+.nearby { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.contactform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.contactform input[name=phone] { grid-column: 1 / -1; }
+.contactform button { grid-column: 1 / -1; }
+@media (hover:hover) {
+  .sosbtn:hover { filter: brightness(.96); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .sosbtn.s112:hover { filter: brightness(1.1); }
+}

@@ -102,6 +102,10 @@
       <h2 data-t="helpTitle"></h2>
       <button class="big-help" id="helpCall" data-t="helpBtn"></button>
     </div>
+    <div class="card sos-card">
+      <h2 data-t="sosTitle"></h2>
+      <div class="sos" id="sosList"></div>
+    </div>
     <div class="card">
       <h2 data-t="remTitle"></h2>
       <ul class="rems" id="remList"></ul>
@@ -230,6 +234,17 @@
       <h2 id="openTitle">Still open</h2>
       <p class="meta">These stay until someone in the family reviews them, even if a later call went well.</p>
       <div id="openList"></div>
+    </div>
+    <div class="card" id="contactsCard">
+      <h2>🆘 People nearby</h2>
+      <p class="hint" id="contactsHint"></p>
+      <ul class="rems" id="contactList"></ul>
+      <form id="contactForm" class="contactform" novalidate>
+        <input name="name" maxlength="40" placeholder="Name" aria-label="Name">
+        <input name="relation" maxlength="30" placeholder="e.g. Neighbour" aria-label="Relation">
+        <input name="phone" type="tel" inputmode="numeric" placeholder="Mobile number" aria-label="Mobile number">
+        <button class="primary" type="submit">Add</button>
+      </form>
     </div>
     <div class="card">
       <h2>💊 Medicine reminders</h2>

@@ -46,6 +46,8 @@ def start_demo():
         for name in ("Priya", "Rohit"):
             fam[name] = main.secrets.token_urlsafe(24)
             con.execute("INSERT INTO family (token, elder_id, name, created_at) VALUES (?,?,?,?)", (fam[name], eid, name, main.now()))
+        con.execute("INSERT INTO contacts (elder_id, name, relation, phone, created_by, created_at) VALUES (?,?,?,?,?,?)",
+                    (eid, "Mehra ji", "Neighbour, flat 4B", "+919811000111", "Priya", main.now()))
         for label, at in (("BP ki goli", "08:00"), ("Sugar ki goli", "20:00")):
             con.execute("INSERT INTO reminders (elder_id, label, time, created_by, created_at) VALUES (?,?,?,?,?)",
                         (eid, label, at, "Priya", main.now()))

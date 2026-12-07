@@ -468,3 +468,20 @@ def test_dead_subscription_is_removed(pair, monkeypatch):
     asyncio.run(main.deliver_push(sub, dict(title="x")))
     with main.db() as con:
         assert not con.execute("SELECT 1 FROM push_subs WHERE endpoint = 'https://push.example/gone'").fetchone()
+
+
+def test_emergency_contacts(pair):
+    E, F = pair
+    assert c.post("/api/contacts", json=dict(name="Mehra ji", relation="Neighbour", phone="9811000111"), headers=E).status_code == 403
+    assert c.post("/api/contacts", json=dict(name="Mehra ji", relation="Neighbour", phone="123"), headers=F).status_code == 422
+    r = c.post("/api/contacts", json=dict(name="  Mehra   ji ", relation="Neighbour", phone="98110 00111"), headers=F).json()
+    assert r["contacts"][0]["name"] == "Mehra ji" and r["contacts"][0]["phone"].endswith("9811000111")
+    # the elder sees them on the home screen
+    assert c.get("/api/me", headers=E).json()["elder"]["contacts"][0]["relation"] == "Neighbour"
+    for i in range(4):
+        c.post("/api/contacts", json=dict(name=f"P{i}", relation="Cousin", phone=f"98110001{i}0"), headers=F)
+    assert c.post("/api/contacts", json=dict(name="Six", relation="x", phone="9811000999"), headers=F).status_code == 409
+    cid = r["contacts"][0]["id"]
+    assert c.delete(f"/api/contacts/{cid}", headers=F).json()["ok"]
+    assert c.delete(f"/api/contacts/{cid}", headers=F).status_code == 404
+    assert len(c.get("/api/contacts", headers=E).json()["contacts"]) == 4
