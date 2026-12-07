@@ -26,7 +26,7 @@ Demo data: set up an elder in the app (and link family), then run `python3 seed_
 
 ## What works
 
-1. **Welcome:** "I'm an elder" or "I'm family". The device remembers its role; "Switch role" goes back without losing the other role's setup.
+1. **Welcome:** "I'm an elder" or "I'm family", with an English | हिन्दी | Hinglish switch at the top (English at first). The language picked here is also preselected in elder setup. The device remembers its role; "Switch role" goes back without losing the other role's setup.
 2. **Elder setup** (4 steps): name ("Namaste Sunita ji"), what family calls her or him (Papa, Mummy, Dadi, Dada, Nani, Nana, or typed), phone (Indian mobile, stored as +91…), call time, Hindi or Hinglish, and three consent switches (on by default).
 3. **Family linking:** the elder's screen shows a 6-character code (no 0/O or 1/I/L). Family types the code and their name. The elder's phone shows "Priya is linked" live.
 4. **Live updates:** when the elder changes a consent, linked family phones update at once. With sharing off, family sees "Sharing is off".

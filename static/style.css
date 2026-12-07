@@ -283,3 +283,4 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .langs button[aria-pressed=true] { background: #23392f; color: #fff; }
 @media (hover:hover) { .langs button:not([aria-pressed=true]):hover { background: #fff3dc; } }
 .topbar .textsize { margin-left: auto; }
+.screen.center > .langs { margin: 0 auto 14px; }

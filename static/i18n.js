@@ -2,6 +2,13 @@
 // [Hinglish (Roman script), Hindi (Devanagari), English]. Family screens stay in English.
 // {name} style placeholders are filled by t(key, {name: ...}).
 const T = {
+  // welcome ("who are you?"), before anyone has set up: uses the language picked right there
+  wWho: ['Namaste! Aap kaun hain?', 'नमस्ते! आप कौन हैं?', 'Namaste! Who are you?'],
+  wElder: ["👴 Main buzurg hoon", '👴 मैं बुज़ुर्ग हूँ', "👴 I'm an elder"],
+  wElderSub: ['Saathi mujhe roz call karega', 'साथी मुझे रोज़ कॉल करेगा', 'Saathi will call me every day'],
+  wFamily: ['👪 Main parivaar se hoon', '👪 मैं परिवार से हूँ', "👪 I'm family"],
+  wFamilySub: ['Mujhe apne maa-baap ya daada-daadi ki khabar chahiye', 'मुझे अपने माता-पिता या दादा-दादी की ख़बर चाहिए', 'I want updates about my parent or grandparent'],
+  wDemo: ['▶ Ek namoona parivaar ke saath demo dekhein', '▶ एक नमूना परिवार के साथ डेमो देखें', '▶ Try a demo with a sample family'],
   hello: ['Namaste {first} ji 🙏', 'नमस्ते {first} जी 🙏', "Namaste {first} ji 🙏"],
   daily: ['Saathi har din {time} aapko call karega.', 'साथी हर दिन {time} आपको कॉल करेगा।', "Saathi will call you every day at {time}."],
   waiting: ['Saathi aaj {time} call karega.', 'साथी आज {time} कॉल करेगा।', "Saathi will call you today at {time}."],
@@ -112,7 +119,12 @@ const T = {
 
 // The elder's language: 0 Hinglish (Roman script), 1 Hindi (Devanagari), 2 English.
 const LANGS = ['hinglish', 'hindi', 'english'];
-const li = () => Math.max(0, LANGS.indexOf(typeof ME !== 'undefined' ? ME?.language : ''));
+// Before setup (welcome screen) there is no elder yet: use the language picked on that screen, English at first.
+const li = () => {
+  const me = typeof ME !== 'undefined' && store.role === 'elder' ? ME?.language : null;
+  const i = LANGS.indexOf(me || localStorage.getItem('saathi.lang') || 'english');
+  return Math.max(0, i);
+};
 const hi = () => li() === 1 ? 1 : 0;   // Devanagari or not
 const en = () => li() === 2;
 function t(key, vars = {}) {

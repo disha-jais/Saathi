@@ -93,6 +93,9 @@ async function setup() {
   const form = $('#setup'), steps = [...form.querySelectorAll('fieldset')], bars = [...app.querySelectorAll('.steps i')];
   const err = $('#setupError'), other = form.family_label_other;
   let step = 0, label = '';
+  // start with the language picked on the welcome screen
+  const picked = form.querySelector(`[name=language][value="${localStorage.getItem('saathi.lang')}"]`);
+  if (picked) picked.checked = true;
 
   const labels = await api('/api/labels').catch(() => ['Papa', 'Mummy', 'Dadi', 'Dada', 'Nani', 'Nana']);
   const chips = $('#labelChips');
@@ -266,7 +269,9 @@ function renderContacts(list, L) {
 
 // Language switch on the elder's home screen: saved to the elder's profile, so calls and notifications follow it too
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('[data-lang]'); if (!b || store.role !== 'elder' || !ME) return;
+  const b = ev.target.closest('[data-lang]'); if (!b) return;
+  localStorage.setItem('saathi.lang', b.dataset.lang);   // also the starting choice for this phone's setup
+  if (store.role !== 'elder' || !ME) return applyT(app);  // welcome screen: just re-draw
   const language = b.dataset.lang; if (language === ME.language) return;
   const before = ME.language;
   ME.language = language; applyT(app);   // show it at once
