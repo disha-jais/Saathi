@@ -81,7 +81,7 @@ Or set it in the shell:
 
 ```bash
 export ELEVENLABS_API_KEY=...            # never commit this
-export ELEVENLABS_VOICE_ID=...           # optional; default is "Eric", calm and warm
+export ELEVENLABS_VOICE_ID=...           # optional; default is the voice chosen for Saathi (see tts.py)
 python3 tts.py --warm                    # optional: make every fixed sentence in advance (about 3,000 characters, once)
 ```
 

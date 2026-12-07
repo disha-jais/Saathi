@@ -1,6 +1,6 @@
 """Saathi's voice: one clear, natural voice (ElevenLabs) instead of whatever voice the phone's browser has.
 
-Off unless ELEVENLABS_API_KEY is set (never in git). Optional: ELEVENLABS_VOICE_ID (default: Eric, calm and warm).
+Off unless ELEVENLABS_API_KEY is set (never in git). Optional: ELEVENLABS_VOICE_ID to try another voice.
 Without a key the app falls back to the browser's own voice, so nothing breaks.
 
 Every line Saathi says is made of short parts ("Theek hai, maine note kar liya." + "Aapne aaj ki dawai li?").
@@ -24,7 +24,7 @@ import httpx
 log = logging.getLogger("saathi.tts")
 CACHE = Path(__file__).resolve().parent / "tts_cache"
 MODEL = "eleven_multilingual_v2"          # the best Hindi of their models
-DEFAULT_VOICE = "cjVigY5qzO86Huf0OWal"    # Eric: smooth, trustworthy (Saathi speaks as "main sun raha hoon")
+DEFAULT_VOICE = "OtEfb2LVzIE45wdYe54M"    # the voice chosen for Saathi in the ElevenLabs voice library
 SETTINGS = {"stability": 0.55, "similarity_boost": 0.8, "style": 0.1, "use_speaker_boost": True, "speed": 0.9}
 _locks: dict[str, asyncio.Lock] = {}
 
