@@ -96,6 +96,57 @@ def compute(calls, end_day, label="them", missed_doses=0):
     return out
 
 
+def _bp_avg(rs):
+    return (_avg([r["s"] for r in rs]), _avg([r["d"] for r in rs])) if rs else None
+
+
+def week_summary(calls, end_day, first_day, missed_doses=0):
+    """The family's "this week" card: the last 7 days next to the 7 before. Plain counts, no judgement."""
+    start = max(end_day - timedelta(days=WEEK - 1), first_day)
+    prev = (end_day - timedelta(days=2 * WEEK - 1), end_day - timedelta(days=WEEK))
+    days = (end_day - start).days + 1
+    this = [c for c in calls if start <= local_day(c["started_at"]) <= end_day]
+    last = [c for c in calls if prev[0] <= local_day(c["started_at"]) <= prev[1]]
+    reached = {local_day(c["started_at"]) for c in this if c["kind"] == "checkin" and c["status"] in REACHED}
+    done = lambda cs: [c for c in cs if c["kind"] == "checkin" and c["status"] in COMPLETED]
+    reads = lambda cs, kind: [r for c in done(cs) for r in c["summary"]["readings"] if r["type"] == kind]
+
+    rows = [dict(key="checkins", label="Check-ins", value=f"{len(reached)} of {days} day{'s' if days != 1 else ''}",
+                 tone="ok" if len(reached) == days else "warn" if len(reached) < days / 2 else "")]
+
+    bp_now, bp_before = _bp_avg(reads(this, "bp")), _bp_avg(reads(last, "bp"))
+    if not bp_now:
+        bp = dict(value="No readings", tone="")
+    else:
+        out = sum(1 for r in reads(this, "bp") if r.get("out_of_range"))
+        trend = ""
+        if bp_before:
+            ds, dd = bp_now[0] - bp_before[0], bp_now[1] - bp_before[1]
+            trend = " · going up" if ds >= BP_RISE[0] or dd >= BP_RISE[1] else " · going down" if ds <= -BP_RISE[0] or dd <= -BP_RISE[1] else " · steady"
+        bp = dict(value=f"Average {bp_now[0]}/{bp_now[1]}{trend}" + (f" · {out} outside limits" if out else ""),
+                  tone="warn" if out or "up" in trend else "ok")
+    rows.append(dict(key="bp", label="Blood pressure", **bp))
+
+    s_now, s_before = reads(this, "sugar"), reads(last, "sugar")
+    if s_now:
+        avg, out = _avg([r["v"] for r in s_now]), sum(1 for r in s_now if r.get("out_of_range"))
+        trend = ""
+        if s_before:
+            diff = avg - _avg([r["v"] for r in s_before])
+            trend = " · going up" if diff >= SUGAR_RISE else " · going down" if diff <= -SUGAR_RISE else " · steady"
+        rows.append(dict(key="sugar", label="Sugar", value=f"Average {avg}{trend}" + (f" · {out} outside limits" if out else ""),
+                         tone="warn" if out or "up" in trend else "ok"))
+
+    said_missed = sum(1 for c in done(this) if c["summary"]["med"] == "missed")
+    n = said_missed + missed_doses
+    rows.append(dict(key="med", label="Medicine", value="Not missed" if not n else f"Missed {n} time{'s' if n != 1 else ''}",
+                     tone="ok" if not n else "warn"))
+    msgs = sum(1 for c in this if c["kind"] == "help")
+    if msgs:
+        rows.append(dict(key="messages", label="Messages sent", value=str(msgs), tone=""))
+    return dict(start=start.isoformat(), end=end_day.isoformat(), rows=rows)
+
+
 def as_text(items):
     return [f"- {t['title']}: {t['detail']}" for t in items]
 

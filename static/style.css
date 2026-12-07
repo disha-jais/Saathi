@@ -253,3 +253,14 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .okbtn small { font-weight: 500; font-size: .75em; opacity: .85; }
 .ring .okbtn { max-width: 340px; margin: 22px auto 0; }
 @media (hover:hover) { .okbtn:hover { background: #dbefe4; border-color: #6fae93; } }
+
+/* weekly summary */
+.week h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.weekrows { list-style: none; margin: 8px 0; padding: 0; }
+.weekrows li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 10px; }
+.weekrows li + li { margin-top: 4px; }
+.weekrows li b { text-align: right; }
+.weekrows li.ok { background: #eaf5ef; }
+.weekrows li.warn { background: #fff4e5; }
+.weekrows li > span { white-space: nowrap; flex-shrink: 0; }
+.weekrows li b { font-weight: 600; }

@@ -133,3 +133,22 @@ def test_every_line_has_devanagari():
     for a in ['theek', 'haan', 'bp', '140 over 90', 'haan', 'nahi']:
         st, line = E.reply(st, a)
         assert line['deva'] and line['latin']
+
+
+def test_week_summary():
+    from datetime import date
+    import trends
+    def mk(day, status="answered", bp=None, med="taken", kind="checkin"):
+        rd = [dict(type="bp", s=bp[0], d=bp[1], out_of_range=bp[0] > 140)] if bp else []
+        return dict(kind=kind, status=status, started_at=f"2026-03-{day:02d}T05:00:00+00:00",
+                    summary=dict(readings=rd, med=med, symptoms=[]))
+    calls = [mk(d, bp=(120, 80)) for d in range(1, 8)]                       # the week before
+    calls += [mk(8, bp=(150, 95)), mk(9, "ok"), mk(10, "missed"), mk(11, bp=(130, 85), med="missed"), mk(12, kind="help", status="help")]
+    w = trends.week_summary(calls, date(2026, 3, 14), date(2026, 1, 1), missed_doses=1)
+    rows = {r["key"]: r for r in w["rows"]}
+    assert rows["checkins"]["value"] == "3 of 7 days" and rows["checkins"]["tone"] == "warn"   # ok counts, missed doesn't
+    assert rows["bp"]["value"] == "Average 140/90 · going up · 1 outside limits"
+    assert rows["med"]["value"] == "Missed 2 times"
+    assert rows["messages"]["value"] == "1" and "sugar" not in rows
+    # a new elder: only the days since setup count
+    assert trends.week_summary([], date(2026, 3, 14), date(2026, 3, 13))["rows"][0]["value"] == "0 of 2 days"

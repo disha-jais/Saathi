@@ -295,10 +295,10 @@ function linkScreen() {
 async function familyHome(e, myName) {
   // keep a half-written note and the scroll position when a live update re-draws the screen
   const draft = $('#noteText')?.value || '', draftFor = $('#noteForm')?.dataset.callId || '', y = window.scrollY;
-  const [{ calls }, { notes }, { trends }, { reminders }] = await Promise.all([
+  const [{ calls }, { notes }, { trends, week }, { reminders }] = await Promise.all([
     api('/api/calls?limit=60').catch(() => ({ calls: [] })),
     api('/api/notes').catch(() => ({ notes: [] })),
-    api('/api/trends').catch(() => ({ trends: [] })),
+    api('/api/trends').catch(() => ({ trends: [], week: null })),
     api('/api/reminders').catch(() => ({ reminders: [] })),
   ]);
   if (store.role !== 'family' || famView !== 'home') return;
@@ -340,6 +340,17 @@ async function familyHome(e, myName) {
       ${notesFor(c)}
       ${actions(c)}
     </div>`).join('');
+
+  // 1a. this week at a glance
+  const wk = $('#weekCard');
+  wk.hidden = !week;
+  if (week) {
+    const d = iso => new Date(iso + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const ICON = { checkins: '📞', bp: '❤️', sugar: '🩸', med: '💊', messages: '💬' };
+    wk.innerHTML = `<h2>🗓️ This week <span class="meta">${d(week.start)} to ${d(week.end)}</span></h2>
+      <ul class="weekrows">${week.rows.map(r => `<li class="${r.tone}"><span>${ICON[r.key] || ''} ${esc(r.label)}</span><b>${esc(r.value)}</b></li>`).join('')}</ul>
+      <p class="meta">Compared with the week before. Self-reported, not a medical assessment.</p>`;
+  }
 
   // 1b. patterns over several days
   $('#trendCards').innerHTML = trends.map(t => `

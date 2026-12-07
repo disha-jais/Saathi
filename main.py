@@ -961,8 +961,10 @@ def get_trends(me=Depends(whoami)):
         a, b = history.utc_bounds(d - timedelta(days=trends.WINDOW - 1), d)
         e, calls, shared = finished_calls(con, me, "AND started_at >= ? AND started_at < ?", (a, b), limit=1000)
         if not shared:
-            return dict(trends=[])
-        return dict(trends=trends.compute(calls, d, e["family_label"], missed_doses(con, e["id"], d)))
+            return dict(trends=[], week=None)
+        md = missed_doses(con, e["id"], d)
+        return dict(trends=trends.compute(calls, d, e["family_label"], md),
+                    week=trends.week_summary(calls, d, history.local_day(e["created_at"]), md))
 
 
 def finished_calls(con, me, extra="", params=(), limit=200):
