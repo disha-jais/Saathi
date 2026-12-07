@@ -264,3 +264,4 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .weekrows li.warn { background: #fff4e5; }
 .weekrows li > span { white-space: nowrap; flex-shrink: 0; }
 .weekrows li b { font-weight: 600; }
+.weekrows li b { white-space: nowrap; }
