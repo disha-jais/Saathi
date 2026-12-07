@@ -4,8 +4,8 @@ The engine is pure Python with no web code, so the same rules can drive the brow
 now and a real phone call (Twilio) later. Each turn: elder text in, Saathi's next line out.
 
 State is a plain dict so it can be stored as JSON between turns.
-Every Saathi line is returned in two scripts: `latin` (Hinglish, for the screen and family)
-and `deva` (Devanagari, which Hindi voices read far more naturally).
+Every Saathi line is returned three ways: `latin` (Hinglish, for the screen and family),
+`deva` (Devanagari, which Hindi voices read far more naturally) and `en` (English, for elders who chose English).
 """
 import re
 
@@ -16,9 +16,9 @@ URGENT = ['chest', 'seene', 'seena', 'sine', 'saans', 'breath', 'behosh', 'gir g
 ATTN = ['chakkar', 'dard', 'kamzori', 'ulti', 'bukhar', 'dizzy', 'pain', 'weak', 'चक्कर', 'दर्द', 'कमज़ोरी', 'कमजोरी', 'बुखार', 'उल्टी']
 UNWELL = re.compile(r'(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन')
 FINE = re.compile(r'\b(theek|thik|achha|accha|badhiya|mast|fine|good|ok|okay|alright)\b|ठीक|अच्छा|बढ़िया|मस्त')
-YES = re.compile(r'\b(haan|han|haa|ha|yes|yeah|yep|ok|okay|sahi|theek|thik|ji|li|liya|le li|bhej|bhejo|send)\b|हाँ|हां|ले ली|ली है|लिया|सही|ठीक|जी|भेज')
-NO = re.compile(r'\b(nahi|nahin|nai|nhi|no|nope|bhool|bhul)\b|नहीं|नही|नहि|भूल')
-CLOSE = re.compile(r'\b(band|bas|khatam|end|bye|nahi|nahin|nhi|no|nope|nothing|enough)\b|नहीं|नही|बंद|बस|खत्म')
+YES = re.compile(r'\b(haan|han|haa|ha|yes|yeah|yep|ok|okay|sahi|theek|thik|ji|li|liya|le li|bhej|bhejo|send|right|correct|sure|took|taken|did)\b|हाँ|हां|ले ली|ली है|लिया|सही|ठीक|जी|भेज')
+NO = re.compile(r'\b(nahi|nahin|nai|nhi|no|nope|bhool|bhul|not|none|neither|forgot|didn\'t|didnt|wrong)\b|नहीं|नही|नहि|भूल')
+CLOSE = re.compile(r'\b(band|bas|khatam|end|bye|nahi|nahin|nhi|no|nope|nothing|enough|done|that\'s all|thats all)\b|नहीं|नही|बंद|बस|खत्म')
 DOSE_Q = re.compile(r'\b(doctor|dose|kitni goli|do goli|extra|zyada)\b|डॉक्टर|कितनी गोली|ज़्यादा')
 BOTH = re.compile(r'\b(dono|both)\b|दोनों|दोनो')
 BP_W = re.compile(r'\b(bp|b p|pressure|blood pressure)\b|बीपी|बी पी|प्रेशर')
@@ -27,37 +27,37 @@ FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi
 
 DEVA_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 
-# Saathi's fixed sentences: key -> (Hinglish, Devanagari)
+# Saathi's fixed sentences: key -> (Hinglish, Devanagari, English)
 P = {
-    'hello': ('Main Saathi hoon. Aaj aap kaise hain?', 'मैं साथी हूँ। आज आप कैसे हैं?'),
-    'noted': ('Theek hai, maine note kar liya.', 'ठीक है, मैंने नोट कर लिया।'),
-    'noted_ok': ('Achha, maine note kar liya.', 'अच्छा, मैंने नोट कर लिया।'),
-    'family_told': ('Ghar walon ko bata diya jayega.', 'घर वालों को बता दिया जाएगा।'),
-    'worried': ('Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.', 'ये सुनकर चिंता हुई। क्या तकलीफ़ है? थोड़ा बताइए।'),
-    'since': ('Ye kab se ho raha hai?', 'ये कब से हो रहा है?'),
-    'clarify': ('Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?', 'थोड़ा और बताइए, आप कैसा महसूस कर रहे हैं?'),
-    'see_doctor': ('Doctor ko dikha lijiye.', 'डॉक्टर को दिखा लीजिए।'),
-    'advice': ('Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.', 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।'),
-    'med': ('Aapne aaj ki dawai li?', 'आपने आज की दवाई ली?'),
-    'which': ('Aaj BP ya sugar check kiya? BP, sugar, dono, ya nahi boliye.', 'आज बी पी या शुगर चेक किया? बी पी, शुगर, दोनों, या नहीं बोलिए।'),
-    'ask_bp': ('BP kitna aaya? Upar wala aur neeche wala number bataiye.', 'बी पी कितना आया? ऊपर वाला और नीचे वाला नंबर बताइए।'),
-    'ask_sugar': ('Sugar kitni aayi?', 'शुगर कितनी आई?'),
-    'is_right': ('Sahi hai?', 'सही है?'),
-    'bad_number': ('Ye number theek nahi lag raha. Phir se boliye.', 'ये नंबर ठीक नहीं लग रहा। फिर से बोलिए।'),
-    'say_again_reading': ('Theek hai, sahi reading phir se bataiye.', 'ठीक है, सही रीडिंग फिर से बताइए।'),
-    'yes_or_no': ('Haan ya nahi boliye.', 'हाँ या नहीं बोलिए।'),
-    'sorry': ('Maaf kijiye, phir se boliye.', 'माफ़ कीजिए, फिर से बोलिए।'),
-    'skip': ('Koi baat nahi, aage badhte hain.', 'कोई बात नहीं, आगे बढ़ते हैं।'),
-    'ask_doctor': ('Ye doctor se poochhna theek rahega.', 'ये डॉक्टर से पूछना ठीक रहेगा।'),
-    'more': ('Kya aap kuch aur kehna chahte hain, ya call band kar doon?', 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?'),
-    'listening': ('Boliye, main sun raha hoon.', 'बोलिए, मैं सुन रहा हूँ।'),
-    'bye': ('Kal phir baat karenge. Apna khayal rakhiye.', 'कल फिर बात करेंगे। अपना ख़याल रखिए।'),
-    'hear_me': ('kya aap sun pa rahe hain?','क्या आप सुन पा रहे हैं?'),
-    'help_ask': ('aap ghar walon ko kya batana chahte hain?', 'आप घर वालों को क्या बताना चाहते हैं?'),
-    'send_it': ('Ghar walon ko bhej doon?', 'घर वालों को भेज दूँ?'),
-    'help_again': ('Theek hai, phir se boliye. Aap kya batana chahte hain?', 'ठीक है, फिर से बोलिए। आप क्या बताना चाहते हैं?'),
-    'help_sent': ('Theek hai, maine ghar walon ko bhej diya.', 'ठीक है, मैंने घर वालों को भेज दिया।'),
-    'not_emergency': ('Ye emergency seva nahi hai. Zaroorat ho to 112 par call kijiye.', 'ये इमरजेंसी सेवा नहीं है। ज़रूरत हो तो 112 पर कॉल कीजिए।'),
+    'hello': ('Main Saathi hoon. Aaj aap kaise hain?', 'मैं साथी हूँ। आज आप कैसे हैं?', "I'm Saathi. How are you today?"),
+    'noted': ('Theek hai, maine note kar liya.', 'ठीक है, मैंने नोट कर लिया।', "Okay, I've noted that."),
+    'noted_ok': ('Achha, maine note kar liya.', 'अच्छा, मैंने नोट कर लिया।', "Alright, I've noted that."),
+    'family_told': ('Ghar walon ko bata diya jayega.', 'घर वालों को बता दिया जाएगा।', "Your family will be told."),
+    'worried': ('Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.', 'ये सुनकर चिंता हुई। क्या तकलीफ़ है? थोड़ा बताइए।', "I'm sorry to hear that. What is the trouble? Tell me a little."),
+    'since': ('Ye kab se ho raha hai?', 'ये कब से हो रहा है?', "Since when has this been happening?"),
+    'clarify': ('Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?', 'थोड़ा और बताइए, आप कैसा महसूस कर रहे हैं?', "Tell me a little more, how are you feeling?"),
+    'see_doctor': ('Doctor ko dikha lijiye.', 'डॉक्टर को दिखा लीजिए।', "Please see a doctor."),
+    'advice': ('Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.', 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।', "Please see a doctor right away, and call 112 if you need to."),
+    'med': ('Aapne aaj ki dawai li?', 'आपने आज की दवाई ली?', "Did you take your medicine today?"),
+    'which': ('Aaj BP ya sugar check kiya? BP, sugar, dono, ya nahi boliye.', 'आज बी पी या शुगर चेक किया? बी पी, शुगर, दोनों, या नहीं बोलिए।', "Did you check your BP or sugar today? Say BP, sugar, both, or no."),
+    'ask_bp': ('BP kitna aaya? Upar wala aur neeche wala number bataiye.', 'बी पी कितना आया? ऊपर वाला और नीचे वाला नंबर बताइए।', "What was your BP? Tell me the top number and the bottom number."),
+    'ask_sugar': ('Sugar kitni aayi?', 'शुगर कितनी आई?', "What was your sugar?"),
+    'is_right': ('Sahi hai?', 'सही है?', "Is that right?"),
+    'bad_number': ('Ye number theek nahi lag raha. Phir se boliye.', 'ये नंबर ठीक नहीं लग रहा। फिर से बोलिए।', "That number doesn't seem right. Please say it again."),
+    'say_again_reading': ('Theek hai, sahi reading phir se bataiye.', 'ठीक है, सही रीडिंग फिर से बताइए।', "Okay, please tell me the right reading again."),
+    'yes_or_no': ('Haan ya nahi boliye.', 'हाँ या नहीं बोलिए।', "Please say yes or no."),
+    'sorry': ('Maaf kijiye, phir se boliye.', 'माफ़ कीजिए, फिर से बोलिए।', "Sorry, please say that again."),
+    'skip': ('Koi baat nahi, aage badhte hain.', 'कोई बात नहीं, आगे बढ़ते हैं।', "That's okay, let's move on."),
+    'ask_doctor': ('Ye doctor se poochhna theek rahega.', 'ये डॉक्टर से पूछना ठीक रहेगा।', "It would be best to ask your doctor about that."),
+    'more': ('Kya aap kuch aur kehna chahte hain, ya call band kar doon?', 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?', "Is there anything else you want to say, or shall I end the call?"),
+    'listening': ('Boliye, main sun raha hoon.', 'बोलिए, मैं सुन रहा हूँ।', "Go ahead, I'm listening."),
+    'bye': ('Kal phir baat karenge. Apna khayal rakhiye.', 'कल फिर बात करेंगे। अपना ख़याल रखिए।', "We'll talk again tomorrow. Take care of yourself."),
+    'hear_me': ('kya aap sun pa rahe hain?','क्या आप सुन पा रहे हैं?', "can you hear me?"),
+    'help_ask': ('aap ghar walon ko kya batana chahte hain?', 'आप घर वालों को क्या बताना चाहते हैं?', "what would you like to tell your family?"),
+    'send_it': ('Ghar walon ko bhej doon?', 'घर वालों को भेज दूँ?', "Shall I send it to your family?"),
+    'help_again': ('Theek hai, phir se boliye. Aap kya batana chahte hain?', 'ठीक है, फिर से बोलिए। आप क्या बताना चाहते हैं?', "Okay, please say it again. What would you like to tell them?"),
+    'help_sent': ('Theek hai, maine ghar walon ko bhej diya.', 'ठीक है, मैंने घर वालों को भेज दिया।', "Okay, I've sent it to your family."),
+    'not_emergency': ('Ye emergency seva nahi hai. Zaroorat ho to 112 par call kijiye.', 'ये इमरजेंसी सेवा नहीं है। ज़रूरत हो तो 112 पर कॉल कीजिए।', "This isn't an emergency service. If you need help urgently, call 112."),
 }
 
 QUESTION_FOR = {'feel': 'clarify', 'detail': 'worried', 'since': 'since', 'med': 'med', 'which': 'which', 'more': 'more'}
@@ -113,39 +113,39 @@ def raise_level(st, level):
 # ---------- building Saathi's line ----------
 class Line:
     def __init__(self):
-        self.latin, self.deva = [], []
+        self.latin, self.deva, self.en = [], [], []
 
     def add(self, key):
-        la, de = P[key]
-        self.latin.append(la); self.deva.append(de)
+        la, de, en = P[key]
+        self.latin.append(la); self.deva.append(de); self.en.append(en)
         return self
 
-    def raw(self, la, de):
-        self.latin.append(la); self.deva.append(de)
+    def raw(self, la, de, en=None):
+        self.latin.append(la); self.deva.append(de); self.en.append(en if en is not None else la)
         return self
 
     def out(self):
-        return dict(latin=' '.join(self.latin), deva=' '.join(self.deva))
+        return dict(latin=' '.join(self.latin), deva=' '.join(self.deva), en=' '.join(self.en))
 
 
 # ---------- the call ----------
-def start(kind, first_name):
+def start(kind, first_name, lang='hinglish'):
     """Begin a call. kind: 'checkin' (daily call) or 'help' (elder has a message for family)."""
     st = dict(kind=kind, step='feel' if kind == 'checkin' else 'help', level='routine',
               feel=None, symptoms=[], med=None, queue=[], cur=None, pending=None, readings=[],
               notes=[], fails=0, silence=0, clarified=False, extra=0, help_msg=None,
-              first=first_name, transcript=[], done=False, status=None)
+              first=first_name, transcript=[], done=False, status=None, lang=lang)
     line = Line()
     if kind == 'checkin':
-        line.raw(f'Namaste {first_name} ji!', f'नमस्ते {first_name} जी!').add('hello')
+        line.raw(f'Namaste {first_name} ji!', f'नमस्ते {first_name} जी!', f'Namaste {first_name} ji!').add('hello')
     else:
-        line.raw(f'Boliye {first_name} ji,', f'बोलिए {first_name} जी,').add('help_ask')
+        line.raw(f'Boliye {first_name} ji,', f'बोलिए {first_name} जी,', f'{first_name} ji,').add('help_ask')
     return say(st, line)
 
 
 def say(st, line, done=False, status=None):
     out = line.out()
-    st['transcript'].append(dict(w='s', t=out['latin']))
+    st['transcript'].append(dict(w='s', t=out['en'] if st.get('lang') == 'english' else out['latin']))
     if done:
         st['done'], st['status'] = True, status or 'answered'
         st['step'] = 'done'
@@ -191,7 +191,7 @@ def reply(st, text):
             return say(st, line.add('listening'))
         st['help_msg'] = raw
         st['step'] = 'help_confirm'
-        return say(st, line.raw(f'Maine suna: "{raw}".', f'मैंने सुना: "{raw}"।').add('send_it'))
+        return say(st, line.raw(f'Maine suna: "{raw}".', f'मैंने सुना: "{raw}"।', f'I heard: "{raw}".').add('send_it'))
     if step == 'help_confirm':
         if NO.search(t):
             st['help_msg'] = None; st['step'] = 'help'
@@ -200,7 +200,7 @@ def reply(st, text):
             return say(st, line.add('send_it').add('yes_or_no'))
         raise_level(st, 'urgent' if has_any(norm(st['help_msg']), URGENT) else 'attention')
         if st['level'] == 'urgent':  # 112 advice first, said once
-            line.add('help_sent').add('advice').raw('Ye emergency seva nahi hai.', 'ये इमरजेंसी सेवा नहीं है।')
+            line.add('help_sent').add('advice').raw('Ye emergency seva nahi hai.', 'ये इमरजेंसी सेवा नहीं है।', "This isn't an emergency service.")
         else:
             line.add('help_sent').add('not_emergency')
         return say(st, line, done=True, status='help')
@@ -325,7 +325,7 @@ def reply(st, text):
 
 def confirm(st, line, r):
     st['pending'] = r; st['step'] = 'confirm'; st['fails'] = 0
-    return say(st, line.raw(f'Maine {fmt(r)} suna.', f'मैंने {fmt_deva(r)} सुना।').add('is_right'))
+    return say(st, line.raw(f'Maine {fmt(r)} suna.', f'मैंने {fmt_deva(r)} सुना।', f'I heard {fmt(r)}.').add('is_right'))
 
 
 def fail(st, line):
@@ -355,7 +355,7 @@ def silence(st):
         if st['kind'] == 'checkin' and has_answers:
             return finish(st, line, status='answered')
         return say(st, line.add('bye'), done=True, status='unanswered')
-    return say(st, Line().raw(f"{st['first']} ji,", f"{st['first']} जी,").add('hear_me'))
+    return say(st, Line().raw(f"{st['first']} ji,", f"{st['first']} जी,", f"{st['first']} ji,").add('hear_me'))
 
 
 def hang_up(st):

@@ -68,6 +68,7 @@
         <div class="chips" role="radiogroup">
           <label class="chip"><input type="radio" name="language" value="hindi" checked> हिन्दी Hindi</label>
           <label class="chip"><input type="radio" name="language" value="hinglish"> Hinglish</label>
+          <label class="chip"><input type="radio" name="language" value="english"> English</label>
         </div>
       </fieldset>
 
@@ -93,7 +94,10 @@
 <!-- Words come from static/i18n.js (data-t), in the elder's language. -->
 <template id="t-elder">
   <section class="screen">
-    <div class="textsize" role="group" data-t-label="textSize" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
+    <div class="topbar">
+      <div class="langs" role="group" aria-label="Language / भाषा"><button data-lang="english">English</button><button data-lang="hindi" lang="hi">हिन्दी</button><button data-lang="hinglish">Hinglish</button></div>
+      <div class="textsize" role="group" data-t-label="textSize" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
+    </div>
     <h1 class="hello" id="hello"></h1>
     <p class="lead" id="nextCall"></p>
     <div class="card today-card" id="todayElder" hidden></div>

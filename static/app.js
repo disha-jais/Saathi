@@ -264,6 +264,16 @@ function renderContacts(list, L) {
   };
 }
 
+// Language switch on the elder's home screen: saved to the elder's profile, so calls and notifications follow it too
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-lang]'); if (!b || store.role !== 'elder' || !ME) return;
+  const language = b.dataset.lang; if (language === ME.language) return;
+  const before = ME.language;
+  ME.language = language; applyT(app);   // show it at once
+  try { await api('/api/elders/me', { method: 'PATCH', body: { language } }); route(); }
+  catch (ex) { ME.language = before; applyT(app); toast(ex.message); }
+});
+
 // Medicine reminders card: the same on the elder's and the family's screen.
 const DOSE = { due: ['⏰ Due now', 'warn'], snoozed: ['⏰ Snoozed', 'warn'], taken: ['✔ Taken', 'ok'], missed: ['Not confirmed', 'unknown'] };
 function renderReminders(list, L, refresh) {
@@ -482,7 +492,7 @@ async function familyHome(e, myName) {
 
   $('#facts').innerHTML = [
     ['Name', e.name], ['Daily call', e.consent.calls ? `${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
-    ['Language', e.language === 'hindi' ? 'Hindi' : 'Hinglish'], ['Phone', e.phone],
+    ['Language', { hindi: 'Hindi', hinglish: 'Hinglish', english: 'English' }[e.language] || e.language], ['Phone', e.phone],
     ['Voice in messages', e.consent.record ? 'Allowed' : 'Off'],
     ['Family linked', e.family.map(f => f.name).join(', ')],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
@@ -692,7 +702,7 @@ function pickVoice() {
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
 const call = { id: null, kind: null, step: null, rec: null, silence: null, timer: null, t0: 0, srBlocked: false, sending: false, seq: 0, lang: 'hi-IN' };
-const showText = line => ME?.language === 'hindi' ? line.deva : line.latin;
+const showText = line => en() ? (line.en || line.latin) : hi() ? line.deva : line.latin;
 
 let speakId = 0;
 function stopSpeaking() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
@@ -701,7 +711,7 @@ function speak(line) {
     if (!('speechSynthesis' in window) || !line.latin) return done();
     stopSpeaking();
     const id = speakId;
-    const hindi = !!VOICE, text = hindi ? line.deva : line.latin;
+    const hindi = !!VOICE && !en(), text = en() ? (line.en || line.latin) : hindi ? line.deva : line.latin;
     const parts = text.split(/(?<=[.?!।])\s+/).filter(Boolean); // one sentence at a time: Chrome cuts long speech
     let i = 0, finished = false;
     const end = () => { if (!finished) { finished = true; $('#callAvatar')?.classList.remove('speaking'); done(); } };
@@ -727,6 +737,7 @@ function stopListening() {
 
 function listen(lang) {
   stopListening();
+  if (en()) lang = 'en-IN';   // English speakers: always Indian English recognition
   call.lang = lang;
   if (!SR || call.srBlocked) { setMic(t('micTypeBelow')); return; }
   const r = new SR(); call.rec = r;

@@ -304,19 +304,28 @@ async def ws_endpoint(ws: WebSocket, token: str = ""):
 
 
 # ---------- phone notifications (Web Push) ----------
+LANGUAGES = ("hindi", "hinglish", "english")
+
+
+def say3(lang, hinglish, hindi, english):
+    """Pick the elder's language for a line Saathi shows or says to the elder."""
+    return {"hindi": hindi, "english": english}.get(lang, hinglish)
+
+
 def push_message(con, elder_id, event, family_ok):
     """Which phones get a notification for this event, and what it says. None = no notification."""
     e = con.execute("SELECT * FROM elders WHERE id = ?", (elder_id,)).fetchone()
     if not e:
         return None
-    L, hindi = e["family_label"], e["language"] == "hindi"
+    L, lang = e["family_label"], e["language"]
     kind = event.get("type")
     if kind == "ring":
-        return "elder", dict(title="📞 साथी कॉल कर रहा है" if hindi else "📞 Saathi call kar raha hai",
-                             body="उठाने के लिए दबाइए" if hindi else "Uthane ke liye dabaiye", tag="ring", urgent=True)
+        return "elder", dict(title=say3(lang, "📞 Saathi call kar raha hai", "📞 साथी कॉल कर रहा है", "📞 Saathi is calling"),
+                             body=say3(lang, "Uthane ke liye dabaiye", "उठाने के लिए दबाइए", "Tap to answer"), tag="ring", urgent=True)
     if kind == "reminder":
-        return "elder", dict(title="💊 दवाई का समय" if hindi else "💊 Dawai ka samay",
-                             body=f"{event['label']} लेने का समय हो गया है।" if hindi else f"{event['label']} lene ka samay ho gaya hai.",
+        lb = event["label"]
+        return "elder", dict(title=say3(lang, "💊 Dawai ka samay", "💊 दवाई का समय", "💊 Medicine time"),
+                             body=say3(lang, f"{lb} lene ka samay ho gaya hai.", f"{lb} लेने का समय हो गया है।", f"Time to take {lb}."),
                              tag=f"dose-{event['id']}", urgent=True)
     if kind == "dose" and event.get("status") == "missed" and family_ok:
         return "family", dict(title=f"💊 {L} hasn't confirmed {event['label']}", body="Not confirmed within an hour of the reminder.", tag="dose")
@@ -454,8 +463,8 @@ class ElderIn(BaseModel):
     @field_validator("language")
     @classmethod
     def lang(cls, v):
-        if v not in ("hindi", "hinglish"):
-            raise ValueError("Choose Hindi or Hinglish")
+        if v not in LANGUAGES:
+            raise ValueError("Choose Hindi, Hinglish or English")
         return v
 
 
@@ -613,7 +622,7 @@ async def begin_call(con, e, kind):
                     (json.dumps(st, ensure_ascii=False), st["status"], now(), old["id"]))
     if kind == "checkin":
         con.execute("UPDATE attempts SET outcome = 'answered' WHERE elder_id = ? AND outcome = 'ringing'", (e["id"],))
-    st, line = call_engine.start(kind, e["name"].split()[0])
+    st, line = call_engine.start(kind, e["name"].split()[0], e["language"])
     cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at) VALUES (?,?,?,?,?)",
                       (e["id"], kind, "in_progress", json.dumps(st, ensure_ascii=False), now()))
     return await save_turn(con, cur.lastrowid, e["id"], st, line)

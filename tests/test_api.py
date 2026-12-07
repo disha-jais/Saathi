@@ -537,3 +537,17 @@ def test_one_family_phone_follows_two_elders():
     with main.db() as con:
         rows = con.execute("SELECT elder_id FROM push_subs WHERE endpoint = ?", (sub["endpoint"],)).fetchall()
     assert len(rows) == 1
+
+
+def test_english_elder_gets_english_call():
+    r = c.post("/api/elders", json=dict(name="Meera Iyer", family_label="Amma", phone="9876500033",
+                                        call_time="09:00", language="english")).json()
+    E = {"Authorization": "Bearer " + r["token"]}
+    first = c.post("/api/calls", json=dict(kind="checkin"), headers=E).json()
+    assert first["say"]["en"] == "Namaste Meera ji! I'm Saathi. How are you today?"
+    out = talk(E, "checkin", "I am fine", "yes I took it", "bp", "130 over 85", "yes", "no, that's all")
+    assert out["done"] and out["summary"]["med"] == "taken" and out["summary"]["readings"][0]["s"] == 130
+    assert "Is that right?" in " ".join(x["t"] for x in out["summary"]["transcript"])
+    # switching language later
+    assert c.patch("/api/elders/me", json=dict(language="hindi"), headers=E).json()["elder"]["language"] == "hindi"
+    assert c.patch("/api/elders/me", json=dict(language="french"), headers=E).status_code == 422

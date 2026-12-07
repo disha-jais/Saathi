@@ -90,21 +90,31 @@ def twiml(*verbs):
                     media_type="application/xml")
 
 
-def say(text):
-    return f'<Say voice="{VOICE}" language="hi-IN">{escape(text)}</Say>'
+def say(text, lang="hi-IN"):
+    return f'<Say voice="{VOICE}" language="{lang}">{escape(text)}</Say>'
 
 
-def gather_turn(call_id, elder_id, out):
+def spoken(out, english):
+    """English elders hear the English line; everyone else hears Devanagari, which the Hindi voice reads best."""
+    return say(out["say"]["en"], "en-IN") if english else say(out["say"]["deva"])
+
+
+def gather_turn(call_id, elder_id, out, english=False):
     """Speak Saathi's line, then listen. Silence falls through to the Redirect, which counts as no answer."""
     action = f"/twilio/turn?call={call_id}&amp;elder={elder_id}"
-    lang = "en-IN" if out["listen"] == "en-IN" else "hi-IN"
+    lang = "en-IN" if english or out["listen"] == "en-IN" else "hi-IN"
     return twiml(f'<Gather input="speech" language="{lang}" speechTimeout="auto" timeout="7" action="{action}" method="POST">'
-                 + say(out["say"]["deva"]) + "</Gather>",
+                 + spoken(out, english) + "</Gather>",
                  f'<Redirect method="POST">{action}&amp;silent=1</Redirect>')
 
 
-def finish(out):
-    return twiml(say(out["say"]["deva"]), "<Hangup/>") if out["say"]["deva"] else twiml("<Hangup/>")
+def finish(out, english=False):
+    return twiml(spoken(out, english), "<Hangup/>") if out["say"]["deva"] else twiml("<Hangup/>")
+
+
+def is_english(con, elder_id):
+    e = con.execute("SELECT language FROM elders WHERE id = ?", (elder_id,)).fetchone()
+    return bool(e) and e["language"] == "english"
 
 
 # ---------- webhooks ----------
@@ -117,7 +127,7 @@ async def answer(request: Request, elder: int):
         if not e or not e["consent_calls"]:
             return twiml(say("नमस्ते, यह साथी है। अभी कोई बात नहीं है। धन्यवाद।"), "<Hangup/>")
         out = await main.begin_call(con, e, "checkin")
-    return gather_turn(out["id"], elder, out)
+    return gather_turn(out["id"], elder, out, e["language"] == "english")
 
 
 @router.post("/turn")
@@ -125,13 +135,14 @@ async def turn(request: Request, call: int, elder: int, silent: int = 0):
     form = await verified_form(request)
     heard = "" if silent else form.get("SpeechResult", "").strip()
     with main.db() as con:
+        english = is_english(con, elder)
         try:
             st = main.load_call(con, call, elder)
         except HTTPException:
             return twiml("<Hangup/>")
         st, line = call_engine.reply(st, heard) if heard else call_engine.silence(st)
         out = await main.save_turn(con, call, elder, st, line)
-    return finish(out) if out["done"] else gather_turn(call, elder, out)
+    return finish(out, english) if out["done"] else gather_turn(call, elder, out, english)
 
 
 @router.post("/status")
