@@ -71,6 +71,14 @@ Demo data: set up an elder in the app (and link family), then run `python3 seed_
 
 By default Saathi speaks with the browser's own voice, which differs from phone to phone. With an ElevenLabs key it speaks in one clear, natural voice everywhere (Hindi read from Devanagari, English for English speakers), on the app and on Twilio calls:
 
+Easiest: put the key in a `.env` file next to `main.py` (git ignores it; the server reads it at start). This asks for the key without showing it or saving it in your shell history:
+
+```bash
+read -s "k?ElevenLabs key: " && echo "ELEVENLABS_API_KEY=$k" > .env && chmod 600 .env && unset k
+```
+
+Or set it in the shell:
+
 ```bash
 export ELEVENLABS_API_KEY=...            # never commit this
 export ELEVENLABS_VOICE_ID=...           # optional; default is "Eric", calm and warm

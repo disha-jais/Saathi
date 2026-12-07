@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import sqlite3
+import sys
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -29,6 +30,20 @@ import trends
 import tts
 
 ROOT = Path(__file__).parent
+
+
+def load_dotenv(path=ROOT / ".env"):
+    """Keys for the optional extras (ElevenLabs, Twilio) from a private .env file next to this one.
+    Git ignores .env. A variable already set in the shell wins. Tests never read it."""
+    if "pytest" in sys.modules or not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        k, sep, v = line.strip().partition("=")
+        if sep and k and not k.startswith("#"):
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+load_dotenv()
 DB = Path(os.environ.get("SAATHI_DB", ROOT / "saathi.db"))  # tests point this at a throwaway file
 LABELS = ["Papa", "Mummy", "Dadi", "Dada", "Nani", "Nana"]
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: easy to read out on the phone
