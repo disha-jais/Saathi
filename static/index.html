@@ -15,10 +15,10 @@
   <section class="screen center">
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><g stroke="#193b36" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
     <h1>Saathi</h1>
-    <p class="lead">Namaste! Who are you?</p>
+    <p class="lead">Namaste! Who are you?<br><span class="hi">नमस्ते! आप कौन हैं?</span></p>
     <div class="stack">
-      <button class="big" data-role="elder">👴 I'm an elder<small>Saathi will call me every day</small></button>
-      <button class="big" data-role="family">👪 I'm family<small>I want updates about my parent or grandparent</small></button>
+      <button class="big" data-role="elder">👴 I'm an elder · मैं बुज़ुर्ग हूँ<small>Saathi will call me every day · साथी मुझे रोज़ कॉल करेगा</small></button>
+      <button class="big" data-role="family">👪 I'm family · मैं परिवार से हूँ<small>I want updates about my parent or grandparent</small></button>
     </div>
     <p class="note">Saathi is not an emergency service. For urgent help, call 112.</p>
   </section>
@@ -30,20 +30,20 @@
     <div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <form id="setup" novalidate>
       <fieldset data-step="1">
-        <legend>What is your name?</legend>
+        <legend>What is your name?<span class="hi">आपका नाम क्या है?</span></legend>
         <input name="name" autocomplete="name" placeholder="For example, Sunita Sharma" required>
         <p class="hint" id="greetPreview">Saathi will greet you by name.</p>
       </fieldset>
 
       <fieldset data-step="2" hidden>
-        <legend>What does your family call you?</legend>
+        <legend>What does your family call you?<span class="hi">घर वाले आपको क्या बुलाते हैं?</span></legend>
         <div class="chips" id="labelChips"></div>
         <input name="family_label_other" placeholder="Or type it, for example Badi Mummy" hidden>
         <p class="hint">Your family's app will use this name, for example "Mummy's check-in".</p>
       </fieldset>
 
       <fieldset data-step="3" hidden>
-        <legend>When should Saathi call?</legend>
+        <legend>When should Saathi call?<span class="hi">साथी कब कॉल करे?</span></legend>
         <label>Phone number<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="98765 43210" required></label>
         <label>Daily call time<input name="call_time" type="time" value="09:00" required></label>
         <span class="label">Language</span>
@@ -54,7 +54,7 @@
       </fieldset>
 
       <fieldset data-step="4" hidden>
-        <legend>Your choices</legend>
+        <legend>Your choices<span class="hi">आपकी पसंद</span></legend>
         <p class="hint">All three are on to start. You can turn any of them off now or later.</p>
         <label class="switch"><input type="checkbox" name="consent_calls" checked><span><b>Daily calls</b>Saathi calls once a day to ask how you are and about your medicine.</span></label>
         <label class="switch"><input type="checkbox" name="consent_share" checked><span><b>Share with family</b>Your family sees a short summary of each call. If this is off, they only see messages you choose to send.</span></label>
@@ -72,40 +72,42 @@
 </template>
 
 <!-- ===== Elder home ===== -->
+<!-- Words come from static/i18n.js (data-t), in the elder's language. -->
 <template id="t-elder">
   <section class="screen">
+    <div class="textsize" role="group" data-t-label="textSize" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
     <h1 class="hello" id="hello"></h1>
     <p class="lead" id="nextCall"></p>
     <div class="card today-card" id="todayElder" hidden></div>
-    <button class="primary huge" id="startCall">📞 Start today's call</button>
+    <button class="primary huge" id="startCall"></button>
     <div class="card help-card">
-      <h2>💬 Want to tell your family something?</h2>
-      <button class="big-help" id="helpCall">🗣️ Talk to Saathi</button>
+      <h2 data-t="helpTitle"></h2>
+      <button class="big-help" id="helpCall" data-t="helpBtn"></button>
     </div>
     <div class="card">
-      <h2>💊 Medicine reminders</h2>
+      <h2 data-t="remTitle"></h2>
       <ul class="rems" id="remList"></ul>
       <form id="remForm" class="remform" novalidate>
-        <input name="label" maxlength="40" placeholder="For example, BP ki goli" aria-label="Medicine">
+        <input name="label" maxlength="40" data-t-ph="remPlaceholder" aria-label="Medicine">
         <input name="time" type="time" value="08:00" aria-label="Time">
-        <button class="primary" type="submit">Add</button>
+        <button class="primary" type="submit" data-t="remAdd"></button>
       </form>
       <p class="hint" id="remHint"></p>
     </div>
     <div class="card code-card">
-      <h2>Link your family</h2>
-      <p>Tell your family this code. They type it in their Saathi app.</p>
+      <h2 data-t="linkTitle"></h2>
+      <p data-t="linkText"></p>
       <p class="code" id="code" aria-label="Link code"></p>
       <ul class="people" id="people"></ul>
     </div>
     <div class="card">
-      <h2>Your choices</h2>
-      <label class="switch"><input type="checkbox" data-consent="calls"><span><b>Daily calls</b></span></label>
-      <label class="switch"><input type="checkbox" data-consent="share"><span><b>Share with family</b></span></label>
-      <label class="switch"><input type="checkbox" data-consent="record"><span><b>Record my voice</b></span></label>
+      <h2 data-t="choices"></h2>
+      <label class="switch"><input type="checkbox" data-consent="calls"><span><b data-t="c_calls"></b></span></label>
+      <label class="switch"><input type="checkbox" data-consent="share"><span><b data-t="c_share"></b></span></label>
+      <label class="switch"><input type="checkbox" data-consent="record"><span><b data-t="c_record"></b></span></label>
     </div>
-    <p class="note">Saathi is not an emergency service. For urgent help, call 112.</p>
-    <button class="link" data-switch>Switch role</button>
+    <p class="note" data-t="note112"></p>
+    <button class="link" data-switch data-t="switchRole"></button>
   </section>
 </template>
 
@@ -113,12 +115,12 @@
 <template id="t-ring">
   <section class="screen center ring">
     <div class="logo pulse" aria-hidden="true">📞</div>
-    <h1>Saathi is calling…</h1>
-    <p class="lead">Your daily check-in</p>
+    <h1 data-t="ringTitle"></h1>
+    <p class="lead" data-t="ringLead"></p>
     <p class="meta" id="ringTry"></p>
     <div class="row">
-      <button class="decline" id="decline">✕ Not now<small>Baad mein</small></button>
-      <button class="answer" id="answer">✆ Answer</button>
+      <button class="decline" id="decline"><span data-t="decline"></span><small data-t="declineSub"></small></button>
+      <button class="answer" id="answer" data-t="answer"></button>
     </div>
   </section>
 </template>
@@ -127,11 +129,11 @@
 <template id="t-reminder">
   <section class="screen center ring">
     <div class="logo pulse" aria-hidden="true">💊</div>
-    <h1>Dawai ka samay</h1>
+    <h1 data-t="remTime"></h1>
     <p class="lead" id="remSay"></p>
     <div class="row">
-      <button class="snooze" id="remSnooze">⏰ 10 min baad<small>Remind me later</small></button>
-      <button class="answer" id="remTaken">✔ Le li<small>I took it</small></button>
+      <button class="snooze" id="remSnooze"><span data-t="remSnooze"></span><small data-t="remSnoozeSub"></small></button>
+      <button class="answer" id="remTaken"><span data-t="remTaken"></span><small data-t="remTakenSub"></small></button>
     </div>
   </section>
 </template>
@@ -143,17 +145,17 @@
       <div class="logo small" id="callAvatar" aria-hidden="true"><svg viewBox="0 0 48 48" width="34" height="34"><g stroke="#193b36" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
       <div><b>Saathi</b><br><span id="timer">00:00</span></div>
     </div>
-    <p class="k">Saathi asked</p>
+    <p class="k" data-t="asked"></p>
     <p class="said saathi" id="asked" aria-live="polite"></p>
-    <p class="k">You said</p>
+    <p class="k" data-t="youSaid"></p>
     <p class="said" id="heard"></p>
-    <p class="mic" id="mic">Listening is off</p>
-    <button class="primary wide" id="speak">🎤 Tap to speak</button>
+    <p class="mic" id="mic" data-t="micOff"></p>
+    <button class="primary wide" id="speak" data-t="speakBtn"></button>
     <form id="typed" class="typed">
-      <input id="typedText" autocomplete="off" placeholder="Or type your answer here" aria-label="Type your answer">
-      <button type="submit" class="primary">Send</button>
+      <input id="typedText" autocomplete="off" data-t-ph="typePlaceholder" aria-label="Type your answer">
+      <button type="submit" class="primary" data-t="send"></button>
     </form>
-    <button class="endcall" id="endCall">📵 End call</button>
+    <button class="endcall" id="endCall" data-t="endCall"></button>
   </section>
 </template>
 
@@ -164,8 +166,8 @@
     <h1 id="doneTitle"></h1>
     <p class="lead" id="doneText"></p>
     <div class="card left" id="doneCard"></div>
-    <p class="note">Self-reported. Saathi is not an emergency service. For urgent help, call 112.</p>
-    <button class="primary wide" id="home">🏠 Back to home</button>
+    <p class="note" data-t="dNote"></p>
+    <button class="primary wide" id="home" data-t="home"></button>
   </section>
 </template>
 
@@ -187,6 +189,7 @@
 <!-- ===== Family home ===== -->
 <template id="t-family">
   <section class="screen">
+    <div class="textsize" role="group" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
     <p class="eyebrow" id="famHi"></p>
     <h1 id="famTitle"></h1>
     <div id="helpCards"></div>
@@ -284,6 +287,7 @@
   </section>
 </template>
 
+<script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

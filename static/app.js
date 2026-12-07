@@ -25,6 +25,7 @@ async function api(path, { method = 'GET', body, role = store.role } = {}) {
 
 function show(id) {
   app.replaceChildren($('#' + id).content.cloneNode(true));
+  applyT(app); applySize();
   app.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { closeLive(); clearTimeout(ring.timer); famView = 'home'; store.role = null; route(); });
   window.scrollTo(0, 0);
 }
@@ -142,30 +143,30 @@ async function elderHome(e) {
   ]);
   if (store.role !== 'elder' || busy) return;
   show('t-elder');
-  $('#hello').textContent = `Namaste ${e.first_name} ji 🙏`;
+  $('#hello').textContent = t('hello', { first: e.first_name });
+  $('#startCall').textContent = t('startCall');
   $('#startCall').onclick = () => startCall('checkin');
   $('#helpCall').onclick = () => startCall('help');
   $('#startCall').hidden = !e.consent.calls;
-  const t = e.today || {};
+  const td = e.today || {};
   const today = calls.find(c => c.kind === 'checkin' && isToday(c.started_at));
   const box = $('#todayElder');
   if (today && today.status !== 'missed') {
     box.hidden = false;
-    box.innerHTML = today.status === 'answered'
-      ? `✅ <b>Today's call is done</b> (${clock(today.started_at)}). Shabash!`
-      : `⏳ <b>Today's call wasn't finished.</b> You can start it again whenever you like.`;
-    if (today.status === 'answered') $('#startCall').textContent = '📞 Talk again';
+    box.innerHTML = today.status === 'answered' ? t('doneToday', { time: sayISO(today.started_at) })
+      : today.status === 'ok' ? t('okToday', { time: sayISO(today.started_at) })
+      : t('unfinished');
+    if (['answered', 'ok'].includes(today.status)) $('#startCall').textContent = t('talkAgain');
   }
-  const daily = `Saathi will call you every day at ${time12(e.call_time)}.`;
-  $('#nextCall').textContent = !e.consent.calls ? 'Daily calls are off. Turn them on below whenever you like.'
-    : t.state === 'waiting' ? `Saathi will call you today at ${time12(e.call_time)}.`
-    : t.state === 'retrying' ? `Saathi will call you again at ${clock(t.next_at)}.`
-    : t.state === 'missed' ? "Saathi couldn't reach you today. You can start the call yourself whenever you like."
-    : daily;
+  $('#nextCall').textContent = !e.consent.calls ? t('callsOff')
+    : td.state === 'waiting' ? t('waiting', { time: sayHHMM(e.call_time) })
+    : td.state === 'retrying' ? t('retrying', { time: sayISO(td.next_at) })
+    : td.state === 'missed' ? t('missed')
+    : t('daily', { time: sayHHMM(e.call_time) });
   $('#code').textContent = e.link_code.replace(/(...)(...)/, '$1 $2');
   $('#people').innerHTML = e.family.length
-    ? e.family.map(f => `<li>✅ ${esc(f.name)} is linked</li>`).join('')
-    : '<li class="empty">No one is linked yet.</li>';
+    ? e.family.map(f => `<li>${esc(t('linked', { name: f.name }))}</li>`).join('')
+    : `<li class="empty">${esc(t('noneLinked'))}</li>`;
   app.querySelectorAll('[data-consent]').forEach(box => {
     const k = box.dataset.consent; box.checked = e.consent[k];
     box.onchange = async () => {
@@ -177,7 +178,7 @@ async function elderHome(e) {
   });
   renderReminders(reminders, e.family_label, () => route());
   // last: a ring or a reminder replaces this screen
-  if (t.state === 'ringing') return ring(t);
+  if (td.state === 'ringing') return ring(td);
   const due = reminders.find(r => r.today?.status === 'due');
   if (due) reminderScreen(due.today.id, due.label);
 }
@@ -189,23 +190,24 @@ function renderReminders(list, L, refresh) {
   const fam = store.role === 'family';
   ul.innerHTML = list.length ? list.map(r => {
     const st = r.today && DOSE[r.today.status];
-    return `<li><span class="remwhat"><b>${time12(r.time)}</b> ${esc(r.label)}${fam ? `<br><span class="meta">Added by ${esc(r.created_by)}</span>` : ''}</span>
-      ${st ? `<span class="badge ${st[1]}">${st[0]}${r.today.status === 'taken' && r.today.done_at ? ' ' + clock(r.today.done_at) : ''}</span>` : ''}
+    const when = fam ? time12(r.time) : sayHHMM(r.time);
+    return `<li><span class="remwhat"><b>${when}</b> ${esc(r.label)}${fam ? `<br><span class="meta">Added by ${esc(r.created_by)}</span>` : ''}</span>
+      ${st ? `<span class="badge ${st[1]}">${fam ? st[0] : t('dose_' + r.today.status)}${r.today.status === 'taken' && r.today.done_at ? ' ' + (fam ? clock(r.today.done_at) : sayISO(r.today.done_at)) : ''}</span>` : ''}
       <button class="link small" data-rem-del="${r.id}" aria-label="Remove the ${esc(r.label)} reminder">✕</button></li>`;
-  }).join('') : '<li class="empty">No reminders yet.</li>';
+  }).join('') : `<li class="empty">${fam ? 'No reminders yet.' : esc(t('remEmpty'))}</li>`;
   $('#remHint').textContent = fam
     ? `Saathi reminds ${L} on the phone at these times. If ${L} doesn't tap "Le li" within an hour, it shows here as not confirmed.`
-    : 'Saathi will remind you at these times. Tap "Le li" when you have taken it.';
+    : t('remHint');
   ul.querySelectorAll('[data-rem-del]').forEach(b => b.onclick = async () => {
-    if (!confirm('Remove this reminder?')) return;
+    if (!confirm(fam ? 'Remove this reminder?' : t('remRemove'))) return;
     try { await api(`/api/reminders/${b.dataset.remDel}`, { method: 'DELETE' }); refresh(); } catch (ex) { toast(ex.message); }
   });
   const form = $('#remForm');
   form.onsubmit = async ev => {
     ev.preventDefault();
     const label = form.label.value.trim();
-    if (!label) { form.label.focus(); return toast('Write the medicine name, for example BP ki goli'); }
-    try { await api('/api/reminders', { method: 'POST', body: { label, time: form.time.value } }); toast(`Reminder added for ${time12(form.time.value)}`); refresh(); }
+    if (!label) { form.label.focus(); return toast(fam ? 'Write the medicine name, for example BP ki goli' : t('remNeedName')); }
+    try { await api('/api/reminders', { method: 'POST', body: { label, time: form.time.value } }); toast(fam ? `Reminder added for ${time12(form.time.value)}` : t('remAdded', { time: sayHHMM(form.time.value) })); refresh(); }
     catch (ex) { toast(ex.message); }
   };
 }
@@ -221,7 +223,7 @@ function reminderScreen(id, label) {
   navigator.vibrate?.([300, 150, 300]);
   const act = async action => {
     stopSpeaking();
-    try { await api(`/api/doses/${id}`, { method: 'POST', body: { action } }); toast(action === 'taken' ? 'Shabash! 👍' : 'Saathi will remind you again in 10 minutes.'); }
+    try { await api(`/api/doses/${id}`, { method: 'POST', body: { action } }); toast(t(action === 'taken' ? 'remTakenToast' : 'remSnoozeToast')); }
     catch (ex) { toast(ex.message); }
     busy = false; route();
   };
@@ -615,7 +617,7 @@ function stopListening() {
 function listen(lang) {
   stopListening();
   call.lang = lang;
-  if (!SR || call.srBlocked) { setMic('Type your answer below'); return; }
+  if (!SR || call.srBlocked) { setMic(t('micTypeBelow')); return; }
   const r = new SR(); call.rec = r;
   r.lang = lang; r.interimResults = true; r.maxAlternatives = 1;
   r.onresult = ev => {
@@ -626,11 +628,11 @@ function listen(lang) {
   r.onerror = ev => {
     if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(ev.error)) {
       call.srBlocked = true; clearTimeout(call.silence);
-      setMic(ev.error === 'network' ? 'Speech needs internet. Please type below.' : 'Microphone is blocked. Please type below.');
+      setMic(t(ev.error === 'network' ? 'micNoNet' : 'micBlocked'));
     }
   };
-  r.onend = () => { if (call.rec === r) { call.rec = null; setMic('Tap to speak, or type below'); } };
-  try { r.start(); setMic('Listening… speak now', true); } catch (e) { setMic('Tap to speak, or type below'); }
+  r.onend = () => { if (call.rec === r) { call.rec = null; setMic(t('micTapOrType')); } };
+  try { r.start(); setMic(t('micListening'), true); } catch (e) { setMic(t('micTapOrType')); }
   if (call.kind === 'help' && call.step === 'help' && ME?.consent.record) startClip();
   // nobody spoke for a while: ask "can you hear me?" (twice ends the call)
   call.silence = setTimeout(() => turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })), 12000);
@@ -653,7 +655,7 @@ async function turn(promise) {
   call.id = res.id; call.step = res.step;
   $('#asked').textContent = showText(res.say);
   $('#heard').textContent = '';
-  setMic('Saathi is speaking…');
+  setMic(t('micSpeaking'));
   if (res.done) { await speak(res.say); return callDone(res.summary, res.id); }
   await speak(res.say);
   if (seq === call.seq && call.id) listen(res.listen);
@@ -684,41 +686,43 @@ async function startCall(kind) {
 function callDone(s, callId) {
   stopListening(); clearInterval(call.timer); call.id = null;
   if (s?.kind === 'help' && s.status === 'help' && callId) {
-    uploadVoice(callId).then(ok => { if (ok && $('#doneText')) $('#doneText').textContent += ' 🎙️ Aapki awaaz bhi bhej di gayi.'; });
+    uploadVoice(callId).then(ok => { if (ok && $('#doneText')) $('#doneText').textContent += t('dVoiceSent'); });
   } else endClip(false);
   show('t-done');
-  const L = ME.family_label;
-  if (!s) { $('#doneTitle').textContent = 'Call ended'; $('#doneCard').hidden = true; }
+  const reading = r => r.type === 'bp' ? `BP ${r.s}/${r.d}` : `${t('sugar')} ${r.v}`;
+  if (!s) { $('#doneTitle').textContent = t('dCallEnded'); $('#doneCard').hidden = true; }
   else if (s.kind === 'help') {
+    const sent = s.status === 'help';
     $('#doneIcon').textContent = '💌';
-    $('#doneTitle').textContent = s.status === 'help' ? 'Message sent' : 'Message not sent';
-    $('#doneText').textContent = s.status === 'help' ? 'Aapka sandesh ghar walon ko bhej diya gaya.' : 'Nothing was sent. You can try again any time.';
-    $('#doneCard').innerHTML = s.help_msg ? `<p class="k">You said</p><p>“${esc(s.help_msg)}”</p>` : '';
+    $('#doneTitle').textContent = t(sent ? 'dSent' : 'dNotSent');
+    $('#doneText').textContent = t(sent ? 'dSentText' : 'dNotSentText');
+    $('#doneCard').innerHTML = s.help_msg ? `<p class="k">${esc(t('youSaid'))}</p><p>“${esc(s.help_msg)}”</p>` : '';
     $('#doneCard').hidden = !s.help_msg;
   } else if (s.status === 'unanswered') {
-    $('#doneIcon').textContent = '📵'; $('#doneTitle').textContent = 'Call ended';
-    $('#doneText').textContent = "We couldn't hear you. You can start the call again any time."; $('#doneCard').hidden = true;
+    $('#doneIcon').textContent = '📵'; $('#doneTitle').textContent = t('dCallEnded');
+    $('#doneText').textContent = t('dNoVoice'); $('#doneCard').hidden = true;
   } else {
-    $('#doneTitle').textContent = s.status === 'ended_early' ? 'Call ended' : 'Completed';
-    $('#doneText').textContent = s.status === 'ended_early' ? 'Jo aapne bataya, wo save ho gaya.' : `Shabash, ${ME.first_name} ji! Aaj ki baat-cheet poori ho gayi.`;
+    const early = s.status === 'ended_early';
+    $('#doneTitle').textContent = t(early ? 'dCallEnded' : 'dCompleted');
+    $('#doneText').textContent = early ? t('dEarly') : t('dDone', { first: ME.first_name });
     $('#doneCard').innerHTML = `<dl class="facts">
-      <dt>💊 Medicine</dt><dd>${MED[s.med]}</dd>
-      <dt>❤️ Readings</dt><dd>${s.readings.length ? s.readings.map(fmtReading).join(', ') : 'None given'}</dd>
-      <dt>👪 Family</dt><dd>${ME.consent.share ? 'Shared with family' : 'Not shared (sharing is off)'}</dd></dl>`;
+      <dt>${t('dMed')}</dt><dd>${t('med_' + s.med)}</dd>
+      <dt>${t('dReadings')}</dt><dd>${s.readings.length ? s.readings.map(reading).join(', ') : t('dNone')}</dd>
+      <dt>${t('dFamily')}</dt><dd>${t(ME.consent.share ? 'dShared' : 'dNotShared')}</dd></dl>`;
   }
   $('#home').onclick = () => { busy = false; route(); };
 }
 
 // The server rings at the call time and tries again (see tick_calls in main.py).
 // A real launch phones the elder; here the elder's open Saathi screen rings.
-function ring(t) {
+function ring(td) {
   busy = true;
   show('t-ring');
-  const n = t?.tries?.length || 1;
-  $('#ringTry').textContent = n > 1 ? `Try ${n} of ${t.max_tries}` : '';
+  const n = td?.tries?.length || 1;
+  $('#ringTry').textContent = n > 1 ? t('ringTry', { n, of: td.max_tries }) : '';
   navigator.vibrate?.([400, 200, 400, 200, 400]);
   clearTimeout(ring.timer);
-  ring.timer = setTimeout(() => { if ($('#answer')) { busy = false; route(); } }, ((t?.ring_secs || 60) + 3) * 1000);
+  ring.timer = setTimeout(() => { if ($('#answer')) { busy = false; route(); } }, ((td?.ring_secs || 60) + 3) * 1000);
   $('#answer').onclick = () => { clearTimeout(ring.timer); startCall('checkin'); };
   $('#decline').onclick = async () => { clearTimeout(ring.timer); await api('/api/calls/declined', { method: 'POST' }).catch(() => null); busy = false; route(); };
 }
@@ -739,7 +743,7 @@ async function startClip() {
   r.chunks = chunks;
   clip.rec = r;
   r.start();
-  setMic('Listening… 🔴 recording your voice for the family', true);
+  setMic(t('micRecording'), true);
 }
 function endClip(keep) {
   clip.seq++;
@@ -790,7 +794,7 @@ function openLive() {
   live = ws;
   ws.onmessage = async m => {
     const ev = JSON.parse(m.data);
-    if (ev.type === 'family_linked' && role === 'elder') toast(`${ev.name} is now linked 🎉`);
+    if (ev.type === 'family_linked' && role === 'elder') toast(t('justLinked', { name: ev.name }));
     if (ev.type === 'elder_updated' && role === 'family') toast('Settings were updated');
     if (ev.type === 'reviewed' && role === 'family' && ev.by !== FAM?.myName) toast(`${ev.by} marked it ${ev.action}`);
     if (ev.type === 'note' && role === 'family' && ev.by !== FAM?.myName) toast(`📝 New note from ${ev.by}`);

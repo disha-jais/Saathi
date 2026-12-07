@@ -211,3 +211,13 @@ button:not(:disabled):active, .callbtn:active, .chip:active { transform: transla
   .switch:hover input { box-shadow: 0 0 0 4px rgba(47, 143, 124, .2); }
   .switch { cursor: pointer; }
 }
+
+/* ---------- text size + Hindi ---------- */
+.textsize { display: flex; justify-content: flex-end; gap: 6px; margin: -12px 0 10px; }
+.textsize button { min-height: 40px; padding: 4px 12px; border-radius: 12px; font-weight: 800; line-height: 1; }
+.textsize button[data-size="0"] { font-size: .85rem; }
+.textsize button[data-size="1"] { font-size: 1rem; }
+.textsize button[data-size="2"] { font-size: 1.15rem; }
+.textsize button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color: var(--muted); margin-top: 4px; }
+:lang(hi) body, html[lang=hi] { line-height: 1.6; }
