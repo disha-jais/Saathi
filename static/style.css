@@ -221,3 +221,12 @@ button:not(:disabled):active, .callbtn:active, .chip:active { transform: transla
 .textsize button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color: var(--muted); margin-top: 4px; }
 :lang(hi) body, html[lang=hi] { line-height: 1.6; }
+
+/* ---------- demo panel ---------- */
+.demobar { position: fixed; right: 12px; bottom: 12px; z-index: 20; max-width: 300px; background: #fff; border: 2px solid var(--amber); border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.12); font-size: .9rem; }
+.demobar summary { cursor: pointer; padding: 10px 16px; font-weight: 800; color: #7A4309; list-style: none; }
+.demobar summary::-webkit-details-marker { display: none; }
+.demobtns { display: grid; gap: 6px; padding: 0 12px 12px; }
+.demobtns button { min-height: 40px; padding: 8px 12px; font-size: .9rem; text-align: left; border-radius: 12px; }
+.demoview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.demoview button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }

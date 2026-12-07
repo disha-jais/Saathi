@@ -158,8 +158,16 @@ def db():
         con.close()
 
 
+# Columns added after the first version: add them to an existing saathi.db without losing data.
+MIGRATIONS = [
+    ("elders", "demo", "INTEGER NOT NULL DEFAULT 0"),   # sample family from "Try a demo"
+]
+
 with db() as c:
     c.executescript(SCHEMA)
+    for table, col, decl in MIGRATIONS:
+        if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
 
 
 def now():
@@ -181,7 +189,7 @@ def elder_out(row, con, for_family=False):
         name=row["name"], first_name=row["name"].split()[0], family_label=row["family_label"],
         phone=row["phone"], call_time=row["call_time"], language=row["language"],
         consent=dict(calls=bool(row["consent_calls"]), share=bool(row["consent_share"]), record=bool(row["consent_record"])),
-        family=family,
+        family=family, demo=bool(row["demo"]),
     )
     if not for_family:
         out["link_code"] = row["link_code"]
@@ -909,6 +917,12 @@ def list_notes(limit: int = 20, me=Depends(whoami)):
         rows = con.execute("SELECT * FROM notes WHERE elder_id = ? ORDER BY id DESC LIMIT ?",
                            (me["elder_id"], min(max(limit, 1), 100))).fetchall()
     return dict(notes=[dict(id=r["id"], call_id=r["call_id"], author=r["author"], text=r["text"], created_at=r["created_at"]) for r in rows])
+
+
+# ---------- demo mode (sample family; its own file) ----------
+from demo import router as demo_router  # noqa: E402  (imported last: demo.py uses the helpers above)
+
+app.include_router(demo_router)
 
 
 # ---------- frontend ----------

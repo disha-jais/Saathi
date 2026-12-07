@@ -9,6 +9,17 @@
 <body>
 <main id="app" aria-live="polite"></main>
 <div id="toast" class="toast" role="status" hidden></div>
+<details class="demobar" id="demoBar" hidden>
+  <summary>🎬 Demo</summary>
+  <div class="demobtns">
+    <div class="demoview"><button data-demo-view="elder">👵 Mummy's phone</button><button data-demo-view="family">👩 Priya's phone</button></div>
+    <button data-demo="ring">📞 Saathi calls now</button>
+    <button data-demo="help">🚨 Mummy sends a message</button>
+    <button data-demo="reminder">💊 Medicine reminder now</button>
+    <button data-demo="missed">📵 A missed day</button>
+    <button data-demo="end" class="link small">End demo (delete sample data)</button>
+  </div>
+</details>
 
 <!-- ===== Welcome ===== -->
 <template id="t-welcome">
@@ -20,6 +31,7 @@
       <button class="big" data-role="elder">👴 I'm an elder · मैं बुज़ुर्ग हूँ<small>Saathi will call me every day · साथी मुझे रोज़ कॉल करेगा</small></button>
       <button class="big" data-role="family">👪 I'm family · मैं परिवार से हूँ<small>I want updates about my parent or grandparent</small></button>
     </div>
+    <button class="link" id="tryDemo">▶ Try a demo with a sample family</button>
     <p class="note">Saathi is not an emergency service. For urgent help, call 112.</p>
   </section>
 </template>

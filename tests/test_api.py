@@ -367,3 +367,29 @@ def test_recording_off_hides_and_blocks_voice(pair):
                                             call_time="08:00", language="hindi")).json()
     c.patch("/api/elders/me", json=dict(consent_record=True), headers=E)
     assert c.get(f"/api/calls/{r['id']}/voice", headers={"Authorization": "Bearer " + other["token"]}).status_code == 404  # another family's elder
+
+
+# ---------- demo mode ----------
+def test_demo_family_and_buttons():
+    d = c.post("/api/demo").json()
+    E, F = {"Authorization": "Bearer " + d["elder_token"]}, {"Authorization": "Bearer " + d["family_token"]}
+    me = c.get("/api/me", headers=F).json()
+    assert me["name"] == "Priya" and me["elder"]["demo"] and [f["name"] for f in me["elder"]["family"]] == ["Priya", "Rohit"]
+    assert len(c.get("/api/history", headers=F).json()["points"]) > 10
+    assert c.post("/api/demo/ring", headers=F).status_code == 200
+    assert c.get("/api/me", headers=E).json()["elder"]["today"]["state"] == "ringing"
+    c.post("/api/demo/help", headers=F)
+    assert c.get("/api/calls", headers=F).json()["calls"][0]["summary"]["help_msg"].startswith("Beta, dawai khatam")
+    c.post("/api/demo/reminder", headers=E)
+    assert any(r["today"] and r["today"]["status"] == "due" for r in c.get("/api/reminders", headers=E).json()["reminders"])
+    c.post("/api/demo/missed", headers=F)
+    assert c.get("/api/me", headers=E).json()["elder"]["today"]["state"] == "missed"
+    assert c.delete("/api/demo", headers=F).status_code == 200
+    assert c.get("/api/me", headers=F).status_code == 401
+
+
+def test_demo_buttons_never_touch_real_elders(pair):
+    E, F = pair
+    for what in ("ring", "help", "reminder", "missed"):
+        assert c.post(f"/api/demo/{what}", headers=F).status_code == 403
+    assert c.delete("/api/demo", headers=E).status_code == 403
