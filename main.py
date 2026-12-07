@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 import call_engine
 import history
+import push
 import trends
 
 ROOT = Path(__file__).parent
@@ -136,6 +137,21 @@ CREATE TABLE IF NOT EXISTS voice (  -- the elder's own voice for a help message 
   data BLOB NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS settings (  -- server secrets that must not live in git (the push signing key)
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subs (  -- one per phone (and role) that turned notifications on
+  id INTEGER PRIMARY KEY,
+  elder_id INTEGER NOT NULL REFERENCES elders(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,              -- elder | family
+  family_id INTEGER REFERENCES family(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (endpoint, role)
+);
 CREATE TABLE IF NOT EXISTS family (
   id INTEGER PRIMARY KEY,
   token TEXT UNIQUE NOT NULL,
@@ -168,6 +184,9 @@ with db() as c:
     for table, col, decl in MIGRATIONS:
         if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    if not c.execute("SELECT 1 FROM settings WHERE key = 'vapid_pem'").fetchone():
+        c.execute("INSERT INTO settings (key, value) VALUES ('vapid_pem', ?)", (push.new_vapid_pem(),))
+    VAPID = push.load_key(c.execute("SELECT value FROM settings WHERE key = 'vapid_pem'").fetchone()[0])
 
 
 def now():
@@ -239,6 +258,10 @@ class Hub:
                 await ws.send_json(event)
             except Exception:
                 self.leave(elder_id, ws)
+        try:
+            notify(elder_id, event, family_ok)
+        except Exception:  # a notification problem must never break the app
+            log.exception("push notify failed")
 
 
 hub = Hub()
@@ -258,6 +281,116 @@ async def ws_endpoint(ws: WebSocket, token: str = ""):
             await ws.receive_text()  # keep-alive pings from the client
     except WebSocketDisconnect:
         hub.leave(me["elder_id"], ws)
+
+
+# ---------- phone notifications (Web Push) ----------
+def push_message(con, elder_id, event, family_ok):
+    """Which phones get a notification for this event, and what it says. None = no notification."""
+    e = con.execute("SELECT * FROM elders WHERE id = ?", (elder_id,)).fetchone()
+    if not e:
+        return None
+    L, hindi = e["family_label"], e["language"] == "hindi"
+    kind = event.get("type")
+    if kind == "ring":
+        return "elder", dict(title="📞 साथी कॉल कर रहा है" if hindi else "📞 Saathi call kar raha hai",
+                             body="उठाने के लिए दबाइए" if hindi else "Uthane ke liye dabaiye", tag="ring", urgent=True)
+    if kind == "reminder":
+        return "elder", dict(title="💊 दवाई का समय" if hindi else "💊 Dawai ka samay",
+                             body=f"{event['label']} लेने का समय हो गया है।" if hindi else f"{event['label']} lene ka samay ho gaya hai.",
+                             tag=f"dose-{event['id']}", urgent=True)
+    if kind == "dose" and event.get("status") == "missed" and family_ok:
+        return "family", dict(title=f"💊 {L} hasn't confirmed {event['label']}", body="Not confirmed within an hour of the reminder.", tag="dose")
+    if kind == "call_done" and event.get("id"):
+        row = con.execute("SELECT * FROM calls WHERE id = ?", (event["id"],)).fetchone()
+        if not row:
+            return None
+        s = call_engine.summary(json.loads(row["state"]))
+        if row["kind"] == "help" and row["status"] == "help":
+            return "family", dict(title=f"🚨 {L} left a message", body=f"“{s['help_msg']}”", tag=f"help-{row['id']}",
+                                  urgent=s["level"] == "urgent")
+        if not family_ok or row["kind"] != "checkin":
+            return None
+        if row["status"] == "missed":
+            return "family", dict(title=f"📵 Saathi couldn't reach {L} today",
+                                  body="It tried 3 times. This doesn't mean something is wrong. You may want to call.", tag="missed")
+        if row["status"] == "ok":
+            return "family", dict(title=f"👍 {L} says all is fine today", body="Tapped \"I'm OK\" instead of a call.", tag="checkin")
+        if s["level"] in ("attention", "urgent"):
+            return "family", dict(title=f"{'🚨' if s['level'] == 'urgent' else '⚠️'} {L}'s check-in: {'urgent' if s['level'] == 'urgent' else 'needs attention'}",
+                                  body=" · ".join(s["reasons"])[:180], tag="checkin", urgent=s["level"] == "urgent")
+    return None
+
+
+def notify(elder_id, event, family_ok=True):
+    with db() as con:
+        found = push_message(con, elder_id, event, family_ok)
+        if not found:
+            return
+        role, msg = found
+        subs = [dict(r) for r in con.execute("SELECT * FROM push_subs WHERE elder_id = ? AND role = ?", (elder_id, role))]
+    for sub in subs:
+        schedule_push(sub, {**msg, "url": "/"})
+
+
+def schedule_push(sub, msg):
+    """Send in the background (tests replace this to see what would be sent)."""
+    asyncio.get_running_loop().create_task(deliver_push(sub, msg))
+
+
+async def deliver_push(sub, msg):
+    try:
+        status = await push.send(sub, msg, VAPID, urgent=msg.get("urgent", False))
+    except Exception:
+        log.warning("push to %s failed", sub["endpoint"][:40])
+        return
+    if status in (404, 410):  # the phone turned notifications off or the app was removed
+        with db() as con:
+            con.execute("DELETE FROM push_subs WHERE id = ?", (sub["id"],))
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000)
+    keys: dict
+
+    @field_validator("endpoint")
+    @classmethod
+    def https(cls, v):
+        if not v.startswith("https://"):
+            raise ValueError("Not a push endpoint")
+        return v
+
+    @field_validator("keys")
+    @classmethod
+    def keys_ok(cls, v):
+        if not (isinstance(v.get("p256dh"), str) and isinstance(v.get("auth"), str)):
+            raise ValueError("Missing keys")
+        return v
+
+
+class PushOffIn(BaseModel):
+    endpoint: str
+
+
+@app.get("/api/push/key")
+def push_key():
+    return dict(key=push.b64u(push.raw_public(VAPID)))
+
+
+@app.post("/api/push/subscribe")
+def push_subscribe(body: PushSubIn, me=Depends(whoami)):
+    with db() as con:
+        con.execute("""INSERT INTO push_subs (elder_id, role, family_id, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?,?,?)
+                       ON CONFLICT (endpoint, role) DO UPDATE SET elder_id = excluded.elder_id, family_id = excluded.family_id,
+                       p256dh = excluded.p256dh, auth = excluded.auth""",
+                    (me["elder_id"], me["role"], me.get("family_id"), body.endpoint, body.keys["p256dh"], body.keys["auth"], now()))
+    return dict(ok=True)
+
+
+@app.post("/api/push/unsubscribe")
+def push_unsubscribe(body: PushOffIn, me=Depends(whoami)):
+    with db() as con:
+        con.execute("DELETE FROM push_subs WHERE endpoint = ? AND role = ? AND elder_id = ?", (body.endpoint, me["role"], me["elder_id"]))
+    return dict(ok=True)
 
 
 # ---------- elder setup ----------
@@ -927,6 +1060,12 @@ app.include_router(demo_router)
 
 # ---------- frontend ----------
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+
+@app.get("/sw.js")
+def service_worker():
+    """At the root so it can show notifications for the whole app."""
+    return FileResponse(ROOT / "static" / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/")

@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saathi</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="theme-color" content="#1E3A34">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Saathi">
 </head>
 <body>
 <main id="app" aria-live="polite"></main>
@@ -118,6 +124,11 @@
       <label class="switch"><input type="checkbox" data-consent="share"><span><b data-t="c_share"></b></span></label>
       <label class="switch"><input type="checkbox" data-consent="record"><span><b data-t="c_record"></b></span></label>
     </div>
+    <div class="card notify-card" id="notifyCard">
+      <h2 id="notifyTitle"></h2>
+      <p id="notifyText"></p>
+      <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
+    </div>
     <p class="note" data-t="note112"></p>
     <button class="link" data-switch data-t="switchRole"></button>
   </section>
@@ -229,6 +240,11 @@
         <button class="primary" type="submit">Add</button>
       </form>
       <p class="hint" id="remHint"></p>
+    </div>
+    <div class="card notify-card" id="notifyCard">
+      <h2 id="notifyTitle"></h2>
+      <p id="notifyText"></p>
+      <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
     </div>
     <div class="card">
       <h2>📝 Family notes</h2>

@@ -230,3 +230,4 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .demobtns button { min-height: 40px; padding: 8px 12px; font-size: .9rem; text-align: left; border-radius: 12px; }
 .demoview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .demoview button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.notify-card .actions { margin-top: 10px; }

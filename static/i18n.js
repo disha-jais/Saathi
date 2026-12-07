@@ -99,6 +99,15 @@ const T = {
   med_missed: ['Nahi li', 'नहीं ली'],
   med_null: ['Nahi bataya', 'नहीं बताया'],
   sugar: ['Sugar', 'शुगर'],
+  notifyTitle: ['🔔 Phone par suchna', '🔔 फ़ोन पर सूचना'],
+  notifyText: ['App band ho tab bhi Saathi ki call aur dawai ki yaad phone par aayegi.', 'ऐप बंद हो तब भी साथी की कॉल और दवाई की याद फ़ोन पर आएगी।'],
+  notifyOn: ['🔔 Chalu karein', '🔔 चालू करें'],
+  notifyIsOn: ['✔ Suchna chalu hai.', '✔ सूचना चालू है।'],
+  notifyOff: ['Band karein', 'बंद करें'],
+  notifyBlocked: ['Is phone par suchna band hai. Browser ki settings mein chalu karein.', 'इस फ़ोन पर सूचना बंद है। ब्राउज़र की सेटिंग में चालू करें।'],
+  notifyNo: ['Yeh browser suchna nahi dikha sakta.', 'यह ब्राउज़र सूचना नहीं दिखा सकता।'],
+  install: ['📲 Saathi ko phone par rakhein', '📲 साथी को फ़ोन पर रखें'],
+  installIos: ['iPhone par: Share ⬆️ dabaiye, phir "Add to Home Screen".', 'iPhone पर: Share ⬆️ दबाइए, फिर "Add to Home Screen"।'],
 };
 
 // The elder's language: Hindi shows Devanagari, Hinglish shows Roman script.

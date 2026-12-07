@@ -393,3 +393,78 @@ def test_demo_buttons_never_touch_real_elders(pair):
     for what in ("ring", "help", "reminder", "missed"):
         assert c.post(f"/api/demo/{what}", headers=F).status_code == 403
     assert c.delete("/api/demo", headers=E).status_code == 403
+
+
+# ---------- phone notifications ----------
+import asyncio  # noqa: E402
+
+import push  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
+
+
+def test_push_encryption_matches_rfc_8291_example():
+    as_priv = ec.derive_private_key(int.from_bytes(push.unb64u("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"), ec.SECP256R1())
+    body = push.encrypt(b"When I grow up, I want to be a watermelon",
+                        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+                        "BTBZMqHH6r4Tts7J_aSIgg", salt=push.unb64u("DGv6ra1nlYgDCS1FRnbzlw"), server_key=as_priv)
+    assert push.b64u(body) == ("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8w"
+                               "EqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")
+
+
+def subscribe(H, endpoint):
+    return c.post("/api/push/subscribe", headers=H, json=dict(endpoint=endpoint, keys=dict(p256dh="BAAA", auth="AAAA")))
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    out = []
+    monkeypatch.setattr(main, "schedule_push", lambda sub, msg: out.append((sub["role"], sub["endpoint"], msg)))
+    return out
+
+
+def test_family_gets_help_and_missed_notifications(pair, sent):
+    E, F = pair
+    assert subscribe(F, "http://insecure.example/x").status_code == 422
+    assert subscribe(F, "https://push.example/family-phone").status_code == 200
+    assert subscribe(E, "https://push.example/elder-phone").status_code == 200
+    talk(E, "help", "dawai khatam ho gayi hai", "haan")
+    assert [(r, m["title"]) for r, _, m in sent] == [("family", "🚨 Mummy left a message")]
+    assert sent[0][2]["body"] == "“dawai khatam ho gayi hai”"
+    sent.clear()
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")             # all okay: no notification
+    assert sent == []
+    talk(E, "checkin", "sar dard hai", "kal se", "haan", "nahi", "nahi")
+    assert sent[0][2]["title"] == "⚠️ Mummy's check-in: needs attention"
+
+
+def test_elder_phone_gets_ring_and_reminder_in_her_language(pair, sent):
+    E, F = pair
+    subscribe(E, "https://push.example/elder-phone")
+    c.patch("/api/elders/me", json=dict(language="hindi"), headers=E)
+    main.notify(elder_id(E), dict(type="ring", n=1, of=3))
+    main.notify(elder_id(E), dict(type="reminder", id=5, label="BP ki goli"))
+    assert [(r, m["title"]) for r, _, m in sent] == [("elder", "📞 साथी कॉल कर रहा है"), ("elder", "💊 दवाई का समय")]
+
+
+def test_sharing_off_only_help_reaches_family(pair, sent):
+    E, F = pair
+    subscribe(F, "https://push.example/family-phone")
+    c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
+    talk(E, "checkin", "sar dard hai", "kal se", "haan", "nahi", "nahi")
+    assert sent == []
+    talk(E, "help", "shaam ko call karna", "haan")
+    assert [m["title"] for _, _, m in sent] == ["🚨 Mummy left a message"]
+
+
+def test_dead_subscription_is_removed(pair, monkeypatch):
+    E, F = pair
+    subscribe(F, "https://push.example/gone")
+
+    async def gone(*a, **k):
+        return 410
+    monkeypatch.setattr(push, "send", gone)
+    with main.db() as con:
+        sub = dict(con.execute("SELECT * FROM push_subs WHERE endpoint = 'https://push.example/gone'").fetchone())
+    asyncio.run(main.deliver_push(sub, dict(title="x")))
+    with main.db() as con:
+        assert not con.execute("SELECT 1 FROM push_subs WHERE endpoint = 'https://push.example/gone'").fetchone()

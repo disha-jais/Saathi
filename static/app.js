@@ -187,6 +187,7 @@ async function elderHome(e) {
     };
   });
   renderReminders(reminders, e.family_label, () => route());
+  notifyCard();
   // last: a ring or a reminder replaces this screen
   if (td.state === 'ringing') return ring(td);
   const due = reminders.find(r => r.today?.status === 'due');
@@ -379,6 +380,7 @@ async function familyHome(e, myName) {
 
   $('#openHistory').onclick = () => historyScreen(e);
   renderReminders(reminders, L, familyRefresh);
+  notifyCard(L);
 
   $('#facts').innerHTML = [
     ['Name', e.name], ['Daily call', e.consent.calls ? time12(e.call_time) : 'Paused'],
@@ -793,6 +795,68 @@ document.addEventListener('click', async ev => {
     b.replaceWith(a); a.play().catch(() => {});
   } catch { b.disabled = false; b.textContent = "Couldn't load the recording. Tap to try again"; }
 });
+
+// ---------- install + phone notifications ----------
+// The service worker (/sw.js) shows notifications the server sends, even when Saathi is closed.
+// Needs a secure page: localhost or https (not http://<wifi-ip>).
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext;
+const swReady = pushOK() ? navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+navigator.serviceWorker?.addEventListener('message', ev => { if (ev.data?.type === 'refresh' && !busy) route(); });
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installEvent = ev; $('#installBtn') && notifyCard(FAM?.e?.family_label); });
+window.addEventListener('appinstalled', () => { installEvent = null; toast('Saathi is on your home screen 📲'); });
+
+async function notifyCard(L) {
+  const card = $('#notifyCard'); if (!card) return;
+  const elder = store.role === 'elder';
+  const say = (k, en) => elder ? t(k) : en;
+  $('#notifyTitle').textContent = say('notifyTitle', '🔔 Phone notifications');
+  const text = $('#notifyText'), btn = $('#notifyBtn'), inst = $('#installBtn');
+  // install button: Chrome/Android offers a prompt; iPhone needs Share → Add to Home Screen
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iPhone|iPad/.test(navigator.userAgent);
+  inst.hidden = standalone || !(installEvent || ios);
+  inst.textContent = say('install', '📲 Install Saathi');
+  inst.onclick = async () => {
+    if (installEvent) { installEvent.prompt(); await installEvent.userChoice.catch(() => null); installEvent = null; inst.hidden = true; }
+    else toast(say('installIos', 'On iPhone: tap Share ⬆️, then "Add to Home Screen".'));
+  };
+  if (!pushOK()) {
+    text.textContent = say('notifyNo', "This browser can't show Saathi notifications here. Open Saathi on localhost or an https address.");
+    btn.hidden = true; return;
+  }
+  const reg = await swReady;
+  const sub = reg && await reg.pushManager.getSubscription();
+  const on = !!sub && localStorage.getItem('saathi.push.' + store.role) === sub.endpoint;
+  if (Notification.permission === 'denied') {
+    text.textContent = say('notifyBlocked', 'Notifications are blocked for this site. Allow them in the browser settings.'); btn.hidden = true; return;
+  }
+  text.textContent = on
+    ? say('notifyIsOn', `✔ On. You'll get a notification when ${L} sends a message, when a check-in needs attention, and when Saathi can't reach ${L}.`)
+    : say('notifyText', `Get a notification on this phone when ${L} sends a message, when a check-in needs attention, or when Saathi can't reach ${L}, even when the app is closed.`);
+  btn.hidden = false;
+  btn.className = on ? 'ghost' : 'primary';
+  btn.textContent = on ? say('notifyOff', 'Turn off') : say('notifyOn', '🔔 Turn on');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      if (on) {
+        await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } });
+        localStorage.removeItem('saathi.push.' + store.role);
+        const other = store.role === 'elder' ? 'family' : 'elder';
+        if (localStorage.getItem('saathi.push.' + other) !== sub.endpoint) await sub.unsubscribe();
+      } else {
+        if (await Notification.requestPermission() !== 'granted') throw new Error(say('notifyBlocked', 'Notifications were not allowed.'));
+        const { key } = await api('/api/push/key');
+        const s = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0)) });
+        await api('/api/push/subscribe', { method: 'POST', body: s.toJSON() });
+        localStorage.setItem('saathi.push.' + store.role, s.endpoint);
+      }
+    } catch (ex) { toast(ex.message); }
+    btn.disabled = false;
+    notifyCard(L);
+  };
+}
 
 // ---------- demo mode ----------
 // Only for the sample family from "Try a demo": switch between Mummy's and Priya's phone, and set things off now.
