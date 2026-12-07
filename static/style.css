@@ -183,3 +183,31 @@ input[aria-invalid=true] { border-color: var(--red); }
 /* ---------- voice messages ---------- */
 .listen { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; background: #fff; border-color: var(--teal); color: #1E5A4C; font-weight: 700; min-height: 46px; padding: 10px 16px; }
 audio.voice { display: block; width: 100%; margin: 4px 0 8px; }
+
+/* ---------- hover: anything clickable shows it is under the mouse ---------- */
+/* Only on devices with a mouse; on phones a tap shows the :active press instead. */
+button, .callbtn, .chip, .switch input, summary { transition: background-color .15s, border-color .15s, box-shadow .15s, color .15s, transform .1s; }
+button:disabled { cursor: not-allowed; opacity: .6; }
+button:not(:disabled):active, .callbtn:active, .chip:active { transform: translateY(1px); }
+@media (hover: hover) {
+  /* light buttons: tint + teal border + soft ring */
+  button:not(:disabled):hover, .chip:hover {
+    background: #E6F2EE; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(47, 143, 124, .18);
+  }
+  /* dark buttons: a little lighter */
+  .primary:not(:disabled):hover, .actions button:first-child:not(:disabled):hover, .callbtn:hover,
+  .chips button[aria-pressed=true]:hover, .chip:has(input:checked):hover {
+    background: #2E5A50; border-color: #2E5A50; color: #fff; box-shadow: 0 0 0 3px rgba(30, 58, 52, .22);
+  }
+  .callbtn.ghost:hover { background: #E6F2EE; color: var(--ink); border-color: var(--teal); }
+  /* coloured buttons keep their colour, a shade darker */
+  .answer:not(:disabled):hover, .big-help:not(:disabled):hover { background: #267766; border-color: #267766; color: #fff; }
+  .decline:not(:disabled):hover, .endcall:not(:disabled):hover { background: #962F20; border-color: #962F20; color: #fff; }
+  .listen:not(:disabled):hover { background: #D6EDE5; }
+  /* text links: no box, just a stronger underline and darker colour */
+  .link:not(:disabled):hover { background: none; box-shadow: none; color: #1E5A4C; text-decoration-thickness: 2px; }
+  .tableview summary:hover { color: #1E5A4C; text-decoration: underline; }
+  /* switches: ring around the toggle when the row is hovered */
+  .switch:hover input { box-shadow: 0 0 0 4px rgba(47, 143, 124, .2); }
+  .switch { cursor: pointer; }
+}
