@@ -113,19 +113,20 @@ def raise_level(st, level):
 # ---------- building Saathi's line ----------
 class Line:
     def __init__(self):
-        self.latin, self.deva, self.en = [], [], []
+        self.latin, self.deva, self.en, self.parts = [], [], [], []
 
     def add(self, key):
         la, de, en = P[key]
-        self.latin.append(la); self.deva.append(de); self.en.append(en)
+        self.latin.append(la); self.deva.append(de); self.en.append(en); self.parts.append((la, de, en))
         return self
 
     def raw(self, la, de, en=None):
-        self.latin.append(la); self.deva.append(de); self.en.append(en if en is not None else la)
+        en = en if en is not None else la
+        self.latin.append(la); self.deva.append(de); self.en.append(en); self.parts.append((la, de, en))
         return self
 
     def out(self):
-        return dict(latin=' '.join(self.latin), deva=' '.join(self.deva), en=' '.join(self.en))
+        return dict(latin=' '.join(self.latin), deva=' '.join(self.deva), en=' '.join(self.en), parts=self.parts)
 
 
 # ---------- the call ----------

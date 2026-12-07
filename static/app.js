@@ -312,10 +312,11 @@ function reminderScreen(id, label) {
   busy = true;
   show('t-reminder');
   const first = ME?.first_name || '';
-  const line = { latin: `${first} ji, ${label} lene ka samay ho gaya hai.`, deva: `${first} जी, ${label} लेने का समय हो गया है।` };
+  const line = { latin: `${first} ji, ${label} lene ka samay ho gaya hai.`, deva: `${first} जी, ${label} लेने का समय हो गया है।`,
+                 en: `${first} ji, it's time to take your ${label}.` };
   $('#remSay').textContent = showText(line);
   if ('speechSynthesis' in window) pickVoice();
-  speak(line);
+  api(`/api/doses/${id}/say`).then(speak, () => speak(line));
   navigator.vibrate?.([300, 150, 300]);
   const act = async action => {
     stopSpeaking();
@@ -699,10 +700,14 @@ window.addEventListener('resize', () => { clearTimeout(window.rz); window.rz = s
 // The server decides every line (call_engine.py). This side only speaks, listens and shows text.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let VOICE = null, VOICE_EN = null;
+// Backup voice (no ElevenLabs key, or offline): the most natural one this browser has.
+// Neural "Online (Natural)" voices (Edge) beat Google's, which beat the older system voices.
 function pickVoice() {
   const vs = speechSynthesis.getVoices();
-  VOICE = vs.find(v => /^hi/i.test(v.lang) && /google/i.test(v.name)) || vs.find(v => /^hi/i.test(v.lang)) || null;
-  VOICE_EN = vs.find(v => /^en-IN/i.test(v.lang)) || null;
+  const rank = v => (/natural|neural/i.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 2 : 0) + (/swara|madhur|lekha|neerja|prabhat/i.test(v.name) ? 1 : 0);
+  const best = re => vs.filter(v => re.test(v.lang)).sort((a, b) => rank(b) - rank(a))[0] || null;
+  VOICE = best(/^hi/i);
+  VOICE_EN = best(/^en-IN/i) || best(/^en/i);
 }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
@@ -710,8 +715,38 @@ const call = { id: null, kind: null, step: null, rec: null, silence: null, timer
 const showText = line => en() ? (line.en || line.latin) : hi() ? line.deva : line.latin;
 
 let speakId = 0;
-function stopSpeaking() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
-function speak(line) {
+const player = new Audio();   // Saathi's own voice (ElevenLabs mp3s from the server), one part after another
+function stopSpeaking() { speakId++; player.pause(); player.onended = player.onerror = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+
+// Play the server's mp3 parts in order. Resolves true when all played, false if any failed (then the browser voice takes over).
+function playParts(urls, id) {
+  return new Promise(resolve => {
+    urls.forEach(u => fetch(u).catch(() => null));   // start loading every part now: no gaps between them
+    let i = 0;
+    const next = () => {
+      if (id !== speakId || i >= urls.length) return resolve(true);
+      player.src = urls[i++];
+      player.onended = next;
+      player.onerror = () => resolve(false);
+      player.play().catch(() => resolve(false));   // e.g. the browser blocks sound before the first tap
+    };
+    next();
+  });
+}
+
+async function speak(line) {
+  if (line.audio?.length) {
+    stopSpeaking();
+    const id = speakId;
+    $('#callAvatar')?.classList.add('speaking');
+    const ok = await playParts(line.audio, id);
+    $('#callAvatar')?.classList.remove('speaking');
+    if (ok || id !== speakId) return;
+  }
+  return speakBrowser(line);
+}
+
+function speakBrowser(line) {
   return new Promise(done => {
     if (!('speechSynthesis' in window) || !line.latin) return done();
     stopSpeaking();
@@ -740,15 +775,31 @@ function stopListening() {
   if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch (e) { /* ignore */ } }
 }
 
-function listen(lang) {
+// Barge-in: the mic is already on while Saathi speaks, so the elder can answer without waiting.
+// The phone's mic can also hear Saathi's own voice from the speaker: words that are all in Saathi's
+// current sentence are taken as that echo and ignored; anything else is the elder, and Saathi stops talking.
+const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
+function isEcho(heard, line) {
+  if (!line) return false;
+  const said = new Set(wordsOf(`${line.latin} ${line.deva} ${line.en}`));
+  return wordsOf(heard).every(w => said.has(w));
+}
+
+function listen(lang, during = null) {
   stopListening();
   if (en()) lang = 'en-IN';   // English speakers: always Indian English recognition
   call.lang = lang;
-  if (!SR || call.srBlocked) { setMic(t('micTypeBelow')); return; }
+  call.barged = false;
+  if (!SR || call.srBlocked) { if (!during) setMic(t('micTypeBelow')); return; }
   const r = new SR(); call.rec = r;
   r.lang = lang; r.interimResults = true; r.maxAlternatives = 1;
   r.onresult = ev => {
     const res = ev.results[ev.results.length - 1], t = res[0].transcript;
+    if (during && !call.barged) {
+      if (isEcho(t, during)) return;               // only Saathi's own voice coming back
+      call.barged = true; stopSpeaking();          // the elder is talking: Saathi stops and listens
+      setMic(window.t('micListening'), true);
+    }
     $('#heard').textContent = t + (res.isFinal ? '' : ' …');
     if (res.isFinal) send(t, true);
   };
@@ -758,8 +809,14 @@ function listen(lang) {
       setMic(t(ev.error === 'network' ? 'micNoNet' : 'micBlocked'));
     }
   };
-  r.onend = () => { if (call.rec === r) { call.rec = null; setMic(t('micTapOrType')); } };
-  try { r.start(); setMic(t('micListening'), true); } catch (e) { setMic(t('micTapOrType')); }
+  r.onend = () => {
+    if (call.rec !== r) return;
+    call.rec = null;
+    if (during && call.barged && !call.sending) listen(lang);   // they stopped mid-way: keep listening normally
+    else if (!during) setMic(t('micTapOrType'));
+  };
+  try { r.start(); if (!during) setMic(t('micListening'), true); } catch (e) { if (!during) setMic(t('micTapOrType')); }
+  if (during) return;   // no "can you hear me?" timer while Saathi is still talking
   if (call.kind === 'help' && call.step === 'help' && ME?.consent.record) startClip();
   // nobody spoke for a while: ask "can you hear me?" (twice ends the call)
   call.silence = setTimeout(() => turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })), 12000);
@@ -784,8 +841,13 @@ async function turn(promise) {
   $('#heard').textContent = '';
   setMic(t('micSpeaking'));
   if (res.done) { await speak(res.say); return callDone(res.summary, res.id); }
+  // listen while speaking (not for the help message itself when the voice is recorded: the clip must be only the elder)
+  const bargeIn = !(call.step === 'help' && ME?.consent.record);
+  if (bargeIn) { listen(res.listen, res.say); setMic(t('micSpeakingBarge')); }
   await speak(res.say);
-  if (seq === call.seq && call.id) listen(res.listen);
+  if (seq !== call.seq || !call.id) return;
+  if (call.barged) return;            // the elder already started answering
+  listen(res.listen);
 }
 
 async function startCall(kind) {

@@ -67,6 +67,22 @@ Demo data: set up an elder in the app (and link family), then run `python3 seed_
    - **Several elders on one family phone:** "➕ Follow another elder" links another code (for example Nani). A switcher at the top shows each elder with a red count of things waiting for review; a message from the elder not on screen shows a toast and updates the count live. Notifications cover all of them.
    - **Real phone calls (Twilio)**, off until configured (below).
 
+## Saathi's voice (recommended)
+
+By default Saathi speaks with the browser's own voice, which differs from phone to phone. With an ElevenLabs key it speaks in one clear, natural voice everywhere (Hindi read from Devanagari, English for English speakers), on the app and on Twilio calls:
+
+```bash
+export ELEVENLABS_API_KEY=...            # never commit this
+export ELEVENLABS_VOICE_ID=...           # optional; default is "Eric", calm and warm
+python3 tts.py --warm                    # optional: make every fixed sentence in advance (about 3,000 characters, once)
+```
+
+- Each line is split into its parts ("Theek hai, maine note kar liya." + "Aapne aaj ki dawai li?"). Each part becomes one mp3, made once and kept in `tts_cache/` (not in git), so fixed sentences play at once and cost nothing after the first time. Only names, readings and the elder's own message are made during the call.
+- `/api/tts/<id>.mp3` needs no login, but the id is an HMAC with a secret only this server has, so nobody can make it speak other text on your account.
+- If ElevenLabs can't be reached or the key is wrong, the app quietly uses the browser voice (the backup now picks the most natural voice the browser has).
+
+**Talking over Saathi (barge-in):** the mic is already listening while Saathi speaks. When the elder starts talking, Saathi stops and takes the answer. Words that are all from Saathi's current sentence are treated as its own voice coming back through the speaker and ignored. Barge-in is off only while a help message is being recorded, so the recording holds only the elder's voice.
+
 ## Real phone calls (optional)
 
 With these set, the scheduler also phones the elder at the call time (and on each retry); the app still rings too, and whichever is answered first wins. The elder talks on an ordinary phone: Saathi speaks Hindi (`Polly.Aditi`), Twilio turns the answer into text, and it goes through the same `call_engine.py`, so the family sees the same summary.

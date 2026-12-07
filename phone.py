@@ -95,7 +95,11 @@ def say(text, lang="hi-IN"):
 
 
 def spoken(out, english):
-    """English elders hear the English line; everyone else hears Devanagari, which the Hindi voice reads best."""
+    """The same Saathi voice as the app (ElevenLabs, <Play>) when it's on; otherwise Twilio's own voice.
+    English elders hear the English line; everyone else hears Devanagari, which the Hindi voice reads best."""
+    if out["say"].get("audio"):
+        base = config()["base"]
+        return "".join(f"<Play>{escape(base + u)}</Play>" for u in out["say"]["audio"])
     return say(out["say"]["en"], "en-IN") if english else say(out["say"]["deva"])
 
 

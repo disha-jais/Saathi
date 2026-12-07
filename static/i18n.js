@@ -72,6 +72,7 @@ const T = {
   asked: ['Saathi ne poocha', 'साथी ने पूछा', "Saathi asked"],
   youSaid: ['Aapne kaha', 'आपने कहा', "You said"],
   micOff: ['Sunna band hai', 'सुनना बंद है', "Not listening"],
+  micSpeakingBarge: ['Saathi bol raha hai… aap beech mein bhi bol sakte hain', 'साथी बोल रहा है… आप बीच में भी बोल सकते हैं', 'Saathi is speaking… you can talk any time'],
   micSpeaking: ['Saathi bol raha hai…', 'साथी बोल रहा है…', "Saathi is speaking…"],
   micListening: ['Sun raha hoon… boliye', 'सुन रहा हूँ… बोलिए', "Listening… please speak"],
   micRecording: ['Sun raha hoon… 🔴 aapki awaaz parivaar ke liye record ho rahi hai', 'सुन रहा हूँ… 🔴 आपकी आवाज़ परिवार के लिए रिकॉर्ड हो रही है', "Listening… 🔴 recording your voice for your family"],

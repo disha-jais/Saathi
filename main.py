@@ -26,6 +26,7 @@ import call_engine
 import history
 import push
 import trends
+import tts
 
 ROOT = Path(__file__).parent
 DB = Path(os.environ.get("SAATHI_DB", ROOT / "saathi.db"))  # tests point this at a throwaway file
@@ -161,6 +162,11 @@ CREATE TABLE IF NOT EXISTS contacts (  -- people nearby the family can ask to ch
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tts_parts (  -- what each /api/tts/<id>.mp3 says, so it can be made when first played
+  id TEXT PRIMARY KEY,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS family (
   id INTEGER PRIMARY KEY,
   token TEXT UNIQUE NOT NULL,
@@ -207,6 +213,9 @@ with db() as c:
     if not c.execute("SELECT 1 FROM settings WHERE key = 'vapid_pem'").fetchone():
         c.execute("INSERT INTO settings (key, value) VALUES ('vapid_pem', ?)", (push.new_vapid_pem(),))
     VAPID = push.load_key(c.execute("SELECT value FROM settings WHERE key = 'vapid_pem'").fetchone()[0])
+    if not c.execute("SELECT 1 FROM settings WHERE key = 'tts_secret'").fetchone():
+        c.execute("INSERT INTO settings (key, value) VALUES ('tts_secret', ?)", (secrets.token_hex(32),))
+    TTS_SECRET = bytes.fromhex(c.execute("SELECT value FROM settings WHERE key = 'tts_secret'").fetchone()[0])
 
 
 def now():
@@ -576,6 +585,35 @@ def load_call(con, call_id, elder_id):
     return st
 
 
+def tts_register(con, text):
+    pid = tts.part_id(TTS_SECRET, text)
+    con.execute("INSERT OR IGNORE INTO tts_parts (id, text, created_at) VALUES (?,?,?)", (pid, text, now()))
+    return pid
+
+
+def with_audio(con, line, lang):
+    """Saathi's line for the client: the text, plus one mp3 URL per part when the ElevenLabs voice is on."""
+    parts = line.pop("parts", [])
+    line["audio"] = [f"/api/tts/{tts_register(con, tts.spoken_text(p, lang))}.mp3" for p in parts
+                     if tts.spoken_text(p, lang).strip()] if tts.enabled() else []
+    return line
+
+
+@app.get("/api/tts/{pid}.mp3")
+async def tts_audio(pid: str):
+    """No login: the id is an HMAC only this server can make, so it works for the phone and for Twilio."""
+    if not re.fullmatch(r"[0-9a-f]{32}", pid):
+        raise HTTPException(404, "Not found")
+    with db() as con:
+        row = con.execute("SELECT text FROM tts_parts WHERE id = ?", (pid,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Not found")
+    path = await tts.make(pid, row["text"])
+    if not path:
+        raise HTTPException(503, "Voice not available right now")
+    return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 async def save_turn(con, call_id, elder_id, st, line):
     done = st["done"]
     con.execute("UPDATE calls SET state = ?, status = ?, ended_at = ? WHERE id = ?",
@@ -583,7 +621,7 @@ async def save_turn(con, call_id, elder_id, st, line):
     con.commit()
     if done:
         await hub.send(elder_id, dict(type="call_done", id=call_id, kind=st["kind"], private=st["kind"] == "checkin"))
-    return dict(id=call_id, say=line, step=st["step"], done=done,
+    return dict(id=call_id, say=with_audio(con, line, st.get("lang", "hinglish")), step=st["step"], done=done,
                 listen="en-IN" if st["step"] in ("reading", "confirm") else "hi-IN",  # numbers are heard better in Indian English
                 summary=call_engine.summary(st) if done else None)
 
@@ -904,6 +942,22 @@ class DoseIn(BaseModel):
         if v not in ("taken", "snooze"):
             raise ValueError("Choose taken or snooze")
         return v
+
+
+@app.get("/api/doses/{dose_id}/say")
+def dose_say(dose_id: int, me=Depends(whoami)):
+    """What the reminder screen says aloud, in the elder's language, with the Saathi voice when it's on."""
+    elder_only(me)
+    with db() as con:
+        d = con.execute("SELECT r.label FROM doses d JOIN reminders r ON r.id = d.reminder_id WHERE d.id = ? AND d.elder_id = ?",
+                        (dose_id, me["elder_id"])).fetchone()
+        e = con.execute("SELECT name, language FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        if not d:
+            raise HTTPException(404, "Reminder not found")
+        first, lb = e["name"].split()[0], d["label"]
+        line = call_engine.Line().raw(f"{first} ji, {lb} lene ka samay ho gaya hai.", f"{first} जी, {lb} लेने का समय हो गया है।",
+                                      f"{first} ji, it's time to take your {lb}.").out()
+        return with_audio(con, line, e["language"])
 
 
 @app.post("/api/doses/{dose_id}")
