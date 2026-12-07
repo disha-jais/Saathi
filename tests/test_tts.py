@@ -71,3 +71,6 @@ def test_elevenlabs_down_gives_503(pair, monkeypatch, tmp_path):
     E, _ = pair
     r = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
     assert c.get(r["say"]["audio"][0]).status_code == 503                   # the app then falls back to the browser voice
+    r = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
+    assert r["say"]["audio"] == []                                          # a rejected key isn't tried on every line
+    monkeypatch.setattr(tts, "_rejected", False)

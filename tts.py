@@ -27,6 +27,7 @@ MODEL = "eleven_multilingual_v2"          # the best Hindi of their models
 DEFAULT_VOICE = "OtEfb2LVzIE45wdYe54M"    # the voice chosen for Saathi in the ElevenLabs voice library
 SETTINGS = {"stability": 0.55, "similarity_boost": 0.8, "style": 0.1, "use_speaker_boost": True, "speed": 0.9}
 _locks: dict[str, asyncio.Lock] = {}
+_rejected = False   # ElevenLabs refused the key: use the browser voice until the server restarts
 
 
 def key():
@@ -38,7 +39,7 @@ def voice():
 
 
 def enabled():
-    return bool(key())
+    return bool(key()) and not _rejected
 
 
 def part_id(secret: bytes, text: str):
@@ -68,6 +69,11 @@ async def make(pid, text):
                                       json={"text": text, "model_id": MODEL, "voice_settings": SETTINGS})
         except httpx.HTTPError as ex:
             log.warning("ElevenLabs request failed: %s", ex)
+            return None
+        if r.status_code == 401:
+            global _rejected
+            _rejected = True
+            log.warning("ElevenLabs rejected the API key; using the browser voice until the server restarts")
             return None
         if r.status_code != 200 or not r.content:
             log.warning("ElevenLabs said %s: %s", r.status_code, r.text[:200])
