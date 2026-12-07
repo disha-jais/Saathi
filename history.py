@@ -10,6 +10,7 @@ import call_engine
 
 IST = ZoneInfo("Asia/Kolkata")
 COMPLETED = ("answered", "ended_early")
+REACHED = COMPLETED + ("ok",)   # "I'm OK today": no readings, but Saathi heard from them
 
 
 def today():
@@ -54,7 +55,8 @@ def doctor_summary(name, created_at, calls, d1, d2, trend_items=()):
     calls = list(reversed(calls))
     checkins = [c for c in calls if c["kind"] == "checkin"]
     done = [c for c in checkins if c["status"] in COMPLETED]
-    missed_calls = [c for c in checkins if c["status"] not in COMPLETED]
+    missed_calls = [c for c in checkins if c["status"] not in REACHED]
+    ok_days = {local_day(c["started_at"]) for c in checkins if c["status"] == "ok"}
     first, last = max(d1, local_day(created_at)), min(d2, today())
     days = max((last - first).days + 1, 0)
     done_days = {local_day(c["started_at"]) for c in done}
@@ -67,6 +69,9 @@ def doctor_summary(name, created_at, calls, d1, d2, trend_items=()):
         f"Check-ins completed: on {len(done_days)} of {days} day{'s' if days != 1 else ''}"
         + (f" ({len(missed_calls)} not completed: no answer or \"Not now\")" if missed_calls else ""),
     ]
+    if ok_days - done_days:
+        n = len(ok_days - done_days)
+        lines.append(f"On {n} other day{'s' if n != 1 else ''} they tapped \"I'm OK today\" instead of a call (no readings)")
     if not done:
         lines.append("No completed check-ins in this period.")
         return "\n".join(lines + _messages(calls))

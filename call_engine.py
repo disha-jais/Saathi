@@ -390,6 +390,8 @@ def summary(st):
         reasons.append('No response during the call')
     if st['status'] == 'declined':
         reasons.append('Tapped "Not now" when Saathi called')
+    if st['status'] == 'ok':
+        reasons.append('Tapped "I\'m OK today" instead of a call')
     if st['status'] == 'missed':
         reasons.append(st.get('missed_note') or "Saathi couldn't reach them today")
     return dict(

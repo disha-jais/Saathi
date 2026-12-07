@@ -485,3 +485,33 @@ def test_emergency_contacts(pair):
     assert c.delete(f"/api/contacts/{cid}", headers=F).json()["ok"]
     assert c.delete(f"/api/contacts/{cid}", headers=F).status_code == 404
     assert len(c.get("/api/contacts", headers=E).json()["contacts"]) == 4
+
+
+def test_im_ok_counts_as_todays_checkin(pair):
+    E, F = pair
+    r = c.post("/api/calls/ok", headers=E).json()
+    assert r["today"]["state"] == "done"
+    assert c.post("/api/calls/ok", headers=F).status_code == 403
+    assert c.post("/api/calls/ok", headers=E).status_code == 409   # once a day
+    calls = c.get("/api/calls", headers=F).json()["calls"]
+    ok = next(x for x in calls if x["id"] == r["id"])
+    assert ok["status"] == "ok" and not ok["concern"] and "I'm OK today" in ok["summary"]["reasons"][0]
+    with main.db() as con:
+        msg = main.push_message(con, ok_elder_id(E), dict(type="call_done", id=r["id"], kind="checkin"), True)
+    assert msg and "all is fine" in msg[1]["title"]
+
+
+def ok_elder_id(E):
+    with main.db() as con:
+        return con.execute("SELECT id FROM elders WHERE token = ?", (E["Authorization"].split()[1],)).fetchone()["id"]
+
+
+def test_im_ok_breaks_not_reached_streak():
+    import trends
+    from datetime import date
+    mk = lambda day, status: dict(kind="checkin", status=status, started_at=f"2026-03-{day:02d}T05:00:00+00:00",
+                                  summary=dict(readings=[], med="unknown", symptoms=[]))
+    calls = [mk(1, "missed"), mk(2, "missed"), mk(3, "missed")]
+    assert any(t["key"] == "not_reached" for t in trends.compute(calls, date(2026, 3, 3)))
+    calls[-1] = mk(3, "ok")
+    assert not any(t["key"] == "not_reached" for t in trends.compute(calls, date(2026, 3, 3)))

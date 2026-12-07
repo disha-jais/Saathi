@@ -173,6 +173,8 @@ async function elderHome(e) {
     : td.state === 'retrying' ? t('retrying', { time: sayISO(td.next_at) })
     : td.state === 'missed' ? t('missed')
     : t('daily', { time: sayHHMM(e.call_time) });
+  $('#imOk').hidden = !e.consent.calls || ['answered', 'ok'].includes(today?.status);
+  $('#imOk').onclick = () => imOk($('#imOk'));
   $('#code').textContent = e.link_code.replace(/(...)(...)/, '$1 $2');
   $('#people').innerHTML = e.family.length
     ? e.family.map(f => `<li>${esc(t('linked', { name: f.name }))}</li>`).join('')
@@ -358,6 +360,9 @@ async function familyHome(e, myName) {
       : t.state === 'retrying' ? `${lastTry.outcome === 'declined' ? `${L} tapped "Not now"` : 'No answer'} at ${clock(lastTry.at)}. Saathi will try again at ${clock(t.next_at)} (try ${t.tries.length + 1} of ${t.max_tries}). This is common and doesn't mean something is wrong.`
       : t.state === 'late' ? `Saathi didn't call at ${time12(e.call_time)} today. ${L} can still start the call from the app.`
       : `Nothing yet today. ${L}'s call is at ${time12(e.call_time)}.`)}</p>`;
+  } else if (today.status === 'ok') {
+    body.innerHTML = `<p><span class="badge ok">👍 All fine</span> <span class="meta">${clock(today.started_at)}</span></p>
+      <p>${esc(L)} tapped "I'm OK today" instead of talking. No readings today.</p>${callBtn(true)}`;
   } else if (['declined', 'unanswered', 'missed'].includes(today.status)) {
     body.innerHTML = `<p><span class="badge unknown">Not completed</span></p>
       <p>${today.status === 'missed' ? `${esc(today.summary.reasons[0])}.` : today.status === 'declined' ? `${esc(L)} tapped "Not now" at ${clock(today.started_at)}.` : `${esc(L)} didn't respond during the call at ${clock(today.started_at)}.`}
@@ -545,6 +550,7 @@ function timelineItem(c, L) {
   const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
     : c.concern ? `<p class="meta open">Open: not reviewed yet</p>` : '';
   if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p><p class="quote small">“${esc(s.help_msg)}”</p>${listenBtn(c, L)}${rev}`;
+  if (c.status === 'ok') return `<p><span class="badge ok">👍 All fine</span> ${t}</p><p class="meta">Tapped "I'm OK today" instead of a call. No readings.</p>`;
   if (['declined', 'unanswered', 'missed'].includes(c.status))
     return `<p><span class="badge unknown">Not completed</span> ${t}</p><p class="meta">${c.status === 'missed' ? esc(s.reasons[0]) : c.status === 'declined' ? 'Tapped "Not now"' : 'No answer during the call'}. Not a sign that something is wrong, or that all is fine.</p>${rev}`;
   const [lvl, cls] = LEVEL[s.level] || LEVEL.unknown;
@@ -770,7 +776,16 @@ function ring(td) {
   clearTimeout(ring.timer);
   ring.timer = setTimeout(() => { if ($('#answer')) { busy = false; route(); } }, ((td?.ring_secs || 60) + 3) * 1000);
   $('#answer').onclick = () => { clearTimeout(ring.timer); startCall('checkin'); };
+  $('#ringOk').onclick = () => imOk($('#ringOk'));
   $('#decline').onclick = async () => { clearTimeout(ring.timer); await api('/api/calls/declined', { method: 'POST' }).catch(() => null); busy = false; route(); };
+}
+
+// "I'm OK today": a check-in without a conversation. Stops today's rings; the family sees "all fine".
+async function imOk(btn) {
+  btn.disabled = true; clearTimeout(ring.timer);
+  try { await api('/api/calls/ok', { method: 'POST' }); toast(t('imOkSent')); }
+  catch (ex) { toast(ex.message); }
+  busy = false; route();
 }
 
 // ---------- the elder's voice for a help message ----------

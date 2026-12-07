@@ -628,6 +628,32 @@ async def call_end(call_id: int, me=Depends(whoami)):
         return await save_turn(con, call_id, me["elder_id"], st, dict(latin="", deva=""))
 
 
+@app.post("/api/calls/ok")
+async def call_ok(me=Depends(whoami)):
+    """The elder taps "I'm OK today" instead of talking. Counts as today's check-in: no more rings or retries,
+    nothing to review, and the family hears "all is fine" (only if sharing is on)."""
+    elder_only(me)
+    at = ist_now()
+    with db() as con:
+        e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        a, b = history.utc_bounds(at.date(), at.date())
+        if con.execute("SELECT 1 FROM calls WHERE elder_id = ? AND kind = 'checkin' AND status IN ('answered','ok') "
+                       "AND started_at >= ? AND started_at < ?", (e["id"], a, b)).fetchone():
+            raise HTTPException(409, "Today's check-in is already done")
+        st = today_status(con, e, at)
+        if st["state"] == "ringing":
+            con.execute("UPDATE attempts SET outcome = 'ok' WHERE elder_id = ? AND day = ? AND n = ?",
+                        (e["id"], at.date().isoformat(), len(st["tries"])))
+        cs, _ = call_engine.start("checkin", e["name"].split()[0])
+        cs.update(done=True, status="ok", step="done", transcript=[], feel="fine")
+        cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at, ended_at) VALUES (?,?,?,?,?,?)",
+                          (e["id"], "checkin", "ok", json.dumps(cs, ensure_ascii=False), iso(at), iso(at)))
+        cid = cur.lastrowid
+        today = today_status(con, e, at)
+    await hub.send(e["id"], dict(type="call_done", id=cid, kind="checkin", private=True))
+    return dict(ok=True, id=cid, today=today)
+
+
 @app.post("/api/calls/declined")
 async def call_declined(me=Depends(whoami)):
     """The elder tapped "Not now" ("baad mein"). Saathi tries again later; after the last try the family is told.

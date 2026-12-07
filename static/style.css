@@ -246,3 +246,10 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
   .sosbtn:hover { filter: brightness(.96); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
   .sosbtn.s112:hover { filter: brightness(1.1); }
 }
+
+/* "I'm OK today" */
+.okbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin-top: 12px; padding: 14px 16px;
+  border-radius: 16px; border: 2px solid #9cc9b5; background: #eaf5ef; color: #1f4d3a; font: inherit; font-weight: 700; font-size: 1.15em; cursor: pointer; }
+.okbtn small { font-weight: 500; font-size: .75em; opacity: .85; }
+.ring .okbtn { max-width: 340px; margin: 22px auto 0; }
+@media (hover:hover) { .okbtn:hover { background: #dbefe4; border-color: #6fae93; } }

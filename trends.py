@@ -5,7 +5,7 @@ next step ("mention it to the doctor"); they never diagnose.
 """
 from datetime import timedelta
 
-from history import COMPLETED, local_day
+from history import COMPLETED, REACHED, local_day
 
 BP_RISE = (10, 8)    # systolic, diastolic: average of the last 3 vs the 3 before
 SUGAR_RISE = 30
@@ -87,7 +87,7 @@ def compute(calls, end_day, label="them", missed_doses=0):
         if c["kind"] == "checkin":
             by_day.setdefault(local_day(c["started_at"]), []).append(c["status"])
     streak, d = 0, end_day
-    while d in by_day and not any(s in COMPLETED for s in by_day[d]):
+    while d in by_day and not any(s in REACHED for s in by_day[d]):
         streak, d = streak + 1, d - timedelta(days=1)
     if streak >= 2:
         out.append(dict(key="not_reached", title=f"No completed check-in {streak} days in a row",
