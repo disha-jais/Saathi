@@ -81,7 +81,12 @@ async function route() {
 function welcome() {
   demoBar(null);
   show('t-welcome');
-  app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { store.role = b.dataset.role; route(); });
+  // right after "who are you?": how Saathi works for that person, then setup (elder) or the link code (family)
+  app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
+    const role = b.dataset.role; store.role = role;
+    if (!localStorage.getItem('saathi.guide.' + role) && !store.token(role)) return guide(role, null, route);
+    route();
+  });
   $('#guideHow').onclick = () => guide('welcome', null, welcome);
   $('#tryDemo').onclick = async () => {
     try {
@@ -250,8 +255,10 @@ async function renderSwitch() {
 // ---------- how to use: a short guide, the first time on this phone and from "❓ How to use" ----------
 // Welcome and elder guides follow the chosen language (texts in i18n.js) and can be read aloud;
 // the family guide is in English like the rest of the family screens.
-const FAMILY_GUIDE = L => [
-  ['👋', `You're linked to ${L}`, `After each daily check-in you'll see how ${L} is feeling, medicine, and any BP or sugar reading ${L} gave. It's what ${L} said, not a medical assessment.`],
+const FAMILY_GUIDE = (L, linked) => [
+  linked
+    ? ['👋', `You're linked to ${L}`, `After each daily check-in you'll see how ${L} is feeling, medicine, and any BP or sugar reading ${L} gave. It's what ${L} said, not a medical assessment.`]
+    : ['👋', 'Stay close, every day', `Next you'll type the 6-letter code from your elder's Saathi screen. Then, after each daily check-in, you'll see how they are feeling, medicine, and any BP or sugar reading they gave. It's what they said, not a medical assessment.`],
   ['🚨', 'Red cards come first', `A message from ${L}, or a check-in that needs attention, shows at the top in red with a suggested next step. Tap "I contacted ${L}" or "Mark reviewed" so the rest of the family knows it's handled.`],
   ['📈', 'See the pattern', '"This week" and the trend cards show changes over several days. History has charts and "Copy summary for doctor" for the next visit.'],
   ['💊', `Set things up for ${L}`, `Add medicine reminders and people nearby (a neighbour or a relative close by). They appear on ${L}'s phone as reminders and one-tap call buttons.`],
@@ -259,13 +266,14 @@ const FAMILY_GUIDE = L => [
   ['🔒', `${L} decides`, `${L} can turn sharing off at any time. Then you'll only see the messages ${L} chooses to send.`],
 ];
 let guiding = false;
+const cap = x => x.replace(/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "your elder decides" at a sentence start
 function guide(kind, e, done) {
   guiding = true; stopSpeaking();
   show('t-guide');
-  const L = e?.family_label || '';
-  // a time in each language, for "Har din {time} phone bajega"
+  const L = e?.family_label || 'your elder';
+  // a time in each language, for "Har din {time} phone bajega"; before setup, "at the time you choose"
   const timeIn = i => {
-    if (!e?.call_time) return '';
+    if (!e?.call_time) return ['aapke chune hue samay par', 'आपके चुने हुए समय पर', 'your chosen time'][i];
     const [h, m] = e.call_time.split(':').map(Number), mm = String(m).padStart(2, '0');
     if (i === 2) return `${(h % 12) || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}`;
     const part = h >= 4 && h < 12 ? ['subah', 'सुबह'] : h >= 12 && h < 16 ? ['dopahar', 'दोपहर'] : h >= 16 && h < 20 ? ['shaam', 'शाम'] : ['raat', 'रात'];
@@ -274,7 +282,7 @@ function guide(kind, e, done) {
   const fill = (k, i) => (T[k]?.[i] ?? '').replace('{time}', timeIn(i));
   const split = x => { const m = x.match(/^(\S+)\s+(.*)$/s); return m ? [m[1], m[2]] : ['', x]; };
   const slides = kind === 'family'
-    ? FAMILY_GUIDE(L).map(([icon, title, body]) => ({ icon, title, body }))
+    ? FAMILY_GUIDE(L, !!e).map(([icon, title, body]) => ({ icon, title: cap(title), body: cap(body) }))
     : Array.from({ length: kind === 'elder' ? 6 : 3 }, (_, n) => {
         const k = `g${kind === 'elder' ? 'e' : 'w'}${n + 1}`, [icon, title] = split(t(k + 't'));
         return { icon, title, body: t(k + 'b', { time: timeIn(li()) }),
