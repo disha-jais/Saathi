@@ -700,11 +700,13 @@ window.addEventListener('resize', () => { clearTimeout(window.rz); window.rz = s
 // The server decides every line (call_engine.py). This side only speaks, listens and shows text.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let VOICE = null, VOICE_EN = null;
-// Backup voice (no ElevenLabs key, or offline): the most natural one this browser has.
-// Neural "Online (Natural)" voices (Edge) beat Google's, which beat the older system voices.
+// Without an ElevenLabs key Saathi uses the browser's voice: the most natural one it has.
+// Microsoft Edge has free neural voices ("Madhur Online (Natural)", Hindi) that sound close to a real person;
+// they beat Google's, which beat the older system voices (Apple's Lekha). Saathi speaks as a man
+// ("main sun raha hoon"), so the male voices (Madhur, Prabhat) come first.
 function pickVoice() {
   const vs = speechSynthesis.getVoices();
-  const rank = v => (/natural|neural/i.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 2 : 0) + (/swara|madhur|lekha|neerja|prabhat/i.test(v.name) ? 1 : 0);
+  const rank = v => (/natural|neural/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0) + (/madhur|prabhat/i.test(v.name) ? 1 : 0);
   const best = re => vs.filter(v => re.test(v.lang)).sort((a, b) => rank(b) - rank(a))[0] || null;
   VOICE = best(/^hi/i);
   VOICE_EN = best(/^en-IN/i) || best(/^en/i);
