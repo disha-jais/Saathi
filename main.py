@@ -970,7 +970,7 @@ def dose_say(dose_id: int, me=Depends(whoami)):
         if not d:
             raise HTTPException(404, "Reminder not found")
         first, lb = e["name"].split()[0], d["label"]
-        line = call_engine.Line().raw(f"{first} ji, {lb} lene ka samay ho gaya hai.", f"{first} जी, {lb} लेने का समय हो गया है।",
+        line = call_engine.Line().raw(f"{first} ji, {lb} lene ka samay ho gaya hai.", f"{first} जी, {call_engine.to_deva(lb)} लेने का समय हो गया है।",
                                       f"{first} ji, it's time to take your {lb}.").out()
         return with_audio(con, line, e["language"])
 

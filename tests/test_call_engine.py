@@ -152,3 +152,13 @@ def test_week_summary():
     assert rows["messages"]["value"] == "1" and "sugar" not in rows
     # a new elder: only the days since setup count
     assert trends.week_summary([], date(2026, 3, 14), date(2026, 3, 13))["rows"][0]["value"] == "0 of 2 days"
+
+
+def test_hinglish_words_spoken_in_devanagari():
+    # Hindi voices guess at Roman letters ("goli" came out as "gaali"): known words go to Devanagari
+    assert E.to_deva("BP ki goli") == "बी पी की गोली"
+    assert E.to_deva("Beta, dawai khatam ho gayi hai") == "बेटा, दवाई ख़त्म हो गई है"
+    assert E.to_deva("Metformin 500") == "Metformin 500"       # unknown words stay as typed
+    st, _ = E.start("help", "Sunita")
+    st, line = E.reply(st, "Beta, dawai khatam ho gayi hai, shaam ko le aana")
+    assert "दवाई ख़त्म हो गई है" in line["deva"] and "dawai khatam" in line["latin"]

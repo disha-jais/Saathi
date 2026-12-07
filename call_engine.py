@@ -94,6 +94,39 @@ def fmt(r):
     return f"BP {r['s']} over {r['d']}" if r['type'] == 'bp' else f"sugar {r['v']}"
 
 
+# Hinglish words in Roman letters, for the Hindi voice. Hindi voices read Devanagari; given Roman letters
+# they guess, and "goli" can come out as "gaali". Medicine names and typed messages go through this
+# before they are spoken. Words not in the list (names, rare words) stay as they are.
+DEVA_WORDS = {
+    # medicine
+    'goli': 'गोली', 'goliyan': 'गोलियाँ', 'golia': 'गोलियाँ', 'dawai': 'दवाई', 'dawa': 'दवा', 'davai': 'दवाई', 'dawaai': 'दवाई',
+    'dawaiyan': 'दवाइयाँ', 'tablet': 'टैबलेट', 'tablets': 'टैबलेट', 'capsule': 'कैप्सूल', 'syrup': 'सिरप', 'insulin': 'इंसुलिन',
+    'inhaler': 'इनहेलर', 'drops': 'ड्रॉप्स', 'injection': 'इंजेक्शन', 'bp': 'बी पी', 'sugar': 'शुगर', 'pressure': 'प्रेशर',
+    'thyroid': 'थायरॉइड', 'vitamin': 'विटामिन', 'calcium': 'कैल्शियम', 'heart': 'हार्ट', 'cholesterol': 'कोलेस्ट्रॉल',
+    'aadhi': 'आधी', 'ek': 'एक', 'do': 'दो', 'teen': 'तीन', 'wali': 'वाली', 'wala': 'वाला', 'wale': 'वाले',
+    'subah': 'सुबह', 'shaam': 'शाम', 'sham': 'शाम', 'raat': 'रात', 'dopahar': 'दोपहर', 'khana': 'खाना', 'khane': 'खाने',
+    'baad': 'बाद', 'pehle': 'पहले', 'pahle': 'पहले', 'khali': 'ख़ाली', 'pet': 'पेट',
+    # little words
+    'ki': 'की', 'ka': 'का', 'ke': 'के', 'ko': 'को', 'se': 'से', 'mein': 'में', 'me': 'में', 'par': 'पर', 'aur': 'और',
+    'hai': 'है', 'hain': 'हैं', 'ho': 'हो', 'hoon': 'हूँ', 'tha': 'था', 'thi': 'थी', 'gaya': 'गया', 'gayi': 'गई', 'gai': 'गई',
+    'liye': 'लिए', 'kya': 'क्या', 'kab': 'कब', 'ab': 'अब', 'abhi': 'अभी', 'aaj': 'आज', 'kal': 'कल', 'jaldi': 'जल्दी',
+    'thoda': 'थोड़ा', 'thodi': 'थोड़ी', 'bahut': 'बहुत', 'zyada': 'ज़्यादा', 'kam': 'कम', 'nahi': 'नहीं', 'nahin': 'नहीं',
+    'haan': 'हाँ', 'theek': 'ठीक', 'thik': 'ठीक', 'please': 'प्लीज़', 'mujhe': 'मुझे', 'main': 'मैं', 'mera': 'मेरा',
+    'meri': 'मेरी', 'mere': 'मेरे', 'aap': 'आप', 'tum': 'तुम', 'koi': 'कोई', 'kuch': 'कुछ', 'sab': 'सब',
+    # everyday
+    'khatam': 'ख़त्म', 'le': 'ले', 'lena': 'लेना', 'leni': 'लेनी', 'aana': 'आना', 'aao': 'आओ', 'aaiye': 'आइए', 'karna': 'करना',
+    'karo': 'करो', 'call': 'कॉल', 'beta': 'बेटा', 'beti': 'बेटी', 'maa': 'माँ', 'mummy': 'मम्मी', 'papa': 'पापा',
+    'ghar': 'घर', 'doctor': 'डॉक्टर', 'hospital': 'हॉस्पिटल', 'medicine': 'मेडिसिन', 'paani': 'पानी', 'pani': 'पानी',
+    'chai': 'चाय', 'dard': 'दर्द', 'sar': 'सर', 'chakkar': 'चक्कर', 'bukhar': 'बुख़ार', 'kamzori': 'कमज़ोरी',
+    'neend': 'नींद', 'khansi': 'खाँसी', 'saans': 'साँस', 'ghutne': 'घुटने', 'kamar': 'कमर',
+}
+
+
+def to_deva(text):
+    """Swap the Hinglish words we know for Devanagari, keeping everything else (and the punctuation) as it is."""
+    return re.sub(r"[A-Za-z]+", lambda m: DEVA_WORDS.get(m.group(0).lower(), m.group(0)), text)
+
+
 def fmt_deva(r):
     return f"बी पी {r['s']} ओवर {r['d']}" if r['type'] == 'bp' else f"शुगर {r['v']}"
 
@@ -192,7 +225,7 @@ def reply(st, text):
             return say(st, line.add('listening'))
         st['help_msg'] = raw
         st['step'] = 'help_confirm'
-        return say(st, line.raw(f'Maine suna: "{raw}".', f'मैंने सुना: "{raw}"।', f'I heard: "{raw}".').add('send_it'))
+        return say(st, line.raw(f'Maine suna: "{raw}".', f'मैंने सुना: "{to_deva(raw)}"।', f'I heard: "{raw}".').add('send_it'))
     if step == 'help_confirm':
         if NO.search(t):
             st['help_msg'] = None; st['step'] = 'help'
