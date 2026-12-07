@@ -35,6 +35,7 @@ Demo data: set up an elder in the app (and link family), then run `python3 seed_
    - Silence twice ends the call. "End call" keeps what was said.
    - Speech: the browser's Hindi voice and speech recognition (Chrome), with typing at every step. Numbers are heard in Indian English, which recognises them better.
 6. **Help message:** "Talk to Saathi" at any time. Saathi reads it back before sending. Family sees it first, in red, with a Call button.
+   - **Voice:** with "Record my voice" on, the elder's phone records only while the message itself is spoken (the screen says "🔴 recording your voice for the family"). It is kept only if the message was spoken, not typed, and only once it is sent. Family gets "▶ Listen to Mummy's voice" on the message card and in History. Turning recording off hides recordings and stops new ones. Needs a secure page (localhost or https), so not on a phone over plain http.
 7. **Family's today card:** level (All okay, Needs attention, Urgent, Unclear, Not completed), what was said, medicine, confirmed readings, and why.
 8. **Family dashboard** (step 5):
    - Open help messages come first, as red cards, each with a suggested next step.
@@ -84,9 +85,11 @@ They use a throwaway database, never `saathi.db`.
 | POST | `/api/reminders` | elder or family | `{label, time}` |
 | DELETE | `/api/reminders/{id}` | elder or family | Remove a reminder |
 | POST | `/api/doses/{id}` | elder | `{action: "taken" or "snooze"}` |
+| POST | `/api/calls/{id}/voice` | elder | Raw audio body (`audio/*`, up to 3 MB) for a sent help message |
+| GET | `/api/calls/{id}/voice` | elder or family | The recording (only while recording is on) |
 | GET | `/api/notes` | family | Family notes, newest first |
 | POST | `/api/notes` | family | `{text, call_id?}`: add a note, optionally about a call |
-| WS | `/ws?token=` | elder or family | Live events: `family_linked`, `elder_updated`, `call_done`, `reviewed`, `note`, `ring`, `ring_end`, `reminder`, `dose`, `reminders` |
+| WS | `/ws?token=` | elder or family | Live events: `family_linked`, `elder_updated`, `call_done`, `reviewed`, `note`, `ring`, `ring_end`, `reminder`, `dose`, `reminders`, `voice` |
 
 Auth is a random bearer token per device, kept in the browser. Fine for a hackathon; a real launch needs proper login (for example a phone OTP).
 

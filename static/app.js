@@ -286,6 +286,7 @@ async function familyHome(e, myName) {
       <h2>🚨 ${esc(L)} left a message</h2>
       <p class="meta">${when(c.started_at)}</p>
       <p class="quote">“${esc(c.summary.help_msg)}”</p>
+      ${listenBtn(c, L)}
       ${nextStep(c)}
       ${callBtn()}
       ${notesFor(c)}
@@ -495,7 +496,7 @@ function timelineItem(c, L) {
   const s = c.summary, t = `<span class="meta">${clock(c.started_at)}</span>`;
   const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
     : c.concern ? `<p class="meta open">Open: not reviewed yet</p>` : '';
-  if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p><p class="quote small">“${esc(s.help_msg)}”</p>${rev}`;
+  if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p><p class="quote small">“${esc(s.help_msg)}”</p>${listenBtn(c, L)}${rev}`;
   if (['declined', 'unanswered', 'missed'].includes(c.status))
     return `<p><span class="badge unknown">Not completed</span> ${t}</p><p class="meta">${c.status === 'missed' ? esc(s.reasons[0]) : c.status === 'declined' ? 'Tapped "Not now"' : 'No answer during the call'}. Not a sign that something is wrong, or that all is fine.</p>${rev}`;
   const [lvl, cls] = LEVEL[s.level] || LEVEL.unknown;
@@ -577,7 +578,7 @@ function pickVoice() {
 }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
-const call = { id: null, rec: null, silence: null, timer: null, t0: 0, srBlocked: false, sending: false, seq: 0, lang: 'hi-IN' };
+const call = { id: null, kind: null, step: null, rec: null, silence: null, timer: null, t0: 0, srBlocked: false, sending: false, seq: 0, lang: 'hi-IN' };
 const showText = line => ME?.language === 'hindi' ? line.deva : line.latin;
 
 let speakId = 0;
@@ -620,7 +621,7 @@ function listen(lang) {
   r.onresult = ev => {
     const res = ev.results[ev.results.length - 1], t = res[0].transcript;
     $('#heard').textContent = t + (res.isFinal ? '' : ' …');
-    if (res.isFinal) send(t);
+    if (res.isFinal) send(t, true);
   };
   r.onerror = ev => {
     if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(ev.error)) {
@@ -630,13 +631,15 @@ function listen(lang) {
   };
   r.onend = () => { if (call.rec === r) { call.rec = null; setMic('Tap to speak, or type below'); } };
   try { r.start(); setMic('Listening… speak now', true); } catch (e) { setMic('Tap to speak, or type below'); }
+  if (call.kind === 'help' && call.step === 'help' && ME?.consent.record) startClip();
   // nobody spoke for a while: ask "can you hear me?" (twice ends the call)
   call.silence = setTimeout(() => turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })), 12000);
 }
 
-async function send(text) {
+async function send(text, spoken = false) {
   text = text.trim();
   if (!text || call.sending || !call.id) return;
+  if (call.step === 'help') endClip(spoken); // keep the voice only if the message was spoken, not typed
   call.sending = true; stopListening(); call.seq++; stopSpeaking();
   $('#heard').textContent = text; setMic('…');
   await turn(api(`/api/calls/${call.id}/reply`, { method: 'POST', body: { text } }));
@@ -647,11 +650,11 @@ async function turn(promise) {
   try { res = await promise; } catch (e) { setMic(e.message); return; }
   finally { call.sending = false; } // free as soon as the server answered: the elder may answer while Saathi is still speaking
   const seq = ++call.seq; // a newer turn (e.g. the elder typed while Saathi spoke) takes over from this one
-  call.id = res.id;
+  call.id = res.id; call.step = res.step;
   $('#asked').textContent = showText(res.say);
   $('#heard').textContent = '';
   setMic('Saathi is speaking…');
-  if (res.done) { await speak(res.say); return callDone(res.summary); }
+  if (res.done) { await speak(res.say); return callDone(res.summary, res.id); }
   await speak(res.say);
   if (seq === call.seq && call.id) listen(res.listen);
 }
@@ -668,18 +671,21 @@ async function startCall(kind) {
   $('#typedText').oninput = () => clearTimeout(call.silence); // typing is an answer in progress, not silence
   $('#typed').onsubmit = ev => { ev.preventDefault(); const v = $('#typedText').value; $('#typedText').value = ''; send(v); };
   $('#endCall').onclick = async () => {
-    stopListening(); stopSpeaking(); call.seq++;
+    stopListening(); stopSpeaking(); call.seq++; endClip(false);
     if (!call.id) { busy = false; return route(); }
     const res = await api(`/api/calls/${call.id}/end`, { method: 'POST' }).catch(() => null);
     callDone(res?.summary);
   };
-  call.id = null;
+  call.id = null; call.kind = kind; call.step = null; endClip(false);
   try { await turn(api('/api/calls', { method: 'POST', body: { kind } })); }
   catch (e) { toast(e.message); busy = false; route(); }
 }
 
-function callDone(s) {
+function callDone(s, callId) {
   stopListening(); clearInterval(call.timer); call.id = null;
+  if (s?.kind === 'help' && s.status === 'help' && callId) {
+    uploadVoice(callId).then(ok => { if (ok && $('#doneText')) $('#doneText').textContent += ' 🎙️ Aapki awaaz bhi bhej di gayi.'; });
+  } else endClip(false);
   show('t-done');
   const L = ME.family_label;
   if (!s) { $('#doneTitle').textContent = 'Call ended'; $('#doneCard').hidden = true; }
@@ -717,6 +723,63 @@ function ring(t) {
   $('#decline').onclick = async () => { clearTimeout(ring.timer); await api('/api/calls/declined', { method: 'POST' }).catch(() => null); busy = false; route(); };
 }
 
+// ---------- the elder's voice for a help message ----------
+// Recorded only while the elder speaks the message (step "help"), only with "Record my voice" on,
+// and kept only if the message was spoken. Typed messages send no audio.
+const clip = { rec: null, blob: null, ready: Promise.resolve(), seq: 0 };
+async function startClip() {
+  endClip(false);
+  const my = ++clip.seq;
+  if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return; // plain http on a phone: text only
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
+  if (my !== clip.seq) { stream.getTracks().forEach(t => t.stop()); return; } // the elder already answered
+  const r = new MediaRecorder(stream), chunks = [];
+  r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  r.chunks = chunks;
+  clip.rec = r;
+  r.start();
+  setMic('Listening… 🔴 recording your voice for the family', true);
+}
+function endClip(keep) {
+  clip.seq++;
+  const r = clip.rec; clip.rec = null;
+  if (!keep) clip.blob = null;
+  if (!r) return;
+  clip.ready = new Promise(done => {
+    r.onstop = () => {
+      if (keep) clip.blob = new Blob(r.chunks, { type: r.mimeType || 'audio/webm' });
+      r.stream.getTracks().forEach(t => t.stop());
+      done();
+    };
+  });
+  try { r.stop(); } catch { r.stream.getTracks().forEach(t => t.stop()); }
+}
+async function uploadVoice(callId) {
+  await clip.ready;
+  const b = clip.blob; clip.blob = null;
+  if (!b || b.size < 1000) return false; // nothing useful was recorded
+  const res = await fetch(`/api/calls/${callId}/voice`, {
+    method: 'POST', body: b,
+    headers: { 'Content-Type': b.type || 'audio/webm', Authorization: 'Bearer ' + store.token('elder') },
+  }).catch(() => null);
+  return !!res?.ok;
+}
+
+// Family: "Listen" fetches the recording with this device's token, then plays it.
+const listenBtn = (c, L) => c.has_voice ? `<button class="listen" data-voice="${c.id}">▶ Listen to ${esc(L)}'s voice</button>` : '';
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-voice]'); if (!b) return;
+  b.disabled = true; b.textContent = 'Loading…';
+  try {
+    const res = await fetch(`/api/calls/${b.dataset.voice}/voice`, { headers: { Authorization: 'Bearer ' + store.token(store.role) } });
+    if (!res.ok) throw new Error();
+    const a = document.createElement('audio');
+    a.controls = true; a.className = 'voice'; a.src = URL.createObjectURL(await res.blob());
+    b.replaceWith(a); a.play().catch(() => {});
+  } catch { b.disabled = false; b.textContent = "Couldn't load the recording. Tap to try again"; }
+});
+
 // ---------- live updates ----------
 let live = null, liveRetry = null;
 function openLive() {
@@ -734,6 +797,7 @@ function openLive() {
     const L = FAM?.e?.family_label || '';
     if (ev.type === 'call_done' && role === 'family') toast(ev.kind === 'help' ? '🚨 New message' : ev.missed ? `📵 Saathi couldn't reach ${L} today` : 'New check-in');
     if (ev.type === 'dose' && role === 'family') toast(ev.status === 'taken' ? `💊 ${L} took ${ev.label}` : ev.status === 'missed' ? `💊 ${L} hasn't confirmed ${ev.label}` : `💊 ${L} snoozed ${ev.label}`);
+    if (ev.type === 'voice' && role === 'family') toast(`🎙️ ${L}'s voice message is ready to play`);
     if (ev.type === 'reminders' && ev.by && ev.by !== FAM?.myName) toast(`💊 Reminders updated by ${ev.by}`);
     // the daily call wins over a medicine reminder: the reminder stays due and shows again after the call
     const canRing = () => !busy || $('#remTaken');

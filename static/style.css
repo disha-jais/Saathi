@@ -179,3 +179,7 @@ input[aria-invalid=true] { border-color: var(--red); }
 .card.trend { border-color: var(--amber); background: #FBEBD3; }
 .card.trend h2 { color: #7A4309; }
 .card.trend p { margin: 0 0 6px; }
+
+/* ---------- voice messages ---------- */
+.listen { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; background: #fff; border-color: var(--teal); color: #1E5A4C; font-weight: 700; min-height: 46px; padding: 10px 16px; }
+audio.voice { display: block; width: 100%; margin: 4px 0 8px; }

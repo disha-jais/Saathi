@@ -17,8 +17,8 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -129,6 +129,12 @@ CREATE TABLE IF NOT EXISTS doses (  -- one per reminder per day
   snooze_until TEXT,
   done_at TEXT,
   UNIQUE (reminder_id, day)
+);
+CREATE TABLE IF NOT EXISTS voice (  -- the elder's own voice for a help message (only with consent_record on)
+  call_id INTEGER PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  data BLOB NOT NULL,
+  created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS family (
   id INTEGER PRIMARY KEY,
@@ -378,14 +384,15 @@ def labels():
 
 
 # ---------- the daily call ----------
-def call_out(row, label="", review=None):
+def call_out(row, label="", review=None, has_voice=False):
     st = json.loads(row["state"])
     s = call_engine.summary(st) if st.get("done") else None
     concern = bool(s) and call_engine.is_concern(s)
     return dict(id=row["id"], kind=row["kind"], status=row["status"], started_at=row["started_at"],
                 ended_at=row["ended_at"], summary=s, concern=concern,
                 next_step=call_engine.next_step(s, label) if concern else None,
-                review=dict(action=review["action"], by=review["by_name"], at=review["at"]) if review else None)
+                review=dict(action=review["action"], by=review["by_name"], at=review["at"]) if review else None,
+                has_voice=has_voice)
 
 
 def load_call(con, call_id, elder_id):
@@ -734,8 +741,10 @@ def finished_calls(con, me, extra="", params=(), limit=200):
                        (me["elder_id"], *params, limit)).fetchall()
     reviews = {r["call_id"]: r for r in con.execute(
         "SELECT r.* FROM reviews r JOIN calls c ON c.id = r.call_id WHERE c.elder_id = ?", (me["elder_id"],))}
+    voices = set() if not e["consent_record"] else {r[0] for r in con.execute(
+        "SELECT v.call_id FROM voice v JOIN calls c ON c.id = v.call_id WHERE c.elder_id = ?", (me["elder_id"],))}
     # a help call where nothing was sent is not news for anyone
-    calls = [call_out(r, e["family_label"], reviews.get(r["id"])) for r in rows
+    calls = [call_out(r, e["family_label"], reviews.get(r["id"]), r["id"] in voices) for r in rows
              if not (r["kind"] == "help" and r["status"] != "help")]
     shared = me["role"] == "elder" or bool(e["consent_share"])
     if not shared:
@@ -781,6 +790,46 @@ def get_history(start: str | None = None, end: str | None = None, kind: str = "a
         doctor_summary=history.doctor_summary(e["name"], e["created_at"], calls, d1, d2,
                                               trends.compute(calls, d2, e["family_label"], doses_missed)) if shared else None,
     )
+
+
+# ---------- the elder's voice in help messages ----------
+VOICE_MAX = 3 * 1024 * 1024  # about 3 minutes of compressed speech; a message is usually under 30 seconds
+
+
+@app.post("/api/calls/{call_id}/voice")
+async def upload_voice(call_id: int, request: Request, me=Depends(whoami)):
+    """The elder's phone sends the recording of a help message it just sent. Raw audio in the body."""
+    elder_only(me)
+    mime = request.headers.get("content-type", "").split(";")[0].strip()
+    if not mime.startswith("audio/"):
+        raise HTTPException(415, "Send audio")
+    data = await request.body()
+    if not data:
+        raise HTTPException(422, "The recording is empty")
+    if len(data) > VOICE_MAX:
+        raise HTTPException(413, "The recording is too long")
+    with db() as con:
+        e = con.execute("SELECT consent_record FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        if not e["consent_record"]:
+            raise HTTPException(409, "Voice recording is off")
+        row = con.execute("SELECT kind, status FROM calls WHERE id = ? AND elder_id = ?", (call_id, me["elder_id"])).fetchone()
+        if not row or row["kind"] != "help" or row["status"] != "help":
+            raise HTTPException(409, "Only a sent message can have a voice recording")
+        con.execute("INSERT OR REPLACE INTO voice (call_id, mime, data, created_at) VALUES (?,?,?,?)", (call_id, mime, data, now()))
+    await hub.send(me["elder_id"], dict(type="voice", id=call_id))
+    return dict(ok=True)
+
+
+@app.get("/api/calls/{call_id}/voice")
+def get_voice(call_id: int, me=Depends(whoami)):
+    """Played on the family's phone. Not served while the elder has recording turned off."""
+    with db() as con:
+        row = con.execute("""SELECT v.mime, v.data FROM voice v JOIN calls c ON c.id = v.call_id
+                             JOIN elders e ON e.id = c.elder_id
+                             WHERE v.call_id = ? AND c.elder_id = ? AND e.consent_record = 1""", (call_id, me["elder_id"])).fetchone()
+    if not row:
+        raise HTTPException(404, "No recording")
+    return Response(row["data"], media_type=row["mime"], headers={"Cache-Control": "private, no-store"})
 
 
 # ---------- family: reviewing concerns and notes ----------

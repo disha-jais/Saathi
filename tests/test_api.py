@@ -321,3 +321,49 @@ def test_trends_api_and_doctor_summary(pair):
     assert "BP outside the limits 3 times in a row" in c.get("/api/history", headers=F).json()["doctor_summary"]
     c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
     assert c.get("/api/trends", headers=F).json()["trends"] == []
+
+
+# ---------- voice in help messages ----------
+AUDIO = b"\x1aE\xdf\xa3" + b"0" * 4000  # looks like a small webm file
+
+
+def put_voice(E, call_id, data=AUDIO, mime="audio/webm;codecs=opus"):
+    return c.post(f"/api/calls/{call_id}/voice", content=data, headers={**E, "Content-Type": mime})
+
+
+def test_family_can_play_the_elders_voice(pair):
+    E, F = pair
+    r = talk(E, "help", "dawai khatam ho gayi hai", "haan")
+    assert put_voice(E, r["id"]).status_code == 200
+    msg = c.get("/api/calls", headers=F).json()["calls"][0]
+    assert msg["has_voice"]
+    got = c.get(f"/api/calls/{r['id']}/voice", headers=F)
+    assert got.status_code == 200 and got.content == AUDIO and got.headers["content-type"] == "audio/webm"
+    assert c.get("/api/history", headers=F).json()["calls"][0]["has_voice"]
+
+
+def test_voice_rules(pair):
+    E, F = pair
+    r = talk(E, "help", "shaam ko call karna", "haan")
+    assert put_voice(E, r["id"], mime="text/plain").status_code == 415
+    assert put_voice(E, r["id"], data=b"").status_code == 422
+    assert put_voice(E, r["id"], data=b"0" * (main.VOICE_MAX + 1)).status_code == 413
+    assert put_voice(F, r["id"]).status_code == 403                       # only the elder's phone
+    chk = talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    assert put_voice(E, chk["id"]).status_code == 409                     # check-ins are never recorded
+    unsent = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
+    assert put_voice(E, unsent["id"]).status_code == 409                  # nothing was sent
+
+
+def test_recording_off_hides_and_blocks_voice(pair):
+    E, F = pair
+    r = talk(E, "help", "shaam ko call karna", "haan")
+    put_voice(E, r["id"])
+    c.patch("/api/elders/me", json=dict(consent_record=False), headers=E)
+    assert not c.get("/api/calls", headers=F).json()["calls"][0]["has_voice"]
+    assert c.get(f"/api/calls/{r['id']}/voice", headers=F).status_code == 404
+    assert put_voice(E, r["id"]).status_code == 409
+    other = c.post("/api/elders", json=dict(name="Ram Lal", family_label="Papa", phone="9876500000",
+                                            call_time="08:00", language="hindi")).json()
+    c.patch("/api/elders/me", json=dict(consent_record=True), headers=E)
+    assert c.get(f"/api/calls/{r['id']}/voice", headers={"Authorization": "Bearer " + other["token"]}).status_code == 404  # another family's elder
