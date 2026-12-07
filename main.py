@@ -536,6 +536,7 @@ def me_endpoint(me=Depends(whoami)):
         row = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
         out = elder_out(row, con, for_family=me["role"] == "family")
         out["today"] = today_status(con, row)
+        out["phone_calls"] = phone.enabled()
         return dict(role=me["role"], name=me.get("name"), elder=out)
 
 
@@ -600,17 +601,22 @@ async def start_call(body: CallIn, me=Depends(whoami)):
         e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
         if body.kind == "checkin" and not e["consent_calls"]:
             raise HTTPException(409, "Daily calls are off. Turn them on first.")
-        # one call at a time: an older unfinished call counts as ended early
-        for old in con.execute("SELECT * FROM calls WHERE elder_id = ? AND status = 'in_progress'", (me["elder_id"],)).fetchall():
-            st = call_engine.hang_up(json.loads(old["state"]))
-            con.execute("UPDATE calls SET state = ?, status = ?, ended_at = ? WHERE id = ?",
-                        (json.dumps(st, ensure_ascii=False), st["status"], now(), old["id"]))
-        if body.kind == "checkin":
-            con.execute("UPDATE attempts SET outcome = 'answered' WHERE elder_id = ? AND outcome = 'ringing'", (me["elder_id"],))
-        st, line = call_engine.start(body.kind, e["name"].split()[0])
-        cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at) VALUES (?,?,?,?,?)",
-                          (me["elder_id"], body.kind, "in_progress", json.dumps(st, ensure_ascii=False), now()))
-        return await save_turn(con, cur.lastrowid, me["elder_id"], st, line)
+        return await begin_call(con, e, body.kind)
+
+
+async def begin_call(con, e, kind):
+    """Start a call, from the app or a real phone call (phone.py)."""
+    # one call at a time: an older unfinished call counts as ended early
+    for old in con.execute("SELECT * FROM calls WHERE elder_id = ? AND status = 'in_progress'", (e["id"],)).fetchall():
+        st = call_engine.hang_up(json.loads(old["state"]))
+        con.execute("UPDATE calls SET state = ?, status = ?, ended_at = ? WHERE id = ?",
+                    (json.dumps(st, ensure_ascii=False), st["status"], now(), old["id"]))
+    if kind == "checkin":
+        con.execute("UPDATE attempts SET outcome = 'answered' WHERE elder_id = ? AND outcome = 'ringing'", (e["id"],))
+    st, line = call_engine.start(kind, e["name"].split()[0])
+    cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at) VALUES (?,?,?,?,?)",
+                      (e["id"], kind, "in_progress", json.dumps(st, ensure_ascii=False), now()))
+    return await save_turn(con, cur.lastrowid, e["id"], st, line)
 
 
 @app.post("/api/calls/{call_id}/reply")
@@ -800,11 +806,20 @@ def tick_all(at=None):
     return events
 
 
+async def ring_phone(elder_id):
+    with db() as con:
+        e = con.execute("SELECT phone FROM elders WHERE id = ?", (elder_id,)).fetchone()
+    if e:
+        await phone.place_call(elder_id, e["phone"])
+
+
 async def scheduler_loop():
     while True:
         try:
             for ev in tick_all():
                 await hub.send(*ev)
+                if ev[1]["type"] == "ring" and phone.enabled():
+                    asyncio.create_task(ring_phone(ev[0]))   # the app rings too; whichever is answered first wins
         except Exception:  # keep ticking; one bad row must not stop every elder's calls
             log.exception("scheduler tick failed")
         await asyncio.sleep(10)
@@ -1164,9 +1179,11 @@ def list_notes(limit: int = 20, me=Depends(whoami)):
 
 
 # ---------- demo mode (sample family; its own file) ----------
+import phone  # noqa: E402  (imported last, like demo.py: it uses the helpers above)
 from demo import router as demo_router  # noqa: E402  (imported last: demo.py uses the helpers above)
 
 app.include_router(demo_router)
+app.include_router(phone.router)
 
 
 # ---------- frontend ----------

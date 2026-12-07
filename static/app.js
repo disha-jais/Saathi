@@ -481,7 +481,7 @@ async function familyHome(e, myName) {
   renderContacts(e.contacts || [], L);
 
   $('#facts').innerHTML = [
-    ['Name', e.name], ['Daily call', e.consent.calls ? time12(e.call_time) : 'Paused'],
+    ['Name', e.name], ['Daily call', e.consent.calls ? `${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
     ['Language', e.language === 'hindi' ? 'Hindi' : 'Hinglish'], ['Phone', e.phone],
     ['Voice in messages', e.consent.record ? 'Allowed' : 'Off'],
     ['Family linked', e.family.map(f => f.name).join(', ')],
