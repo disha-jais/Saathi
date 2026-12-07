@@ -348,7 +348,7 @@ async function familyHome(e, myName) {
     const d = iso => new Date(iso + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     const ICON = { checkins: '📞', bp: '❤️', sugar: '🩸', med: '💊', messages: '💬' };
     wk.innerHTML = `<h2>🗓️ This week <span class="meta">${d(week.start)} to ${d(week.end)}</span></h2>
-      <ul class="weekrows">${week.rows.map(r => `<li class="${r.tone}"><span>${ICON[r.key] || ''} ${esc(r.label)}</span><b>${esc(r.value)}</b></li>`).join('')}</ul>
+      <ul class="weekrows">${week.rows.map(r => `<li class="${r.tone}"><span>${ICON[r.key] || ''} ${esc(r.label)}</span><b>${r.value.split(' · ').map(esc).join('<br>')}</b></li>`).join('')}</ul>
       <p class="meta">Compared with the week before. Self-reported, not a medical assessment.</p>`;
   }
 
