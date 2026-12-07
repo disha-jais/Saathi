@@ -38,6 +38,7 @@
       <button class="big" data-role="elder"><span data-t="wElder"></span><small data-t="wElderSub"></small></button>
       <button class="big" data-role="family"><span data-t="wFamily"></span><small data-t="wFamilySub"></small></button>
     </div>
+    <button class="link" id="guideHow" data-t="gHow"></button>
     <button class="link" id="tryDemo" data-t="wDemo"></button>
     <p class="note" data-t="note112"></p>
   </section>
@@ -140,6 +141,7 @@
       <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
     </div>
     <p class="note" data-t="note112"></p>
+    <button class="link" id="guideElder" data-t="gHelp"></button>
     <button class="link" data-switch data-t="switchRole"></button>
   </section>
 </template>
@@ -220,6 +222,23 @@
   </section>
 </template>
 
+<!-- ===== How to use (guide) ===== -->
+<template id="t-guide">
+  <section class="screen center guide">
+    <p class="meta" id="gStepText"></p>
+    <div class="gicon" id="gIcon" aria-hidden="true"></div>
+    <h1 id="gTitle"></h1>
+    <p class="lead" id="gText"></p>
+    <button class="ghost" id="gListen"></button>
+    <div class="dots" id="gDots" aria-hidden="true"></div>
+    <div class="row">
+      <button class="ghost" id="gBack"></button>
+      <button class="primary" id="gNext"></button>
+    </div>
+    <button class="link" id="gSkip"></button>
+  </section>
+</template>
+
 <!-- ===== Family home ===== -->
 <template id="t-family">
   <section class="screen">
@@ -284,6 +303,7 @@
       <dl class="facts" id="facts"></dl>
     </div>
     <button class="ghost wide" id="addElder">➕ Follow another elder (e.g. Nani)</button>
+    <button class="link" id="guideFamily">❓ How to use Saathi</button>
     <p class="note">Self-reported information only. Saathi gives no medical advice and cannot detect a fall or emergency if the elder cannot answer.</p>
     <button class="link" data-switch>Switch role</button>
   </section>

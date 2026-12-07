@@ -2,6 +2,33 @@
 // [Hinglish (Roman script), Hindi (Devanagari), English]. Family screens stay in English.
 // {name} style placeholders are filled by t(key, {name: ...}).
 const T = {
+  // how-to guides (welcome and elder; the family guide is in app.js, in English)
+  gNext: ["Aage →", "आगे →", "Next →"],
+  gBack: ["← Peeche", "← पीछे", "← Back"],
+  gDone: ["Shuru karein ✓", "शुरू करें ✓", "Let's start ✓"],
+  gSkip: ["Chhod dein", "छोड़ दें", "Skip"],
+  gListen: ["🔊 Suniye", "🔊 सुनिए", "🔊 Listen"],
+  gHelp: ["❓ Saathi kaise use karein", "❓ साथी कैसे इस्तेमाल करें", "❓ How to use Saathi"],
+  gHow: ["❓ Saathi kaise kaam karta hai", "❓ साथी कैसे काम करता है", "❓ How Saathi works"],
+  gStep: ["{n} / {of}", "{n} / {of}", "{n} of {of}"],
+  gw1t: ["👴 Buzurg ke liye", "👴 बुज़ुर्गों के लिए", "👴 For the elder"],
+  gw1b: ["Saathi roz ek chhoti si call karta hai: tabiyat, dawai, BP aur sugar. Kuch seekhne ki zaroorat nahi, bas baat kijiye.", "साथी रोज़ एक छोटी सी कॉल करता है: तबीयत, दवाई, बी पी और शुगर। कुछ सीखने की ज़रूरत नहीं, बस बात कीजिए।", "Saathi makes one short call a day: how they feel, medicine, BP and sugar. Nothing to learn, they just talk."],
+  gw2t: ["👪 Parivaar ke liye", "👪 परिवार के लिए", "👪 For the family"],
+  gw2b: ["Buzurg ke phone par ek code dikhega. Parivaar wale use apne phone mein daalkar roz ki khabar, sandesh aur dawai ki jaankari dekh sakte hain.", "बुज़ुर्ग के फ़ोन पर एक कोड दिखेगा। परिवार वाले उसे अपने फ़ोन में डालकर रोज़ की ख़बर, संदेश और दवाई की जानकारी देख सकते हैं।", "The elder's phone shows a code. Family members enter it on their own phones to see daily check-ins, messages and medicine."],
+  gw3t: ["🔒 Buzurg ki marzi", "🔒 बुज़ुर्ग की मर्ज़ी", "🔒 The elder decides"],
+  gw3b: ["Parivaar ko kya dikhega aur awaaz record hogi ya nahi, yeh buzurg khud chunte hain. Saathi doctor nahi hai, aur emergency seva bhi nahi.", "परिवार को क्या दिखेगा और आवाज़ रिकॉर्ड होगी या नहीं, यह बुज़ुर्ग ख़ुद चुनते हैं। साथी डॉक्टर नहीं है, और इमरजेंसी सेवा भी नहीं।", "The elder chooses what the family sees and whether their voice is recorded. Saathi is not a doctor, and not an emergency service."],
+  ge1t: ["📞 Saathi roz aapko call karega", "📞 साथी रोज़ आपको कॉल करेगा", "📞 Saathi calls you every day"],
+  ge1b: ["Har din {time} phone bajega. Baat karne ke liye \"Uthaiye\" dabaiye. Abhi samay nahi? \"Abhi nahi\" dabaiye, Saathi thodi der baad phir call karega.", "हर दिन {time} फ़ोन बजेगा। बात करने के लिए \"उठाइए\" दबाइए। अभी समय नहीं? \"अभी नहीं\" दबाइए, साथी थोड़ी देर बाद फिर कॉल करेगा।", "Every day at {time} your phone will ring. Tap \"Answer\" to talk. Busy? Tap \"Not now\" and Saathi will call again a little later."],
+  ge2t: ["🗣️ Bas baat kijiye", "🗣️ बस बात कीजिए", "🗣️ Just talk"],
+  ge2b: ["Saathi poochhega: aap kaise hain, dawai li ya nahi, aur BP ya sugar. Aaram se boliye. Saathi bol raha ho tab bhi aap bol sakte hain. Bolna mushkil ho to likh bhi sakte hain.", "साथी पूछेगा: आप कैसे हैं, दवाई ली या नहीं, और बी पी या शुगर। आराम से बोलिए। साथी बोल रहा हो तब भी आप बोल सकते हैं। बोलना मुश्किल हो तो लिख भी सकते हैं।", "Saathi will ask how you are, whether you took your medicine, and your BP or sugar. Speak calmly. You can talk even while Saathi is speaking, or type if that is easier."],
+  ge3t: ["👍 Baat karne ka mann nahi?", "👍 बात करने का मन नहीं?", "👍 Don't feel like talking?"],
+  ge3b: ["\"Aaj sab theek hai\" dabaiye. Parivaar ko pata chal jayega, aur Saathi aaj phir call nahi karega.", "\"आज सब ठीक है\" दबाइए। परिवार को पता चल जाएगा, और साथी आज फिर कॉल नहीं करेगा।", "Tap \"I'm OK today\". Your family will know, and Saathi won't call again today."],
+  ge4t: ["💬 Ghar walon ko kuch batana hai?", "💬 घर वालों को कुछ बताना है?", "💬 Something to tell your family?"],
+  ge4b: ["\"Saathi se boliye\" dabaiye aur apni baat boliye. Saathi use dohrayega, aur aapke \"haan\" kehne par parivaar ko bhej dega.", "\"साथी से बोलिए\" दबाइए और अपनी बात बोलिए। साथी उसे दोहराएगा, और आपके \"हाँ\" कहने पर परिवार को भेज देगा।", "Tap \"Talk to Saathi\" and say your message. Saathi will repeat it, and send it to your family when you say \"yes\"."],
+  ge5t: ["💊 Dawai ki yaad", "💊 दवाई की याद", "💊 Medicine reminders"],
+  ge5b: ["Dawai ke samay Saathi yaad dilayega. Dawai lene ke baad \"Le li\" dabaiye, ya \"10 min baad\".", "दवाई के समय साथी याद दिलाएगा। दवाई लेने के बाद \"ले ली\" दबाइए, या \"10 मिनट बाद\"।", "At medicine time Saathi will remind you. Tap \"Taken\" after you take it, or \"In 10 min\"."],
+  ge6t: ["🆘 Zaroorat ho to", "🆘 ज़रूरत हो तो", "🆘 If you need help"],
+  ge6b: ["Saathi emergency seva nahi hai. Turant madad ke liye 112 ya padosi ka button dabaiye. Upar se aap bhasha aur akshar ka size badal sakte hain.", "साथी इमरजेंसी सेवा नहीं है। तुरंत मदद के लिए 112 या पड़ोसी का बटन दबाइए। ऊपर से आप भाषा और अक्षर का आकार बदल सकते हैं।", "Saathi is not an emergency service. For urgent help, tap 112 or your neighbour's button. At the top you can change the language and text size."],
   // welcome ("who are you?"), before anyone has set up: uses the language picked right there
   wWho: ['Namaste! Aap kaun hain?', 'नमस्ते! आप कौन हैं?', 'Namaste! Who are you?'],
   wElder: ["👴 Main buzurg hoon", '👴 मैं बुज़ुर्ग हूँ', "👴 I'm an elder"],

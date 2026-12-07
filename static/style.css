@@ -284,3 +284,14 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 @media (hover:hover) { .langs button:not([aria-pressed=true]):hover { background: #fff3dc; } }
 .topbar .textsize { margin-left: auto; }
 .screen.center > .langs { margin: 0 auto 14px; }
+
+/* how-to-use guide */
+.guide { min-height: 80vh; display: flex; flex-direction: column; justify-content: center; }
+.guide .gicon { font-size: 4.2rem; line-height: 1; margin: 6px 0 10px; }
+.guide h1 { margin-bottom: 8px; }
+.guide .lead { max-width: 30em; margin: 0 auto 14px; }
+.guide #gListen { align-self: center; }
+.guide .dots { display: flex; justify-content: center; gap: 8px; margin: 18px 0 0; }
+.guide .dots i { width: 10px; height: 10px; border-radius: 50%; background: #d8cdb5; }
+.guide .dots i.on { background: #23392f; width: 24px; border-radius: 5px; }
+.guide .row { width: 100%; }

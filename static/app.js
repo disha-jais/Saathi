@@ -64,6 +64,11 @@ async function route() {
   if (!store.token(role)) return role === 'elder' ? setup() : linkScreen();
   try {
     const me = await api('/api/me');
+    if (!localStorage.getItem('saathi.guide.' + role)) {   // first time on this phone: how to use it
+      if (role === 'elder') ME = me.elder;
+      openLive();
+      return guide(role, me.elder, route);
+    }
     role === 'elder' ? elderHome(me.elder) : familyHome(me.elder, me.name);
     openLive();
     demoBar(me.elder);
@@ -77,6 +82,7 @@ function welcome() {
   demoBar(null);
   show('t-welcome');
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { store.role = b.dataset.role; route(); });
+  $('#guideHow').onclick = () => guide('welcome', null, welcome);
   $('#tryDemo').onclick = async () => {
     try {
       const d = await api('/api/demo', { method: 'POST' });
@@ -179,6 +185,7 @@ async function elderHome(e) {
   $('#startCall').textContent = t('startCall');
   $('#startCall').onclick = () => startCall('checkin');
   $('#helpCall').onclick = () => startCall('help');
+  $('#guideElder').onclick = () => guide('elder', e, route);
   $('#startCall').hidden = !e.consent.calls;
   const td = e.today || {};
   const today = calls.find(c => c.kind === 'checkin' && isToday(c.started_at));
@@ -238,6 +245,62 @@ async function renderSwitch() {
     const f = keep[+b.dataset.fam]; if (f.token === cur) return;
     closeLive(); store.setToken('family', f.token); famView = 'home'; window.scrollTo(0, 0); route();
   });
+}
+
+// ---------- how to use: a short guide, the first time on this phone and from "❓ How to use" ----------
+// Welcome and elder guides follow the chosen language (texts in i18n.js) and can be read aloud;
+// the family guide is in English like the rest of the family screens.
+const FAMILY_GUIDE = L => [
+  ['👋', `You're linked to ${L}`, `After each daily check-in you'll see how ${L} is feeling, medicine, and any BP or sugar reading ${L} gave. It's what ${L} said, not a medical assessment.`],
+  ['🚨', 'Red cards come first', `A message from ${L}, or a check-in that needs attention, shows at the top in red with a suggested next step. Tap "I contacted ${L}" or "Mark reviewed" so the rest of the family knows it's handled.`],
+  ['📈', 'See the pattern', '"This week" and the trend cards show changes over several days. History has charts and "Copy summary for doctor" for the next visit.'],
+  ['💊', `Set things up for ${L}`, `Add medicine reminders and people nearby (a neighbour or a relative close by). They appear on ${L}'s phone as reminders and one-tap call buttons.`],
+  ['🔔', "Don't miss anything", 'Turn on notifications to hear about messages even when Saathi is closed. If you look after more than one person, use "➕ Follow another elder".'],
+  ['🔒', `${L} decides`, `${L} can turn sharing off at any time. Then you'll only see the messages ${L} chooses to send.`],
+];
+let guiding = false;
+function guide(kind, e, done) {
+  guiding = true; stopSpeaking();
+  show('t-guide');
+  const L = e?.family_label || '';
+  // a time in each language, for "Har din {time} phone bajega"
+  const timeIn = i => {
+    if (!e?.call_time) return '';
+    const [h, m] = e.call_time.split(':').map(Number), mm = String(m).padStart(2, '0');
+    if (i === 2) return `${(h % 12) || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}`;
+    const part = h >= 4 && h < 12 ? ['subah', 'सुबह'] : h >= 12 && h < 16 ? ['dopahar', 'दोपहर'] : h >= 16 && h < 20 ? ['shaam', 'शाम'] : ['raat', 'रात'];
+    return `${part[i]} ${(h % 12) || 12}:${mm}`;
+  };
+  const fill = (k, i) => (T[k]?.[i] ?? '').replace('{time}', timeIn(i));
+  const split = x => { const m = x.match(/^(\S+)\s+(.*)$/s); return m ? [m[1], m[2]] : ['', x]; };
+  const slides = kind === 'family'
+    ? FAMILY_GUIDE(L).map(([icon, title, body]) => ({ icon, title, body }))
+    : Array.from({ length: kind === 'elder' ? 6 : 3 }, (_, n) => {
+        const k = `g${kind === 'elder' ? 'e' : 'w'}${n + 1}`, [icon, title] = split(t(k + 't'));
+        return { icon, title, body: t(k + 'b', { time: timeIn(li()) }),
+                 // what the voice reads, in all three forms, like Saathi's call lines
+                 line: Object.fromEntries(['latin', 'deva', 'en'].map((f, i) => [f, `${split(fill(k + 't', i))[1].replace(/[?.]$/, '')}${i === 1 ? '।' : '.'} ${fill(k + 'b', i)}`])) };
+      });
+  const say = (k, en) => kind === 'family' ? en : t(k);
+  let i = 0;
+  const finish = () => { guiding = false; stopSpeaking(); localStorage.setItem('saathi.guide.' + kind, '1'); done(); };
+  const draw = (read = false) => {
+    const sl = slides[i];
+    $('#gIcon').textContent = sl.icon; $('#gTitle').textContent = sl.title; $('#gText').textContent = sl.body;
+    $('#gStepText').textContent = kind === 'family' ? `${i + 1} of ${slides.length}` : t('gStep', { n: i + 1, of: slides.length });
+    $('#gDots').innerHTML = slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
+    $('#gBack').hidden = i === 0; $('#gBack').textContent = say('gBack', '← Back');
+    $('#gNext').textContent = i === slides.length - 1 ? say('gDone', "Let's start ✓") : say('gNext', 'Next →');
+    $('#gSkip').textContent = say('gSkip', 'Skip'); $('#gSkip').hidden = i === slides.length - 1;
+    $('#gListen').hidden = !sl.line; $('#gListen').textContent = t('gListen');
+    $('#gListen').onclick = () => speak(sl.line);
+    if (read && sl.line) speak(sl.line); else stopSpeaking();
+    $('#gNext').focus({ preventScroll: true });
+  };
+  $('#gNext').onclick = () => { if (i === slides.length - 1) return finish(); i++; draw(true); };
+  $('#gBack').onclick = () => { i--; draw(true); };
+  $('#gSkip').onclick = finish;
+  draw();
 }
 
 // People nearby (family dashboard): add / remove
@@ -309,7 +372,7 @@ function renderReminders(list, L, refresh) {
 }
 
 function reminderScreen(id, label) {
-  busy = true;
+  busy = true; guiding = false;
   show('t-reminder');
   const first = ME?.first_name || '';
   const line = { latin: `${first} ji, ${label} lene ka samay ho gaya hai.`, deva: `${first} जी, ${label} लेने का समय हो गया है।`,
@@ -370,6 +433,7 @@ async function familyHome(e, myName) {
   $('#famHi').textContent = `Hi ${myName}`;
   renderSwitch();
   $('#addElder').onclick = () => { closeLive(); linkScreen(true); };
+  $('#guideFamily').onclick = () => guide('family', e, route);
   $('#famTitle').textContent = `${L}'s daily check-in`;
   $('#sharingOff').hidden = e.consent.share;
   $('#sharingOffText').textContent = `${L} has turned off sharing, so you'll only see messages ${L} chooses to send you.`;
@@ -907,7 +971,7 @@ function callDone(s, callId) {
 // The server rings at the call time and tries again (see tick_calls in main.py).
 // A real launch phones the elder; here the elder's open Saathi screen rings.
 function ring(td) {
-  busy = true;
+  busy = true; guiding = false;
   show('t-ring');
   const n = td?.tries?.length || 1;
   $('#ringTry').textContent = n > 1 ? t('ringTry', { n, of: td.max_tries }) : '';
@@ -1130,6 +1194,7 @@ function openLive() {
     if (role === 'elder' && ev.type === 'ring_end' && $('#answer')) { clearTimeout(ring.timer); busy = false; return route(); }
     if (role === 'elder' && !busy && ev.type === 'reminder') return reminderScreen(ev.id, ev.label);
     if (busy) return; // don't pull the elder out of a call
+    if (guiding) return; // reading the guide: the home screen refreshes when it's done
     const me = await api('/api/me').catch(() => null);
     if (me && store.role === role) role === 'elder' ? elderHome(me.elder) : famView === 'history' ? (FAM.e = me.elder, historyScreen(me.elder)) : familyHome(me.elder, me.name);
   };
