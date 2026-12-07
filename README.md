@@ -14,6 +14,8 @@ Testing two roles on one computer: use `localhost:8000` in one tab and `127.0.0.
 
 Delete `saathi.db` to start fresh.
 
+**Quickest way to see everything:** on the welcome screen tap "🎬 Try a demo". It creates a sample family (Sunita, called Mummy, with Priya and Rohit), 30 days of history, two medicine reminders and a neighbour contact. The 🎬 Demo button at the bottom switches between Mummy's phone and Priya's phone and sets things off now: a ring, a help message, a medicine reminder, a missed day. "End demo" deletes the sample family.
+
 Fast demo timings (retry after 1 minute, ring for 20 seconds, reminder counts as missed after 2 minutes):
 
 ```bash
@@ -56,6 +58,30 @@ Demo data: set up an elder in the app (and link family), then run `python3 seed_
    - **Trend alerts** (`trends.py`, last 14 days): BP or sugar going up (last 3 readings vs the 3 before), outside the limits 3 times in a row, medicine missed 3+ times in 7 days (check-ins plus unconfirmed reminders), the same symptom on 3+ days this week, no completed check-in 2+ days in a row. Each has a plain next step; they also appear in the doctor summary. None with sharing off.
    - Check-in, missed-call and medicine events don't reach family phones while sharing is off.
 
+11. **Polish and extras:**
+   - **Hindi or Hinglish** on every elder screen (`static/i18n.js`), following the elder's language setting; times are said the Indian way ("subah 9:00", "shaam 5:10"). **Text size** A, A+, A++ on the elder and family home screens (elders start at A+).
+   - **Install on the home screen** (manifest, icons, service worker) and **phone notifications** (Web Push, `push.py`, no extra service): the elder gets the ring and medicine reminders; family gets help messages, missed calls, check-ins that need attention, missed medicine and "all fine today". Encrypted for the phone (RFC 8291), signed with this server's VAPID key, which is created on first run and kept in the database, not in git. Needs localhost or https.
+   - **Emergency contacts ("People nearby"):** family adds up to 5 (name, who they are, mobile). The elder sees them as big call buttons under "🆘 Zaroorat ho to", with 112 always last. On the family dashboard they appear next to urgent messages.
+   - **"👍 Aaj sab theek hai":** on the elder's home screen and the ringing screen. Counts as today's check-in (no more rings or retries), is never a concern, and the family gets "Mummy says all is fine today". It has no readings, so the doctor summary lists it separately; it does break a "not reached" streak.
+   - **This week card** for family: check-ins on how many days, BP and sugar averages compared with the week before (steady, going up, going down, how many outside limits), medicine missed, messages sent.
+   - **Several elders on one family phone:** "➕ Follow another elder" links another code (for example Nani). A switcher at the top shows each elder with a red count of things waiting for review; a message from the elder not on screen shows a toast and updates the count live. Notifications cover all of them.
+   - **Real phone calls (Twilio)**, off until configured (below).
+
+## Real phone calls (optional)
+
+With these set, the scheduler also phones the elder at the call time (and on each retry); the app still rings too, and whichever is answered first wins. The elder talks on an ordinary phone: Saathi speaks Hindi (`Polly.Aditi`), Twilio turns the answer into text, and it goes through the same `call_engine.py`, so the family sees the same summary.
+
+```bash
+export TWILIO_ACCOUNT_SID=AC...        # Twilio console
+export TWILIO_AUTH_TOKEN=...           # never commit this
+export TWILIO_FROM=+1...               # a Twilio number allowed to call India
+export SAATHI_PUBLIC_URL=https://....ngrok.app   # where Twilio can reach this server, e.g. `ngrok http 8000`
+```
+
+- Webhooks: `/twilio/answer` (picked up: starts the check-in), `/twilio/turn` (each answer, or silence), `/twilio/status` (hung up: a check-in still open counts as ended early). Each one checks Twilio's `X-Twilio-Signature` with the auth token and the account SID; anything else gets 403. Without the settings they return 404.
+- A Twilio trial account can only call numbers you have verified in the console, and plays a short trial message first.
+- Tested with signed fake requests (`tests/test_phone.py`, including Twilio's published signature example); not yet tried against a live Twilio account.
+
 ## Tests
 
 ```bash
@@ -89,11 +115,23 @@ They use a throwaway database, never `saathi.db`.
 | GET | `/api/calls/{id}/voice` | elder or family | The recording (only while recording is on) |
 | GET | `/api/notes` | family | Family notes, newest first |
 | POST | `/api/notes` | family | `{text, call_id?}`: add a note, optionally about a call |
-| WS | `/ws?token=` | elder or family | Live events: `family_linked`, `elder_updated`, `call_done`, `reviewed`, `note`, `ring`, `ring_end`, `reminder`, `dose`, `reminders`, `voice` |
+| POST | `/api/calls/ok` | elder | "I'm OK today": today's check-in without a conversation (once a day) |
+| GET | `/api/contacts` | elder or family | Emergency contacts ("People nearby"); also in `/api/me` as `elder.contacts` |
+| POST | `/api/contacts` | family | `{name, relation, phone}`, up to 5 |
+| DELETE | `/api/contacts/{id}` | family | Remove a contact |
+| GET | `/api/open` | elder or family | `{label, open}`: how many concerns wait for review (the elder switcher uses it) |
+| GET | `/api/push/key` | anyone | The server's VAPID public key |
+| POST | `/api/push/subscribe` | elder or family | The browser's push subscription; one per phone, role and elder |
+| POST | `/api/push/unsubscribe` | elder or family | `{endpoint}` |
+| POST | `/api/demo` | anyone | Create the sample family; returns `elder_token` and `family_token` |
+| POST | `/api/demo/ring`, `/help`, `/reminder`, `/missed` | demo elder or family | Set that off now (sample family only) |
+| DELETE | `/api/demo` | demo elder or family | Delete the sample family |
+| POST | `/twilio/answer`, `/twilio/turn`, `/twilio/status` | Twilio (signed) | Phone call webhooks, see "Real phone calls" |
+| WS | `/ws?token=` | elder or family | Live events: `family_linked`, `elder_updated`, `call_done`, `reviewed`, `note`, `ring`, `ring_end`, `reminder`, `dose`, `reminders`, `voice`, `contacts` |
 
 Auth is a random bearer token per device, kept in the browser. Fine for a hackathon; a real launch needs proper login (for example a phone OTP).
 
 ## Next steps
 
-- Real phone calls (Twilio): the scheduler already decides when to ring; a launch would place a phone call there instead of ringing the open page, and the call engine would read Twilio's speech results.
+- Try the Twilio calls against a live account (trial numbers must be verified first), and add voicemail detection so an answering machine isn't counted as an answer.
 - Proper login (phone OTP) instead of a device token.
