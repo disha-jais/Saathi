@@ -1,0 +1,755 @@
+// Saathi practice build: one page, five screens, no framework.
+// The device remembers its role and a token per role, so "Switch role" can come back without setting up again.
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const app = $('#app');
+const store = {
+  get role() { return localStorage.getItem('saathi.role'); },
+  set role(r) { r ? localStorage.setItem('saathi.role', r) : localStorage.removeItem('saathi.role'); },
+  token(role) { return localStorage.getItem('saathi.token.' + role); },
+  setToken(role, t) { t ? localStorage.setItem('saathi.token.' + role, t) : localStorage.removeItem('saathi.token.' + role); },
+};
+
+async function api(path, { method = 'GET', body, role = store.role } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  const t = role && store.token(role);
+  if (t) headers.Authorization = 'Bearer ' + t;
+  const res = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = Array.isArray(data.detail) ? data.detail.map(d => d.msg.replace(/^Value error, /, '')).join('. ') : data.detail;
+    throw Object.assign(new Error(msg || 'Something went wrong. Please try again.'), { status: res.status, field: Array.isArray(data.detail) ? data.detail[0]?.loc?.at(-1) : null });
+  }
+  return data;
+}
+
+function show(id) {
+  app.replaceChildren($('#' + id).content.cloneNode(true));
+  app.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { closeLive(); clearTimeout(ring.timer); famView = 'home'; store.role = null; route(); });
+  window.scrollTo(0, 0);
+}
+
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 3500);
+}
+
+const time12 = hhmm => { const [h, m] = hhmm.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- router ----------
+async function route() {
+  const role = store.role;
+  if (!role) return welcome();
+  if (!store.token(role)) return role === 'elder' ? setup() : linkScreen();
+  try {
+    const me = await api('/api/me');
+    role === 'elder' ? elderHome(me.elder) : familyHome(me.elder, me.name);
+    openLive();
+  } catch (e) {
+    if (e.status === 401) { store.setToken(role, null); return route(); }
+    app.innerHTML = `<section class="screen"><h1>Can't reach Saathi</h1><p class="lead">${esc(e.message)}</p><button class="primary wide" onclick="location.reload()">Try again</button></section>`;
+  }
+}
+
+function welcome() {
+  show('t-welcome');
+  app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { store.role = b.dataset.role; route(); });
+}
+
+// ---------- elder setup ----------
+async function setup() {
+  show('t-setup');
+  const form = $('#setup'), steps = [...form.querySelectorAll('fieldset')], bars = [...app.querySelectorAll('.steps i')];
+  const err = $('#setupError'), other = form.family_label_other;
+  let step = 0, label = '';
+
+  const labels = await api('/api/labels').catch(() => ['Papa', 'Mummy', 'Dadi', 'Dada', 'Nani', 'Nana']);
+  const chips = $('#labelChips');
+  [...labels, 'Other'].forEach(l => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => {
+      chips.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      other.hidden = l !== 'Other'; label = l === 'Other' ? '' : l;
+      if (l === 'Other') other.focus();
+    };
+    chips.append(b);
+  });
+  other.oninput = () => label = other.value.trim();
+  form.name.oninput = () => {
+    const first = form.name.value.trim().split(/\s+/)[0];
+    $('#greetPreview').textContent = first ? `Saathi will greet you as "Namaste ${first} ji".` : 'Saathi will greet you by name.';
+  };
+
+  const fail = (msg, input) => { err.textContent = msg; err.hidden = false; if (input) { input.setAttribute('aria-invalid', 'true'); input.focus(); } };
+  const check = () => {
+    err.hidden = true; form.querySelectorAll('[aria-invalid]').forEach(i => i.removeAttribute('aria-invalid'));
+    if (step === 0 && form.name.value.trim().length < 2) return fail('Please type your name.', form.name), false;
+    if (step === 1 && !label) return fail('Choose what your family calls you, or type it.', other.hidden ? null : other), false;
+    if (step === 2) {
+      const d = form.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+      if (!/^[6-9]\d{9}$/.test(d)) return fail('Enter a 10-digit mobile number.', form.phone), false;
+      if (!form.call_time.value) return fail('Choose a call time.', form.call_time), false;
+    }
+    return true;
+  };
+  const go = i => {
+    step = i;
+    steps.forEach((f, j) => f.hidden = j !== i);
+    bars.forEach((b, j) => b.classList.toggle('on', j <= i));
+    $('#back').style.visibility = i ? 'visible' : 'hidden';
+    $('#next').textContent = i === steps.length - 1 ? 'Finish' : 'Next';
+    steps[i].querySelector('input:not([hidden])')?.focus();
+  };
+  $('#back').onclick = () => go(Math.max(0, step - 1));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (!check()) return;
+    if (step < steps.length - 1) return go(step + 1);
+    const btn = $('#next'); btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const res = await api('/api/elders', { method: 'POST', role: null, body: {
+        name: form.name.value, family_label: label, phone: form.phone.value, call_time: form.call_time.value,
+        language: form.language.value, consent_calls: form.consent_calls.checked,
+        consent_share: form.consent_share.checked, consent_record: form.consent_record.checked } });
+      store.setToken('elder', res.token);
+      route();
+    } catch (ex) {
+      btn.disabled = false; btn.textContent = 'Finish';
+      const back = { name: 0, family_label: 1, phone: 2, call_time: 2, language: 2 }[ex.field];
+      if (back !== undefined) go(back);
+      fail(ex.message);
+    }
+  };
+  go(0);
+}
+
+// ---------- shared helpers for calls ----------
+const isToday = iso => new Date(iso).toDateString() === new Date().toDateString();
+const clock = iso => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+const fmtReading = r => r.type === 'bp' ? `BP ${r.s}/${r.d}` : `Sugar ${r.v}`;
+const LEVEL = { routine: ['All okay', 'ok'], attention: ['Needs attention', 'warn'], urgent: ['Urgent', 'urgent'], unknown: ['Unclear', 'unknown'], none: ['Not completed', 'unknown'] };
+const MED = { taken: 'Taken', missed: 'Missed', null: 'Not reported' };
+let ME = null;           // the elder profile, for the elder's own screens
+let busy = false;        // true while a call or its result is on screen: live updates must not replace it
+
+// ---------- elder home ----------
+async function elderHome(e) {
+  ME = e; busy = false;
+  const [{ calls }, { reminders }] = await Promise.all([
+    api('/api/calls?limit=10').catch(() => ({ calls: [] })),
+    api('/api/reminders').catch(() => ({ reminders: [] })),
+  ]);
+  if (store.role !== 'elder' || busy) return;
+  show('t-elder');
+  $('#hello').textContent = `Namaste ${e.first_name} ji 🙏`;
+  $('#startCall').onclick = () => startCall('checkin');
+  $('#helpCall').onclick = () => startCall('help');
+  $('#startCall').hidden = !e.consent.calls;
+  const t = e.today || {};
+  const today = calls.find(c => c.kind === 'checkin' && isToday(c.started_at));
+  const box = $('#todayElder');
+  if (today && today.status !== 'missed') {
+    box.hidden = false;
+    box.innerHTML = today.status === 'answered'
+      ? `✅ <b>Today's call is done</b> (${clock(today.started_at)}). Shabash!`
+      : `⏳ <b>Today's call wasn't finished.</b> You can start it again whenever you like.`;
+    if (today.status === 'answered') $('#startCall').textContent = '📞 Talk again';
+  }
+  const daily = `Saathi will call you every day at ${time12(e.call_time)}.`;
+  $('#nextCall').textContent = !e.consent.calls ? 'Daily calls are off. Turn them on below whenever you like.'
+    : t.state === 'waiting' ? `Saathi will call you today at ${time12(e.call_time)}.`
+    : t.state === 'retrying' ? `Saathi will call you again at ${clock(t.next_at)}.`
+    : t.state === 'missed' ? "Saathi couldn't reach you today. You can start the call yourself whenever you like."
+    : daily;
+  $('#code').textContent = e.link_code.replace(/(...)(...)/, '$1 $2');
+  $('#people').innerHTML = e.family.length
+    ? e.family.map(f => `<li>✅ ${esc(f.name)} is linked</li>`).join('')
+    : '<li class="empty">No one is linked yet.</li>';
+  app.querySelectorAll('[data-consent]').forEach(box => {
+    const k = box.dataset.consent; box.checked = e.consent[k];
+    box.onchange = async () => {
+      box.disabled = true;
+      try { await api('/api/elders/me', { method: 'PATCH', body: { ['consent_' + k]: box.checked } }); }
+      catch (ex) { box.checked = !box.checked; toast(ex.message); }
+      box.disabled = false;
+    };
+  });
+  renderReminders(reminders, e.family_label, () => route());
+  // last: a ring or a reminder replaces this screen
+  if (t.state === 'ringing') return ring(t);
+  const due = reminders.find(r => r.today?.status === 'due');
+  if (due) reminderScreen(due.today.id, due.label);
+}
+
+// Medicine reminders card: the same on the elder's and the family's screen.
+const DOSE = { due: ['⏰ Due now', 'warn'], snoozed: ['⏰ Snoozed', 'warn'], taken: ['✔ Taken', 'ok'], missed: ['Not confirmed', 'unknown'] };
+function renderReminders(list, L, refresh) {
+  const ul = $('#remList'); if (!ul) return;
+  const fam = store.role === 'family';
+  ul.innerHTML = list.length ? list.map(r => {
+    const st = r.today && DOSE[r.today.status];
+    return `<li><span class="remwhat"><b>${time12(r.time)}</b> ${esc(r.label)}${fam ? `<br><span class="meta">Added by ${esc(r.created_by)}</span>` : ''}</span>
+      ${st ? `<span class="badge ${st[1]}">${st[0]}${r.today.status === 'taken' && r.today.done_at ? ' ' + clock(r.today.done_at) : ''}</span>` : ''}
+      <button class="link small" data-rem-del="${r.id}" aria-label="Remove the ${esc(r.label)} reminder">✕</button></li>`;
+  }).join('') : '<li class="empty">No reminders yet.</li>';
+  $('#remHint').textContent = fam
+    ? `Saathi reminds ${L} on the phone at these times. If ${L} doesn't tap "Le li" within an hour, it shows here as not confirmed.`
+    : 'Saathi will remind you at these times. Tap "Le li" when you have taken it.';
+  ul.querySelectorAll('[data-rem-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('Remove this reminder?')) return;
+    try { await api(`/api/reminders/${b.dataset.remDel}`, { method: 'DELETE' }); refresh(); } catch (ex) { toast(ex.message); }
+  });
+  const form = $('#remForm');
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const label = form.label.value.trim();
+    if (!label) { form.label.focus(); return toast('Write the medicine name, for example BP ki goli'); }
+    try { await api('/api/reminders', { method: 'POST', body: { label, time: form.time.value } }); toast(`Reminder added for ${time12(form.time.value)}`); refresh(); }
+    catch (ex) { toast(ex.message); }
+  };
+}
+
+function reminderScreen(id, label) {
+  busy = true;
+  show('t-reminder');
+  const first = ME?.first_name || '';
+  const line = { latin: `${first} ji, ${label} lene ka samay ho gaya hai.`, deva: `${first} जी, ${label} लेने का समय हो गया है।` };
+  $('#remSay').textContent = showText(line);
+  if ('speechSynthesis' in window) pickVoice();
+  speak(line);
+  navigator.vibrate?.([300, 150, 300]);
+  const act = async action => {
+    stopSpeaking();
+    try { await api(`/api/doses/${id}`, { method: 'POST', body: { action } }); toast(action === 'taken' ? 'Shabash! 👍' : 'Saathi will remind you again in 10 minutes.'); }
+    catch (ex) { toast(ex.message); }
+    busy = false; route();
+  };
+  $('#remTaken').onclick = () => act('taken');
+  $('#remSnooze').onclick = () => act('snooze');
+}
+
+// ---------- family ----------
+function linkScreen() {
+  show('t-link');
+  const form = $('#linkForm'), err = $('#linkError');
+  form.onsubmit = async ev => {
+    ev.preventDefault(); err.hidden = true;
+    const code = form.code.value.replace(/[\s-]/g, '').toUpperCase();
+    if (code.length !== 6) { err.textContent = 'The code has 6 letters and numbers.'; err.hidden = false; return form.code.focus(); }
+    if (!form.name.value.trim()) { err.textContent = 'Please type your name.'; err.hidden = false; return form.name.focus(); }
+    try {
+      const res = await api('/api/link', { method: 'POST', role: null, body: { code, name: form.name.value } });
+      store.setToken('family', res.token);
+      route();
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+  };
+}
+
+async function familyHome(e, myName) {
+  // keep a half-written note and the scroll position when a live update re-draws the screen
+  const draft = $('#noteText')?.value || '', draftFor = $('#noteForm')?.dataset.callId || '', y = window.scrollY;
+  const [{ calls }, { notes }, { trends }, { reminders }] = await Promise.all([
+    api('/api/calls?limit=60').catch(() => ({ calls: [] })),
+    api('/api/notes').catch(() => ({ notes: [] })),
+    api('/api/trends').catch(() => ({ trends: [] })),
+    api('/api/reminders').catch(() => ({ reminders: [] })),
+  ]);
+  if (store.role !== 'family' || famView !== 'home') return;
+  show('t-family');
+  const L = e.family_label; // "Mummy", "Dadi"... never a hardcoded "Papa" or "he"
+  FAM = { e, calls, myName };
+  $('#famHi').textContent = `Hi ${myName}`;
+  $('#famTitle').textContent = `${L}'s daily check-in`;
+  $('#sharingOff').hidden = e.consent.share;
+  $('#sharingOffText').textContent = `${L} has turned off sharing, so you'll only see messages ${L} chooses to send you.`;
+  $('#today').hidden = !e.consent.share;
+  const callBtn = (ghost = false) => `<a class="callbtn ${ghost ? 'ghost' : ''}" href="tel:${esc(e.phone)}">📞 Call ${esc(L)}</a>`;
+  const when = iso => `${isToday(iso) ? 'Today' : new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${clock(iso)}`;
+
+  // review buttons, or who already handled it
+  const actions = c => c.review
+    ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`} · ${when(c.review.at)}</p>`
+    : `<div class="actions">
+         <button data-review="contacted" data-id="${c.id}">📞 I contacted ${esc(L)}</button>
+         <button data-review="reviewed" data-id="${c.id}" class="ghost">✔ Mark reviewed</button>
+         <button data-note-for="${c.id}" class="link small">Add a note</button>
+       </div>`;
+  const nextStep = c => c.next_step ? `<p class="next"><b>Suggested next step:</b> ${esc(c.next_step)}</p>` : '';
+  const notesFor = c => notes.filter(n => n.call_id === c.id).reverse()
+    .map(n => `<p class="inote">📝 <b>${esc(n.author)}:</b> ${esc(n.text)}</p>`).join('');
+
+  // 1. messages the elder chose to send: first, in red, until someone handles them
+  const helps = calls.filter(c => c.kind === 'help' && !c.review);
+  $('#helpCards').innerHTML = helps.map(c => `
+    <div class="card help ${c.summary.level === 'urgent' ? 'urgent' : ''}">
+      <h2>🚨 ${esc(L)} left a message</h2>
+      <p class="meta">${when(c.started_at)}</p>
+      <p class="quote">“${esc(c.summary.help_msg)}”</p>
+      ${nextStep(c)}
+      ${callBtn()}
+      ${notesFor(c)}
+      ${actions(c)}
+    </div>`).join('');
+
+  // 1b. patterns over several days
+  $('#trendCards').innerHTML = trends.map(t => `
+    <div class="card trend">
+      <h2>📈 ${esc(t.title)}</h2>
+      <p>${esc(t.detail)}</p>
+      <p class="next"><b>Suggested next step:</b> ${esc(t.next_step)}</p>
+    </div>`).join('');
+
+  // 2. today's check-in
+  const today = calls.find(c => c.kind === 'checkin' && isToday(c.started_at));
+  const body = $('#todayBody');
+  const t = e.today || {}, lastTry = t.tries?.at(-1);
+  if (!today) {
+    body.innerHTML = `<p>${esc(
+      !e.consent.calls ? `${L} has paused daily calls.`
+      : t.state === 'ringing' ? `📞 Saathi is calling ${L} now${t.tries.length > 1 ? ` (try ${t.tries.length} of ${t.max_tries})` : ''}.`
+      : t.state === 'retrying' ? `${lastTry.outcome === 'declined' ? `${L} tapped "Not now"` : 'No answer'} at ${clock(lastTry.at)}. Saathi will try again at ${clock(t.next_at)} (try ${t.tries.length + 1} of ${t.max_tries}). This is common and doesn't mean something is wrong.`
+      : t.state === 'late' ? `Saathi didn't call at ${time12(e.call_time)} today. ${L} can still start the call from the app.`
+      : `Nothing yet today. ${L}'s call is at ${time12(e.call_time)}.`)}</p>`;
+  } else if (['declined', 'unanswered', 'missed'].includes(today.status)) {
+    body.innerHTML = `<p><span class="badge unknown">Not completed</span></p>
+      <p>${today.status === 'missed' ? `${esc(today.summary.reasons[0])}.` : today.status === 'declined' ? `${esc(L)} tapped "Not now" at ${clock(today.started_at)}.` : `${esc(L)} didn't respond during the call at ${clock(today.started_at)}.`}
+      This doesn't mean something is wrong, and it doesn't mean everything is fine.</p>
+      ${today.concern ? nextStep(today) + callBtn() + notesFor(today) + actions(today) : callBtn(true)}`;
+  } else {
+    body.innerHTML = checkinBody(today, L) + (today.concern ? nextStep(today) + callBtn() + notesFor(today) + actions(today) : '')
+      + `<p class="meta">Self-reported by ${esc(L)}. Not a medical assessment.</p>`;
+  }
+
+  // 3. earlier concerns: they stay here, even if a later call went well, until someone reviews them
+  const open = calls.filter(c => c.concern && !c.review && c.kind === 'checkin' && c !== today);
+  $('#openConcerns').hidden = !open.length;
+  $('#openTitle').textContent = `Still open (${open.length})`;
+  $('#openList').innerHTML = open.map(c => `
+    <div class="concern">
+      <p><span class="badge ${LEVEL[c.summary.level][1]}">${LEVEL[c.summary.level][0]}</span> <span class="meta">${when(c.started_at)}</span></p>
+      <p class="why">${c.summary.reasons.map(esc).join(' · ')}</p>
+      ${nextStep(c)}${notesFor(c)}${actions(c)}
+    </div>`).join('');
+
+  // 4. family notes
+  const callById = Object.fromEntries(calls.map(c => [c.id, c]));
+  $('#noteList').innerHTML = notes.length ? notes.slice(0, 10).map(n => `
+    <li><b>${esc(n.author)}</b> <span class="meta">${when(n.created_at)}${n.call_id && callById[n.call_id] ? ` · about the ${callById[n.call_id].kind === 'help' ? 'message' : 'check-in'} of ${when(callById[n.call_id].started_at)}` : ''}</span><br>${esc(n.text)}</li>`).join('')
+    : `<li class="empty">No notes yet. Let the family know when you've spoken to ${esc(L)}.</li>`;
+  const form = $('#noteForm');
+  $('#noteText').placeholder = `For example: "I spoke to ${L} at 2 pm, all fine"`;
+  $('#noteText').value = draft;
+  setNoteTarget(draftFor);
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const text = $('#noteText').value.trim();
+    if (!text) return $('#noteText').focus();
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+    try {
+      await api('/api/notes', { method: 'POST', body: { text, call_id: form.dataset.callId ? +form.dataset.callId : null } });
+      $('#noteText').value = ''; setNoteTarget('');
+      familyRefresh();
+    } catch (ex) { toast(ex.message); btn.disabled = false; }
+  };
+  $('#noteClear').onclick = () => setNoteTarget('');
+
+  app.querySelectorAll('[data-review]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/calls/${b.dataset.id}/review`, { method: 'POST', body: { action: b.dataset.review } }); familyRefresh(); }
+    catch (ex) { toast(ex.message); b.disabled = false; }
+  });
+  app.querySelectorAll('[data-note-for]').forEach(b => b.onclick = () => {
+    setNoteTarget(b.dataset.noteFor);
+    $('#noteText').focus(); $('#noteForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  $('#openHistory').onclick = () => historyScreen(e);
+  renderReminders(reminders, L, familyRefresh);
+
+  $('#facts').innerHTML = [
+    ['Name', e.name], ['Daily call', e.consent.calls ? time12(e.call_time) : 'Paused'],
+    ['Language', e.language === 'hindi' ? 'Hindi' : 'Hinglish'], ['Phone', e.phone],
+    ['Voice in messages', e.consent.record ? 'Allowed' : 'Off'],
+    ['Family linked', e.family.map(f => f.name).join(', ')],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  if (y) window.scrollTo(0, y);
+}
+
+let FAM = null;
+async function familyRefresh() {
+  const me = await api('/api/me').catch(() => null);
+  if (me && store.role === 'family') familyHome(me.elder, me.name);
+}
+
+function setNoteTarget(callId) {
+  const form = $('#noteForm'); if (!form) return;
+  const c = callId && FAM?.calls.find(x => x.id === +callId);
+  form.dataset.callId = c ? c.id : '';
+  $('#noteAbout').hidden = !c;
+  if (c) $('#noteAboutText').textContent = `About the ${c.kind === 'help' ? 'message' : 'check-in'} of ${isToday(c.started_at) ? 'today' : new Date(c.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${clock(c.started_at)}`;
+}
+
+function checkinBody(c, L) {
+  const s = c.summary, [lvl, cls] = LEVEL[s.level] || LEVEL.unknown;
+  const said = s.symptoms.filter(x => !x.startsWith('Since: '));
+  const since = s.symptoms.find(x => x.startsWith('Since: '));
+  return `
+    <p><span class="badge ${cls}">${lvl}</span> <span class="meta">${clock(c.started_at)}${c.status === 'ended_early' ? ' · call ended early' : ''}</span></p>
+    <dl class="facts">
+      <dt>Feeling</dt><dd>${said.length ? said.map(x => `“${esc(x)}”`).join('<br>') + (since ? `<br><span class="meta">${esc(since)}</span>` : '') : s.feel === 'fine' ? 'Said they are fine' : 'Not clear'}</dd>
+      <dt>Medicine</dt><dd>${MED[s.med]}</dd>
+      <dt>Readings</dt><dd>${s.readings.length ? s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')).join(', ') + ' <span class="meta">(confirmed)</span>' : 'None given'}</dd>
+    </dl>
+    ${s.reasons.length ? `<p class="why"><b>Why:</b> ${s.reasons.map(esc).join(' · ')}</p>` : ''}`;
+}
+
+// ---------- family: history ----------
+let famView = 'home';    // 'home' or 'history': live updates re-draw whichever is open
+const HIST = { range: '30', start: null, end: null, kind: 'all', concerns: false };
+const SERIES = { s: { name: 'Systolic', color: '#008C76' }, d: { name: 'Diastolic', color: '#5B5BB8' }, v: { name: 'Sugar', color: '#008C76' } };
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayName = iso => new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+const shortDay = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+function presetRange(n) {
+  const end = new Date(), start = new Date(); start.setDate(end.getDate() - (n - 1));
+  return [ymd(start), ymd(end)];
+}
+
+async function historyScreen(e) {
+  famView = 'history';
+  const L = e.family_label, y = $('.history') ? window.scrollY : 0;
+  if (HIST.range !== 'custom') [HIST.start, HIST.end] = presetRange(+HIST.range);
+  const q = new URLSearchParams({ start: HIST.start, end: HIST.end, kind: HIST.kind, concerns: HIST.concerns });
+  let h;
+  try { h = await api('/api/history?' + q); }
+  catch (ex) { toast(ex.message); if (!$('.history')) return goHome(); h = null; }
+  if (!h) return;
+  show('t-history');
+  $('#histHi').textContent = `${L}'s check-ins`;
+  $('#histBack').onclick = goHome;
+
+  // filters: one row of chips each, current choice pressed
+  app.querySelectorAll('[data-range]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.range === HIST.range);
+    b.onclick = () => { HIST.range = b.dataset.range; historyScreen(e); };
+  });
+  app.querySelectorAll('[data-kind]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.kind === HIST.kind);
+    b.onclick = () => { HIST.kind = b.dataset.kind; historyScreen(e); };
+  });
+  const cb = $('[data-concerns]'); cb.setAttribute('aria-pressed', HIST.concerns);
+  cb.onclick = () => { HIST.concerns = !HIST.concerns; historyScreen(e); };
+  $('#customDates').hidden = HIST.range !== 'custom';
+  const today = ymd(new Date());
+  [['#dFrom', 'start'], ['#dTo', 'end']].forEach(([sel, k]) => {
+    const i = $(sel); i.value = HIST[k]; i.max = today;
+    i.onchange = () => {
+      if (!i.value) return;
+      const next = { ...HIST, [k]: i.value };
+      if (next.start > next.end) return toast('The start date is after the end date');
+      HIST[k] = i.value; historyScreen(e);
+    };
+  });
+
+  // sharing off: only the messages the elder chose to send
+  $('#histSharingOff').hidden = h.shared;
+  $('#histSharingOffText').textContent = `${L} has turned off sharing. Charts and the doctor summary are hidden; you only see messages ${L} chose to send.`;
+  ['#bpCard', '#sugarCard', '#doctorCard', '#histStats'].forEach(s => $(s).hidden = !h.shared);
+
+  if (h.shared) {
+    const range = `${shortDay(new Date(h.start))} to ${shortDay(new Date(h.end))}`;
+    $('#histStats').textContent = `${range}. Charts and the summary cover every check-in in these dates; the filters change the timeline only.`;
+    const bp = h.points.filter(p => p.type === 'bp'), sugar = h.points.filter(p => p.type === 'sugar');
+    const Lm = h.limits;
+    $('#bpLegend').innerHTML = ['s', 'd'].map(k => `<span><i style="background:${SERIES[k].color}"></i>${SERIES[k].name}</span>`).join('')
+      + `<span><i class="dash"></i>Set limits</span>`;
+    drawChart($('#bpChart'), h, bp, ['s', 'd'], [{ y: Lm.sys_hi, label: `${Lm.sys_hi}` }, { y: Lm.dia_hi, label: `${Lm.dia_hi}` }], 'BP');
+    drawChart($('#sugarChart'), h, sugar, ['v'], [{ y: Lm.sugar_hi, label: `${Lm.sugar_hi}` }, { y: Lm.sugar_lo, label: `${Lm.sugar_lo}` }], 'Sugar');
+    $('#bpTable').innerHTML = readingTable(bp, ['Date', 'Systolic', 'Diastolic'], p => [p.s, p.d]);
+    $('#sugarTable').innerHTML = readingTable(sugar, ['Date', 'Sugar'], p => [p.v]);
+    $('#summaryText').value = h.doctor_summary;
+    $('#copySummary').onclick = () => copyText(h.doctor_summary);
+  }
+
+  // timeline, newest day first
+  const notesFor = id => h.notes.filter(n => n.call_id === id).map(n => `<p class="inote">📝 <b>${esc(n.author)}:</b> ${esc(n.text)}</p>`).join('');
+  const days = [];
+  for (const c of h.calls) {
+    const d = new Date(c.started_at).toDateString();
+    if (days.at(-1)?.d !== d) days.push({ d, iso: c.started_at, items: [] });
+    days.at(-1).items.push(c);
+  }
+  $('#timeline').innerHTML = days.length ? days.map(g => `
+    <div class="tday"><h3>${isToday(g.iso) ? 'Today' : dayName(g.iso)}</h3>
+      ${g.items.map(c => `<div class="titem">${timelineItem(c, L)}${notesFor(c.id)}</div>`).join('')}
+    </div>`).join('')
+    : `<p class="empty">Nothing for these dates${HIST.kind !== 'all' || HIST.concerns ? ' and filters' : ''}.</p>`;
+  if (y) window.scrollTo(0, y);
+}
+
+function goHome() { famView = 'home'; familyRefresh(); }
+
+function timelineItem(c, L) {
+  const s = c.summary, t = `<span class="meta">${clock(c.started_at)}</span>`;
+  const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
+    : c.concern ? `<p class="meta open">Open: not reviewed yet</p>` : '';
+  if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p><p class="quote small">“${esc(s.help_msg)}”</p>${rev}`;
+  if (['declined', 'unanswered', 'missed'].includes(c.status))
+    return `<p><span class="badge unknown">Not completed</span> ${t}</p><p class="meta">${c.status === 'missed' ? esc(s.reasons[0]) : c.status === 'declined' ? 'Tapped "Not now"' : 'No answer during the call'}. Not a sign that something is wrong, or that all is fine.</p>${rev}`;
+  const [lvl, cls] = LEVEL[s.level] || LEVEL.unknown;
+  const said = s.symptoms.filter(x => !x.startsWith('Since: '));
+  const bits = [
+    said.length ? said.map(x => `“${esc(x)}”`).join(', ') : s.feel === 'fine' ? 'Feeling fine' : 'Feeling not clear',
+    `Medicine ${MED[s.med].toLowerCase()}`,
+    ...s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')),
+  ];
+  return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${rev}`;
+}
+
+function readingTable(pts, head, vals) {
+  if (!pts.length) return '<p class="meta">No readings in these dates.</p>';
+  return `<table><thead><tr>${head.map(x => `<th>${x}</th>`).join('')}<th></th></tr></thead><tbody>${pts.map(p =>
+    `<tr><td>${dayName(p.at)}</td>${vals(p).map(v => `<td>${v}</td>`).join('')}<td>${p.out_of_range ? '⚠️ outside limits' : ''}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// A small line chart: time on x (the chosen dates), one y-axis, dashed limit lines,
+// 2px lines, 8px dots with a surface ring, a red ring + ⚠️ in the tooltip when outside the limits.
+function drawChart(el, h, pts, keys, limits, title) {
+  if (!pts.length) { el.innerHTML = `<p class="meta">No ${title === 'BP' ? 'BP' : 'sugar'} readings in these dates.</p>`; return; }
+  const W = Math.max(el.clientWidth || 320, 260), H = 190, m = { t: 12, r: 72, b: 26, l: 36 };
+  const t0 = new Date(h.start + 'T00:00').getTime(), t1 = new Date(h.end + 'T23:59').getTime();
+  const vals = pts.flatMap(p => keys.map(k => p[k])).concat(limits.map(x => x.y));
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.12 || 10; lo -= pad; hi += pad;
+  const X = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const step = [10, 20, 25, 50, 100].find(s => (hi - lo) / s <= 5) || 100;
+  const grid = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid.push(v);
+  const ticks = [t0, (t0 + t1) / 2, t1 - 60000];
+  const line = k => pts.map((p, i) => `${i ? 'L' : 'M'}${X(new Date(p.at)).toFixed(1)},${Y(p[k]).toFixed(1)}`).join('');
+  const last = pts.at(-1);
+  // direct labels at the line ends, nudged apart if they would overlap
+  const ends = keys.map(k => ({ k, y: Y(last[k]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} readings over the chosen dates. A table view is below.">
+    ${grid.map(v => `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+    ${limits.map(x => `<line class="limit" x1="${m.l}" x2="${W - m.r}" y1="${Y(x.y)}" y2="${Y(x.y)}"/><text class="axis" x="${m.l + 4}" y="${Y(x.y) - 4}">limit ${x.label}</text>`).join('')}
+    ${ticks.map((t, i) => `<text class="axis" x="${X(t)}" y="${H - 6}" text-anchor="${['start', 'middle', 'end'][i]}">${shortDay(new Date(t))}</text>`).join('')}
+    ${keys.map(k => `<path d="${line(k)}" fill="none" stroke="${SERIES[k].color}" stroke-width="2" stroke-linejoin="round"/>`).join('')}
+    ${keys.map(k => pts.map(p => `<circle cx="${X(new Date(p.at))}" cy="${Y(p[k])}" r="4" fill="${SERIES[k].color}" stroke="${p.out_of_range ? 'var(--red)' : 'var(--card)'}" stroke-width="2"/>`).join('')).join('')}
+    ${keys.length > 1 ? ends.map(({ k, y }) => `<text class="dlabel" x="${X(new Date(last.at)) + 8}" y="${y + 4}">${SERIES[k].name}</text>`).join('') : ''}
+    <line class="cross" id="cross" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>
+    <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" class="hit"/>
+  </svg><div class="tip" hidden></div>`;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), cross = svg.querySelector('#cross');
+  const at = ev => {
+    const x = ev.clientX - svg.getBoundingClientRect().left;
+    const p = pts.reduce((a, b) => Math.abs(X(new Date(b.at)) - x) < Math.abs(X(new Date(a.at)) - x) ? b : a);
+    const px = X(new Date(p.at));
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${dayName(p.at)}</b><br>${keys.map(k => `<i style="background:${SERIES[k].color}"></i>${SERIES[k].name} ${p[k]}`).join('<br>')}${p.out_of_range ? '<br>⚠️ Outside the set limits' : ''}`;
+    tip.hidden = false;
+    tip.style.left = Math.min(Math.max(px - 70, 0), W - 150) + 'px';
+  };
+  svg.querySelector('.hit').onpointermove = at;
+  svg.querySelector('.hit').onpointerdown = at;
+  svg.querySelector('.hit').onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { // phones on plain http (another device on the Wi-Fi) have no clipboard API
+    const t = $('#summaryText'); t.closest('details').open = true; t.focus(); t.select();
+    if (!document.execCommand('copy')) return toast('Select the text below and copy it');
+  }
+  toast('Copied. Paste it into a message to the doctor.');
+}
+window.addEventListener('resize', () => { clearTimeout(window.rz); window.rz = setTimeout(() => famView === 'history' && FAM && historyScreen(FAM.e), 250); });
+
+// ---------- the call (elder's phone) ----------
+// The server decides every line (call_engine.py). This side only speaks, listens and shows text.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let VOICE = null, VOICE_EN = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  VOICE = vs.find(v => /^hi/i.test(v.lang) && /google/i.test(v.name)) || vs.find(v => /^hi/i.test(v.lang)) || null;
+  VOICE_EN = vs.find(v => /^en-IN/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+const call = { id: null, rec: null, silence: null, timer: null, t0: 0, srBlocked: false, sending: false, seq: 0, lang: 'hi-IN' };
+const showText = line => ME?.language === 'hindi' ? line.deva : line.latin;
+
+let speakId = 0;
+function stopSpeaking() { speakId++; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function speak(line) {
+  return new Promise(done => {
+    if (!('speechSynthesis' in window) || !line.latin) return done();
+    stopSpeaking();
+    const id = speakId;
+    const hindi = !!VOICE, text = hindi ? line.deva : line.latin;
+    const parts = text.split(/(?<=[.?!।])\s+/).filter(Boolean); // one sentence at a time: Chrome cuts long speech
+    let i = 0, finished = false;
+    const end = () => { if (!finished) { finished = true; $('#callAvatar')?.classList.remove('speaking'); done(); } };
+    const next = () => {
+      if (i >= parts.length || id !== speakId) return end();
+      const u = new SpeechSynthesisUtterance(parts[i++]);
+      u.lang = hindi ? 'hi-IN' : 'en-IN'; u.voice = hindi ? VOICE : VOICE_EN; u.rate = 0.9;
+      u.onend = u.onerror = next;
+      speechSynthesis.speak(u);
+    };
+    $('#callAvatar')?.classList.add('speaking');
+    next();
+    setTimeout(end, 4000 + text.length * 120); // never let a stuck voice block the call
+  });
+}
+
+function setMic(text, on) { const m = $('#mic'); if (m) { m.textContent = text; m.classList.toggle('on', !!on); } }
+
+function stopListening() {
+  clearTimeout(call.silence);
+  if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch (e) { /* ignore */ } }
+}
+
+function listen(lang) {
+  stopListening();
+  call.lang = lang;
+  if (!SR || call.srBlocked) { setMic('Type your answer below'); return; }
+  const r = new SR(); call.rec = r;
+  r.lang = lang; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = ev => {
+    const res = ev.results[ev.results.length - 1], t = res[0].transcript;
+    $('#heard').textContent = t + (res.isFinal ? '' : ' …');
+    if (res.isFinal) send(t);
+  };
+  r.onerror = ev => {
+    if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(ev.error)) {
+      call.srBlocked = true; clearTimeout(call.silence);
+      setMic(ev.error === 'network' ? 'Speech needs internet. Please type below.' : 'Microphone is blocked. Please type below.');
+    }
+  };
+  r.onend = () => { if (call.rec === r) { call.rec = null; setMic('Tap to speak, or type below'); } };
+  try { r.start(); setMic('Listening… speak now', true); } catch (e) { setMic('Tap to speak, or type below'); }
+  // nobody spoke for a while: ask "can you hear me?" (twice ends the call)
+  call.silence = setTimeout(() => turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })), 12000);
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text || call.sending || !call.id) return;
+  call.sending = true; stopListening(); call.seq++; stopSpeaking();
+  $('#heard').textContent = text; setMic('…');
+  await turn(api(`/api/calls/${call.id}/reply`, { method: 'POST', body: { text } }));
+}
+
+async function turn(promise) {
+  let res;
+  try { res = await promise; } catch (e) { setMic(e.message); return; }
+  finally { call.sending = false; } // free as soon as the server answered: the elder may answer while Saathi is still speaking
+  const seq = ++call.seq; // a newer turn (e.g. the elder typed while Saathi spoke) takes over from this one
+  call.id = res.id;
+  $('#asked').textContent = showText(res.say);
+  $('#heard').textContent = '';
+  setMic('Saathi is speaking…');
+  if (res.done) { await speak(res.say); return callDone(res.summary); }
+  await speak(res.say);
+  if (seq === call.seq && call.id) listen(res.listen);
+}
+
+async function startCall(kind) {
+  clearTimeout(ring.timer);
+  busy = true;
+  show('t-call');
+  call.t0 = Date.now(); call.srBlocked = false; call.sending = false;
+  clearInterval(call.timer);
+  call.timer = setInterval(() => { const s = Math.floor((Date.now() - call.t0) / 1000); const t = $('#timer'); if (t) t.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+  $('#speak').onclick = () => { stopSpeaking(); call.srBlocked = false; listen(call.lang || 'hi-IN'); };
+  $('#speak').hidden = !SR;
+  $('#typedText').oninput = () => clearTimeout(call.silence); // typing is an answer in progress, not silence
+  $('#typed').onsubmit = ev => { ev.preventDefault(); const v = $('#typedText').value; $('#typedText').value = ''; send(v); };
+  $('#endCall').onclick = async () => {
+    stopListening(); stopSpeaking(); call.seq++;
+    if (!call.id) { busy = false; return route(); }
+    const res = await api(`/api/calls/${call.id}/end`, { method: 'POST' }).catch(() => null);
+    callDone(res?.summary);
+  };
+  call.id = null;
+  try { await turn(api('/api/calls', { method: 'POST', body: { kind } })); }
+  catch (e) { toast(e.message); busy = false; route(); }
+}
+
+function callDone(s) {
+  stopListening(); clearInterval(call.timer); call.id = null;
+  show('t-done');
+  const L = ME.family_label;
+  if (!s) { $('#doneTitle').textContent = 'Call ended'; $('#doneCard').hidden = true; }
+  else if (s.kind === 'help') {
+    $('#doneIcon').textContent = '💌';
+    $('#doneTitle').textContent = s.status === 'help' ? 'Message sent' : 'Message not sent';
+    $('#doneText').textContent = s.status === 'help' ? 'Aapka sandesh ghar walon ko bhej diya gaya.' : 'Nothing was sent. You can try again any time.';
+    $('#doneCard').innerHTML = s.help_msg ? `<p class="k">You said</p><p>“${esc(s.help_msg)}”</p>` : '';
+    $('#doneCard').hidden = !s.help_msg;
+  } else if (s.status === 'unanswered') {
+    $('#doneIcon').textContent = '📵'; $('#doneTitle').textContent = 'Call ended';
+    $('#doneText').textContent = "We couldn't hear you. You can start the call again any time."; $('#doneCard').hidden = true;
+  } else {
+    $('#doneTitle').textContent = s.status === 'ended_early' ? 'Call ended' : 'Completed';
+    $('#doneText').textContent = s.status === 'ended_early' ? 'Jo aapne bataya, wo save ho gaya.' : `Shabash, ${ME.first_name} ji! Aaj ki baat-cheet poori ho gayi.`;
+    $('#doneCard').innerHTML = `<dl class="facts">
+      <dt>💊 Medicine</dt><dd>${MED[s.med]}</dd>
+      <dt>❤️ Readings</dt><dd>${s.readings.length ? s.readings.map(fmtReading).join(', ') : 'None given'}</dd>
+      <dt>👪 Family</dt><dd>${ME.consent.share ? 'Shared with family' : 'Not shared (sharing is off)'}</dd></dl>`;
+  }
+  $('#home').onclick = () => { busy = false; route(); };
+}
+
+// The server rings at the call time and tries again (see tick_calls in main.py).
+// A real launch phones the elder; here the elder's open Saathi screen rings.
+function ring(t) {
+  busy = true;
+  show('t-ring');
+  const n = t?.tries?.length || 1;
+  $('#ringTry').textContent = n > 1 ? `Try ${n} of ${t.max_tries}` : '';
+  navigator.vibrate?.([400, 200, 400, 200, 400]);
+  clearTimeout(ring.timer);
+  ring.timer = setTimeout(() => { if ($('#answer')) { busy = false; route(); } }, ((t?.ring_secs || 60) + 3) * 1000);
+  $('#answer').onclick = () => { clearTimeout(ring.timer); startCall('checkin'); };
+  $('#decline').onclick = async () => { clearTimeout(ring.timer); await api('/api/calls/declined', { method: 'POST' }).catch(() => null); busy = false; route(); };
+}
+
+// ---------- live updates ----------
+let live = null, liveRetry = null;
+function openLive() {
+  closeLive();
+  const role = store.role, t = store.token(role);
+  if (!t) return;
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${encodeURIComponent(t)}`);
+  live = ws;
+  ws.onmessage = async m => {
+    const ev = JSON.parse(m.data);
+    if (ev.type === 'family_linked' && role === 'elder') toast(`${ev.name} is now linked 🎉`);
+    if (ev.type === 'elder_updated' && role === 'family') toast('Settings were updated');
+    if (ev.type === 'reviewed' && role === 'family' && ev.by !== FAM?.myName) toast(`${ev.by} marked it ${ev.action}`);
+    if (ev.type === 'note' && role === 'family' && ev.by !== FAM?.myName) toast(`📝 New note from ${ev.by}`);
+    const L = FAM?.e?.family_label || '';
+    if (ev.type === 'call_done' && role === 'family') toast(ev.kind === 'help' ? '🚨 New message' : ev.missed ? `📵 Saathi couldn't reach ${L} today` : 'New check-in');
+    if (ev.type === 'dose' && role === 'family') toast(ev.status === 'taken' ? `💊 ${L} took ${ev.label}` : ev.status === 'missed' ? `💊 ${L} hasn't confirmed ${ev.label}` : `💊 ${L} snoozed ${ev.label}`);
+    if (ev.type === 'reminders' && ev.by && ev.by !== FAM?.myName) toast(`💊 Reminders updated by ${ev.by}`);
+    // the daily call wins over a medicine reminder: the reminder stays due and shows again after the call
+    const canRing = () => !busy || $('#remTaken');
+    if (role === 'elder' && ev.type === 'ring' && canRing()) { const me = await api('/api/me').catch(() => null); if (me && canRing()) { stopSpeaking(); ring(me.elder.today); } return; }
+    if (role === 'elder' && ev.type === 'ring_end' && $('#answer')) { clearTimeout(ring.timer); busy = false; return route(); }
+    if (role === 'elder' && !busy && ev.type === 'reminder') return reminderScreen(ev.id, ev.label);
+    if (busy) return; // don't pull the elder out of a call
+    const me = await api('/api/me').catch(() => null);
+    if (me && store.role === role) role === 'elder' ? elderHome(me.elder) : famView === 'history' ? (FAM.e = me.elder, historyScreen(me.elder)) : familyHome(me.elder, me.name);
+  };
+  ws.onclose = () => { if (live === ws) liveRetry = setTimeout(openLive, 3000); };
+  ws.ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000);
+}
+function closeLive() {
+  clearTimeout(liveRetry);
+  if (live) { const ws = live; live = null; clearInterval(ws.ping); ws.close(); }
+}
+
+route();

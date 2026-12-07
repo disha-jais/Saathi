@@ -1,0 +1,96 @@
+# Saathi: practice build
+
+FastAPI + SQLite backend, plain HTML/JS frontend, WebSockets for live updates between the elder's phone and the family's phones.
+
+## Run
+
+```bash
+pip install -r requirements.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Open http://localhost:8000. To try it on two phones on the same Wi-Fi, open `http://<this computer's IP>:8000` on each.
+Testing two roles on one computer: use `localhost:8000` in one tab and `127.0.0.1:8000` in another (they keep separate storage).
+
+Delete `saathi.db` to start fresh.
+
+Fast demo timings (retry after 1 minute, ring for 20 seconds, reminder counts as missed after 2 minutes):
+
+```bash
+SAATHI_RETRY_MIN=1 SAATHI_RING_SECS=20 SAATHI_DOSE_MIN=2 SAATHI_SNOOZE_MIN=1 uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+Demo data: set up an elder in the app (and link family), then run `python3 seed_demo.py` to add 30 days of past check-ins (`--days 60`, `--elder 2` to choose). It runs the real call engine, so readings, concerns and the doctor summary are real outputs; concerns older than two days are marked as handled by the linked family.
+
+## What works
+
+1. **Welcome:** "I'm an elder" or "I'm family". The device remembers its role; "Switch role" goes back without losing the other role's setup.
+2. **Elder setup** (4 steps): name ("Namaste Sunita ji"), what family calls her or him (Papa, Mummy, Dadi, Dada, Nani, Nana, or typed), phone (Indian mobile, stored as +91…), call time, Hindi or Hinglish, and three consent switches (on by default).
+3. **Family linking:** the elder's screen shows a 6-character code (no 0/O or 1/I/L). Family types the code and their name. The elder's phone shows "Priya is linked" live.
+4. **Live updates:** when the elder changes a consent, linked family phones update at once. With sharing off, family sees "Sharing is off".
+5. **The daily call** (`call_engine.py`: fixed rules, no AI):
+   - The server rings the elder's screen at the call time (a real launch would phone them; here the elder's open Saathi page rings). See step 7 for retries.
+   - Asks how they feel (with a follow-up for a symptom), medicine, then "BP, sugar, both, or none?", asks for each reading and reads it back. A reading is saved only after a yes; a correction replaces it.
+   - Worrying words: "see a doctor" and the family is told. Serious words (chest, breath, fainted, fell): 112 advice and level Urgent. Dose questions: "ask your doctor".
+   - Silence twice ends the call. "End call" keeps what was said.
+   - Speech: the browser's Hindi voice and speech recognition (Chrome), with typing at every step. Numbers are heard in Indian English, which recognises them better.
+6. **Help message:** "Talk to Saathi" at any time. Saathi reads it back before sending. Family sees it first, in red, with a Call button.
+7. **Family's today card:** level (All okay, Needs attention, Urgent, Unclear, Not completed), what was said, medicine, confirmed readings, and why.
+8. **Family dashboard** (step 5):
+   - Open help messages come first, as red cards, each with a suggested next step.
+   - A concern (help message, Needs attention, Urgent) stays open until someone taps "I contacted …" or "Mark reviewed", even if a later call went well. Older open ones are listed under "Still open (n)".
+   - Suggested next step, by rule: urgent → call now, neighbour, 112; help → call soon; reading outside limits → check again, then a doctor visit; missed medicine → remind and check stock; otherwise → ask how they feel.
+   - "Contacted" is never downgraded to "reviewed". Every family phone sees who handled it, live, with a short message.
+   - Family notes: shared by everyone in the family (never the elder), optionally linked to a concern, and shown under it.
+   - Sharing off: family sees, reviews and adds notes on help messages only.
+9. **History** (step 6, family): "📅 History, charts and doctor summary" on the dashboard.
+   - Dates: 7, 30 or 90 days, or chosen dates (days are counted in India time). Filters: everything, check-ins, messages, and "Concerns only". Filters change the timeline; the charts and summary cover every check-in in the dates.
+   - BP chart (systolic and diastolic on one axis, dashed set limits) and sugar chart. Readings outside the limits get a red ring and ⚠️. Tap or hover for the day's values; "Show as a table" gives the same data as text.
+   - Timeline by day: level, what was said, medicine, readings, who reviewed it, and linked notes.
+   - "Copy summary for doctor": check-ins completed, medicine taken or missed (with dates), BP and sugar averages, lowest, highest and readings outside the limits, the elder's own words, and messages. Labelled "Self-reported… Not a medical record." On a phone over plain http (no clipboard access) it selects the text instead.
+   - Sharing off: no charts or summary, only messages in the timeline.
+10. **Missed calls, reminders and trends** (step 7):
+   - **Retries:** a scheduler in the server checks every 10 seconds. At the call time it rings; after no answer (60 s) or "Not now" it tries again 15 minutes later, 3 tries in all. Then the family sees a missed call: "Saathi tried 3 times (9:00, 9:15, 9:30 AM): no answer 2 times, "Not now" 1 time. This doesn't mean something is wrong, and it doesn't mean everything is fine," with a next step. It stays open until reviewed. While Saathi is retrying, the family's today card says so. If the server was off at the call time, it doesn't start ringing hours later. Answering or starting the call at any time stops the retries.
+   - **Medicine reminders:** the elder or anyone in the family adds one (name and time, up to 8). At the time the elder's phone shows "Dawai ka samay" and says it aloud, with "✔ Le li" and "⏰ 10 min baad". Not confirmed within an hour = "Not confirmed". Family sees each reminder's status today (not with sharing off). The daily call wins if both are due at once; the reminder shows after it.
+   - **Trend alerts** (`trends.py`, last 14 days): BP or sugar going up (last 3 readings vs the 3 before), outside the limits 3 times in a row, medicine missed 3+ times in 7 days (check-ins plus unconfirmed reminders), the same symptom on 3+ days this week, no completed check-in 2+ days in a row. Each has a plain next step; they also appear in the doctor summary. None with sharing off.
+   - Check-in, missed-call and medicine events don't reach family phones while sharing is off.
+
+## Tests
+
+```bash
+python3 -m pytest -q tests
+```
+
+They use a throwaway database, never `saathi.db`.
+
+## API
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | `/api/elders` | anyone | Elder setup; returns the elder's token and link code |
+| PATCH | `/api/elders/me` | elder | Change label, call time, language or consents |
+| POST | `/api/link` | anyone | Family links with `{code, name}`; returns a family token |
+| GET | `/api/me` | elder or family | Who this device is, the elder's profile (family never sees the link code) and `today`: where today's call stands (waiting, ringing, retrying, done, missed, late, off) |
+| POST | `/api/calls` | elder | Start a call: `{kind: "checkin" or "help"}`; returns Saathi's first line |
+| POST | `/api/calls/{id}/reply` | elder | `{text}`: the elder's answer; returns Saathi's next line, `done`, and the summary at the end |
+| POST | `/api/calls/{id}/silence` | elder | No answer for a while |
+| POST | `/api/calls/{id}/end` | elder | Elder hung up |
+| POST | `/api/calls/declined` | elder | Elder tapped "Not now": counts as one try; Saathi tries again |
+| GET | `/api/calls` | elder or family | Finished calls, newest first (family with sharing off: help messages only) |
+| POST | `/api/calls/{id}/review` | family | `{action: "reviewed" or "contacted"}` |
+| GET | `/api/history?start=&end=&kind=&concerns=` | elder or family | Timeline, chart readings, limits and the doctor summary for the dates (default: last 30 days) |
+| GET | `/api/trends` | elder or family | Trend alerts for the last 14 days |
+| GET | `/api/reminders` | elder or family | Medicine reminders with today's status |
+| POST | `/api/reminders` | elder or family | `{label, time}` |
+| DELETE | `/api/reminders/{id}` | elder or family | Remove a reminder |
+| POST | `/api/doses/{id}` | elder | `{action: "taken" or "snooze"}` |
+| GET | `/api/notes` | family | Family notes, newest first |
+| POST | `/api/notes` | family | `{text, call_id?}`: add a note, optionally about a call |
+| WS | `/ws?token=` | elder or family | Live events: `family_linked`, `elder_updated`, `call_done`, `reviewed`, `note`, `ring`, `ring_end`, `reminder`, `dose`, `reminders` |
+
+Auth is a random bearer token per device, kept in the browser. Fine for a hackathon; a real launch needs proper login (for example a phone OTP).
+
+## Next steps
+
+- Real phone calls (Twilio): the scheduler already decides when to ring; a launch would place a phone call there instead of ringing the open page, and the call engine would read Twilio's speech results.
+- Proper login (phone OTP) instead of a device token.

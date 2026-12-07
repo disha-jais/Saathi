@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saathi</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<!-- ===== Welcome ===== -->
+<template id="t-welcome">
+  <section class="screen center">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><g stroke="#193b36" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
+    <h1>Saathi</h1>
+    <p class="lead">Namaste! Who are you?</p>
+    <div class="stack">
+      <button class="big" data-role="elder">👴 I'm an elder<small>Saathi will call me every day</small></button>
+      <button class="big" data-role="family">👪 I'm family<small>I want updates about my parent or grandparent</small></button>
+    </div>
+    <p class="note">Saathi is not an emergency service. For urgent help, call 112.</p>
+  </section>
+</template>
+
+<!-- ===== Elder setup (4 short steps) ===== -->
+<template id="t-setup">
+  <section class="screen">
+    <div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <form id="setup" novalidate>
+      <fieldset data-step="1">
+        <legend>What is your name?</legend>
+        <input name="name" autocomplete="name" placeholder="For example, Sunita Sharma" required>
+        <p class="hint" id="greetPreview">Saathi will greet you by name.</p>
+      </fieldset>
+
+      <fieldset data-step="2" hidden>
+        <legend>What does your family call you?</legend>
+        <div class="chips" id="labelChips"></div>
+        <input name="family_label_other" placeholder="Or type it, for example Badi Mummy" hidden>
+        <p class="hint">Your family's app will use this name, for example "Mummy's check-in".</p>
+      </fieldset>
+
+      <fieldset data-step="3" hidden>
+        <legend>When should Saathi call?</legend>
+        <label>Phone number<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="98765 43210" required></label>
+        <label>Daily call time<input name="call_time" type="time" value="09:00" required></label>
+        <span class="label">Language</span>
+        <div class="chips" role="radiogroup">
+          <label class="chip"><input type="radio" name="language" value="hindi" checked> हिन्दी Hindi</label>
+          <label class="chip"><input type="radio" name="language" value="hinglish"> Hinglish</label>
+        </div>
+      </fieldset>
+
+      <fieldset data-step="4" hidden>
+        <legend>Your choices</legend>
+        <p class="hint">All three are on to start. You can turn any of them off now or later.</p>
+        <label class="switch"><input type="checkbox" name="consent_calls" checked><span><b>Daily calls</b>Saathi calls once a day to ask how you are and about your medicine.</span></label>
+        <label class="switch"><input type="checkbox" name="consent_share" checked><span><b>Share with family</b>Your family sees a short summary of each call. If this is off, they only see messages you choose to send.</span></label>
+        <label class="switch"><input type="checkbox" name="consent_record" checked><span><b>Record my voice (optional)</b>Your family can hear your voice in messages you send them.</span></label>
+      </fieldset>
+
+      <p class="error" id="setupError" role="alert" hidden></p>
+      <div class="row">
+        <button type="button" class="ghost" id="back">Back</button>
+        <button type="submit" class="primary" id="next">Next</button>
+      </div>
+    </form>
+    <button class="link" data-switch>Switch role</button>
+  </section>
+</template>
+
+<!-- ===== Elder home ===== -->
+<template id="t-elder">
+  <section class="screen">
+    <h1 class="hello" id="hello"></h1>
+    <p class="lead" id="nextCall"></p>
+    <div class="card today-card" id="todayElder" hidden></div>
+    <button class="primary huge" id="startCall">📞 Start today's call</button>
+    <div class="card help-card">
+      <h2>💬 Want to tell your family something?</h2>
+      <button class="big-help" id="helpCall">🗣️ Talk to Saathi</button>
+    </div>
+    <div class="card">
+      <h2>💊 Medicine reminders</h2>
+      <ul class="rems" id="remList"></ul>
+      <form id="remForm" class="remform" novalidate>
+        <input name="label" maxlength="40" placeholder="For example, BP ki goli" aria-label="Medicine">
+        <input name="time" type="time" value="08:00" aria-label="Time">
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <p class="hint" id="remHint"></p>
+    </div>
+    <div class="card code-card">
+      <h2>Link your family</h2>
+      <p>Tell your family this code. They type it in their Saathi app.</p>
+      <p class="code" id="code" aria-label="Link code"></p>
+      <ul class="people" id="people"></ul>
+    </div>
+    <div class="card">
+      <h2>Your choices</h2>
+      <label class="switch"><input type="checkbox" data-consent="calls"><span><b>Daily calls</b></span></label>
+      <label class="switch"><input type="checkbox" data-consent="share"><span><b>Share with family</b></span></label>
+      <label class="switch"><input type="checkbox" data-consent="record"><span><b>Record my voice</b></span></label>
+    </div>
+    <p class="note">Saathi is not an emergency service. For urgent help, call 112.</p>
+    <button class="link" data-switch>Switch role</button>
+  </section>
+</template>
+
+<!-- ===== Saathi is calling ===== -->
+<template id="t-ring">
+  <section class="screen center ring">
+    <div class="logo pulse" aria-hidden="true">📞</div>
+    <h1>Saathi is calling…</h1>
+    <p class="lead">Your daily check-in</p>
+    <p class="meta" id="ringTry"></p>
+    <div class="row">
+      <button class="decline" id="decline">✕ Not now<small>Baad mein</small></button>
+      <button class="answer" id="answer">✆ Answer</button>
+    </div>
+  </section>
+</template>
+
+<!-- ===== Medicine reminder ===== -->
+<template id="t-reminder">
+  <section class="screen center ring">
+    <div class="logo pulse" aria-hidden="true">💊</div>
+    <h1>Dawai ka samay</h1>
+    <p class="lead" id="remSay"></p>
+    <div class="row">
+      <button class="snooze" id="remSnooze">⏰ 10 min baad<small>Remind me later</small></button>
+      <button class="answer" id="remTaken">✔ Le li<small>I took it</small></button>
+    </div>
+  </section>
+</template>
+
+<!-- ===== In the call ===== -->
+<template id="t-call">
+  <section class="screen call">
+    <div class="callhead">
+      <div class="logo small" id="callAvatar" aria-hidden="true"><svg viewBox="0 0 48 48" width="34" height="34"><g stroke="#193b36" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
+      <div><b>Saathi</b><br><span id="timer">00:00</span></div>
+    </div>
+    <p class="k">Saathi asked</p>
+    <p class="said saathi" id="asked" aria-live="polite"></p>
+    <p class="k">You said</p>
+    <p class="said" id="heard"></p>
+    <p class="mic" id="mic">Listening is off</p>
+    <button class="primary wide" id="speak">🎤 Tap to speak</button>
+    <form id="typed" class="typed">
+      <input id="typedText" autocomplete="off" placeholder="Or type your answer here" aria-label="Type your answer">
+      <button type="submit" class="primary">Send</button>
+    </form>
+    <button class="endcall" id="endCall">📵 End call</button>
+  </section>
+</template>
+
+<!-- ===== After the call ===== -->
+<template id="t-done">
+  <section class="screen center">
+    <div class="logo" id="doneIcon" aria-hidden="true">✅</div>
+    <h1 id="doneTitle"></h1>
+    <p class="lead" id="doneText"></p>
+    <div class="card left" id="doneCard"></div>
+    <p class="note">Self-reported. Saathi is not an emergency service. For urgent help, call 112.</p>
+    <button class="primary wide" id="home">🏠 Back to home</button>
+  </section>
+</template>
+
+<!-- ===== Family: enter code ===== -->
+<template id="t-link">
+  <section class="screen">
+    <h1>Link to your elder</h1>
+    <p class="lead">Ask them for the 6-letter code on their Saathi screen.</p>
+    <form id="linkForm" novalidate>
+      <label>Code<input name="code" class="codein" maxlength="7" autocapitalize="characters" autocomplete="off" placeholder="ABC123" required></label>
+      <label>Your name<input name="name" autocomplete="given-name" placeholder="For example, Priya" required></label>
+      <p class="error" id="linkError" role="alert" hidden></p>
+      <button class="primary wide" type="submit">Link</button>
+    </form>
+    <button class="link" data-switch>Switch role</button>
+  </section>
+</template>
+
+<!-- ===== Family home ===== -->
+<template id="t-family">
+  <section class="screen">
+    <p class="eyebrow" id="famHi"></p>
+    <h1 id="famTitle"></h1>
+    <div id="helpCards"></div>
+    <div id="trendCards"></div>
+    <div class="card off" id="sharingOff" hidden>
+      <h2>Sharing is off</h2>
+      <p id="sharingOffText"></p>
+    </div>
+    <div class="card" id="today">
+      <h2>Today's check-in</h2>
+      <div id="todayBody"></div>
+    </div>
+    <button class="primary wide histbtn" id="openHistory">📅 History, charts and doctor summary</button>
+    <div class="card" id="openConcerns" hidden>
+      <h2 id="openTitle">Still open</h2>
+      <p class="meta">These stay until someone in the family reviews them, even if a later call went well.</p>
+      <div id="openList"></div>
+    </div>
+    <div class="card">
+      <h2>💊 Medicine reminders</h2>
+      <ul class="rems" id="remList"></ul>
+      <form id="remForm" class="remform" novalidate>
+        <input name="label" maxlength="40" placeholder="For example, BP ki goli" aria-label="Medicine">
+        <input name="time" type="time" value="08:00" aria-label="Time">
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <p class="hint" id="remHint"></p>
+    </div>
+    <div class="card">
+      <h2>📝 Family notes</h2>
+      <ul class="notes" id="noteList"></ul>
+      <form id="noteForm" class="noteform">
+        <p class="noteabout" id="noteAbout" hidden><span id="noteAboutText"></span> <button type="button" class="link small" id="noteClear">✕</button></p>
+        <textarea id="noteText" rows="2" maxlength="500" aria-label="Write a note for the family"></textarea>
+        <button type="submit" class="primary">Add note</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Details</h2>
+      <dl class="facts" id="facts"></dl>
+    </div>
+    <p class="note">Self-reported information only. Saathi gives no medical advice and cannot detect a fall or emergency if the elder cannot answer.</p>
+    <button class="link" data-switch>Switch role</button>
+  </section>
+</template>
+
+<!-- ===== Family: history ===== -->
+<template id="t-history">
+  <section class="screen history">
+    <button class="link back" id="histBack">← Back</button>
+    <p class="eyebrow" id="histHi"></p>
+    <h1>History</h1>
+    <div class="card filters">
+      <span class="label">Dates</span>
+      <div class="chips" id="rangeChips">
+        <button data-range="7">7 days</button><button data-range="30">30 days</button><button data-range="90">90 days</button><button data-range="custom">Choose dates</button>
+      </div>
+      <div class="dates" id="customDates" hidden>
+        <label>From<input type="date" id="dFrom"></label>
+        <label>To<input type="date" id="dTo"></label>
+      </div>
+      <span class="label">Show</span>
+      <div class="chips" id="kindChips">
+        <button data-kind="all">Everything</button><button data-kind="checkin">Check-ins</button><button data-kind="help">Messages</button><button data-concerns>⚠️ Concerns only</button>
+      </div>
+    </div>
+    <div class="card off" id="histSharingOff" hidden>
+      <h2>Sharing is off</h2>
+      <p id="histSharingOffText"></p>
+    </div>
+    <p class="lead small" id="histStats"></p>
+    <div class="card chartcard" id="bpCard">
+      <h2>Blood pressure</h2>
+      <div class="legend" id="bpLegend"></div>
+      <div class="chart" id="bpChart"></div>
+      <details class="tableview"><summary>Show as a table</summary><div id="bpTable"></div></details>
+    </div>
+    <div class="card chartcard" id="sugarCard">
+      <h2>Sugar</h2>
+      <div class="chart" id="sugarChart"></div>
+      <details class="tableview"><summary>Show as a table</summary><div id="sugarTable"></div></details>
+    </div>
+    <div class="card" id="doctorCard">
+      <h2>🩺 Summary for the doctor</h2>
+      <p>For the dates above. Copy it and paste it into a message or show it at the visit.</p>
+      <button class="primary wide" id="copySummary">📋 Copy summary for doctor</button>
+      <details class="tableview"><summary>Preview</summary><textarea id="summaryText" readonly rows="14" aria-label="Summary for the doctor"></textarea></details>
+      <p class="meta">Self-reported by the elder in Saathi calls. Not a medical record.</p>
+    </div>
+    <div class="card">
+      <h2>Timeline</h2>
+      <div id="timeline"></div>
+    </div>
+    <p class="note">Self-reported information only. Saathi gives no medical advice.</p>
+  </section>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

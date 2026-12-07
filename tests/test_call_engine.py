@@ -1,0 +1,135 @@
+"""Run: python3 -m pytest -q tests"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import call_engine as E  # noqa: E402
+
+
+def run(kind, *answers, first='Sunita'):
+    st, line = E.start(kind, first)
+    lines = [line['latin']]
+    for a in answers:
+        st, line = E.reply(st, a)
+        lines.append(line['latin'])
+    return st, lines
+
+
+def test_routine_call():
+    st, lines = run('checkin', 'main theek hoon', 'haan le li', 'nahi', 'nahi bas')
+    assert lines[0].startswith('Namaste Sunita ji!')
+    assert st['done'] and st['status'] == 'answered'
+    assert st['level'] == 'routine' and st['med'] == 'taken' and st['readings'] == []
+    assert 'Kal phir baat karenge' in lines[-1]
+
+
+def test_devanagari_answers_work():
+    st, _ = run('checkin', 'मैं ठीक हूँ', 'हाँ ले ली', 'नहीं', 'नहीं बस')
+    assert st['status'] == 'answered' and st['level'] == 'routine' and st['med'] == 'taken'
+
+
+def test_headache_asks_since_and_flags_attention():
+    st, lines = run('checkin', 'thoda sar dard hai', 'kal raat se', 'haan', 'nahi', 'bas')
+    assert 'kab se' in lines[1]
+    assert st['level'] == 'attention'
+    s = E.summary(st)
+    assert any('sar dard' in r for r in s['reasons'])
+    assert not any(r.startswith('Said: "Since') for r in s['reasons'])
+
+
+def test_bp_read_back_and_correction():
+    st, lines = run('checkin', 'theek hoon', 'haan', 'bp', '150 over 95', 'nahi 140 over 90', 'haan sahi hai', 'nahi')
+    assert 'Maine BP 150 over 95 suna' in lines[4]
+    assert 'Maine BP 140 over 90 suna' in lines[5]
+    assert st['readings'] == [dict(type='bp', s=140, d=90, out_of_range=False)]
+    assert st['level'] == 'routine'
+
+
+def test_reading_not_saved_until_confirmed():
+    st, _ = run('checkin', 'theek hoon', 'haan', 'bp', '140/90')
+    assert st['readings'] == [] and st['pending']['s'] == 140
+
+
+def test_both_readings_and_out_of_range():
+    st, lines = run('checkin', 'theek', 'haan', 'dono', '170 over 105', 'haan', '110', 'haan', 'nahi')
+    assert 'Sugar kitni aayi' in lines[5]
+    assert [r['type'] for r in st['readings']] == ['bp', 'sugar']
+    assert st['readings'][0]['out_of_range'] and st['level'] == 'attention'
+
+
+def test_reading_said_straight_away():
+    st, lines = run('checkin', 'theek', 'haan', 'haan BP 130 over 80 tha')
+    assert 'Maine BP 130 over 80 suna' in lines[-1]
+
+
+def test_invalid_number():
+    st, lines = run('checkin', 'theek', 'haan', 'bp', '90 over 140')
+    assert 'theek nahi lag raha' in lines[-1] and st['step'] == 'reading'
+
+
+def test_missed_medicine_is_attention():
+    st, _ = run('checkin', 'theek', 'nahi bhool gayi', 'nahi', 'nahi')
+    assert st['med'] == 'missed' and st['level'] == 'attention'
+
+
+def test_serious_words_give_112_advice():
+    st, lines = run('checkin', 'seene mein dard hai')
+    assert '112' in lines[-1] and st['level'] == 'urgent' and st['step'] == 'med'
+
+
+def test_dose_question_goes_to_doctor():
+    st, lines = run('checkin', 'theek', 'kitni goli leni hai')
+    assert 'doctor se poochhna' in lines[-1] and st['step'] == 'med'
+
+
+def test_unclear_twice_moves_on():
+    st, lines = run('checkin', 'theek', 'asdf', 'qwer')
+    assert st['step'] == 'which'
+
+
+def test_silence_twice_without_answers_is_unanswered():
+    st, _ = E.start('checkin', 'Sunita')
+    st, l1 = E.silence(st)
+    assert 'sun pa rahe' in l1['latin']
+    st, _ = E.silence(st)
+    assert st['status'] == 'unanswered'
+    assert E.summary(st)['level'] == 'none'
+
+
+def test_hang_up_keeps_answers_and_is_not_emergency():
+    st, _ = run('checkin', 'theek hoon')
+    st = E.hang_up(st)
+    s = E.summary(st)
+    assert s['status'] == 'ended_early' and s['level'] == 'unknown'
+
+
+def test_help_message_read_back_and_sent():
+    st, lines = run('help', 'Priya ko bolna mujhe kamzori lag rahi hai', 'haan bhej do')
+    assert lines[0].startswith('Boliye Sunita ji')
+    assert 'Maine suna' in lines[1]
+    assert st['status'] == 'help' and st['level'] == 'attention'
+    assert 'emergency seva nahi' in lines[-1]
+    assert E.summary(st)['help_msg'].startswith('Priya ko bolna')
+
+
+def test_help_message_one_word_is_ignored():
+    st, lines = run('help', 'haan')
+    assert 'main sun raha hoon' in lines[-1] and st['step'] == 'help'
+
+
+def test_urgent_help_message():
+    st, lines = run('help', 'main gir gayi hoon jaldi aao', 'haan')
+    assert st['level'] == 'urgent' and '112' in lines[-1]
+
+
+def test_help_message_redo():
+    st, lines = run('help', 'shaam ko call karna', 'nahi', 'kal subah call karna', 'haan')
+    assert st['help_msg'] == 'kal subah call karna'
+
+
+def test_every_line_has_devanagari():
+    st, line = E.start('checkin', 'Sunita')
+    assert 'नमस्ते' in line['deva']
+    for a in ['theek', 'haan', 'bp', '140 over 90', 'haan', 'nahi']:
+        st, line = E.reply(st, a)
+        assert line['deva'] and line['latin']

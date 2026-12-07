@@ -1,0 +1,421 @@
+"""Saathi's call: a small rule-based state machine. No AI decides anything here.
+
+The engine is pure Python with no web code, so the same rules can drive the browser call
+now and a real phone call (Twilio) later. Each turn: elder text in, Saathi's next line out.
+
+State is a plain dict so it can be stored as JSON between turns.
+Every Saathi line is returned in two scripts: `latin` (Hinglish, for the screen and family)
+and `deva` (Devanagari, which Hindi voices read far more naturally).
+"""
+import re
+
+# Illustrative limits, not medical advice. A later step moves them into the health profile.
+LIMITS = dict(sys_hi=160, dia_hi=100, sys_lo=90, dia_lo=60, sugar_hi=250, sugar_lo=70)
+
+URGENT = ['chest', 'seene', 'seena', 'sine', 'saans', 'breath', 'behosh', 'gir gaya', 'gir gayi', 'fell', 'सीने', 'सांस', 'साँस', 'बेहोश', 'गिर गय']
+ATTN = ['chakkar', 'dard', 'kamzori', 'ulti', 'bukhar', 'dizzy', 'pain', 'weak', 'चक्कर', 'दर्द', 'कमज़ोरी', 'कमजोरी', 'बुखार', 'उल्टी']
+UNWELL = re.compile(r'(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन')
+FINE = re.compile(r'\b(theek|thik|achha|accha|badhiya|mast|fine|good|ok|okay|alright)\b|ठीक|अच्छा|बढ़िया|मस्त')
+YES = re.compile(r'\b(haan|han|haa|ha|yes|yeah|yep|ok|okay|sahi|theek|thik|ji|li|liya|le li|bhej|bhejo|send)\b|हाँ|हां|ले ली|ली है|लिया|सही|ठीक|जी|भेज')
+NO = re.compile(r'\b(nahi|nahin|nai|nhi|no|nope|bhool|bhul)\b|नहीं|नही|नहि|भूल')
+CLOSE = re.compile(r'\b(band|bas|khatam|end|bye|nahi|nahin|nhi|no|nope|nothing|enough)\b|नहीं|नही|बंद|बस|खत्म')
+DOSE_Q = re.compile(r'\b(doctor|dose|kitni goli|do goli|extra|zyada)\b|डॉक्टर|कितनी गोली|ज़्यादा')
+BOTH = re.compile(r'\b(dono|both)\b|दोनों|दोनो')
+BP_W = re.compile(r'\b(bp|b p|pressure|blood pressure)\b|बीपी|बी पी|प्रेशर')
+SUGAR_W = re.compile(r'\b(sugar|glucose)\b|शुगर|शक्कर')
+FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi', 'ok', 'okay', 'saathi', 'sathi', 'हाँ', 'हां', 'जी', 'नमस्ते', 'साथी'}
+
+DEVA_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
+
+# Saathi's fixed sentences: key -> (Hinglish, Devanagari)
+P = {
+    'hello': ('Main Saathi hoon. Aaj aap kaise hain?', 'मैं साथी हूँ। आज आप कैसे हैं?'),
+    'noted': ('Theek hai, maine note kar liya.', 'ठीक है, मैंने नोट कर लिया।'),
+    'noted_ok': ('Achha, maine note kar liya.', 'अच्छा, मैंने नोट कर लिया।'),
+    'family_told': ('Ghar walon ko bata diya jayega.', 'घर वालों को बता दिया जाएगा।'),
+    'worried': ('Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.', 'ये सुनकर चिंता हुई। क्या तकलीफ़ है? थोड़ा बताइए।'),
+    'since': ('Ye kab se ho raha hai?', 'ये कब से हो रहा है?'),
+    'clarify': ('Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?', 'थोड़ा और बताइए, आप कैसा महसूस कर रहे हैं?'),
+    'see_doctor': ('Doctor ko dikha lijiye.', 'डॉक्टर को दिखा लीजिए।'),
+    'advice': ('Please turant doctor ko dikhaiye, zaroorat ho to 112 par call kijiye.', 'कृपया तुरंत डॉक्टर को दिखाइए, ज़रूरत हो तो 112 पर कॉल कीजिए।'),
+    'med': ('Aapne aaj ki dawai li?', 'आपने आज की दवाई ली?'),
+    'which': ('Aaj BP ya sugar check kiya? BP, sugar, dono, ya nahi boliye.', 'आज बी पी या शुगर चेक किया? बी पी, शुगर, दोनों, या नहीं बोलिए।'),
+    'ask_bp': ('BP kitna aaya? Upar wala aur neeche wala number bataiye.', 'बी पी कितना आया? ऊपर वाला और नीचे वाला नंबर बताइए।'),
+    'ask_sugar': ('Sugar kitni aayi?', 'शुगर कितनी आई?'),
+    'is_right': ('Sahi hai?', 'सही है?'),
+    'bad_number': ('Ye number theek nahi lag raha. Phir se boliye.', 'ये नंबर ठीक नहीं लग रहा। फिर से बोलिए।'),
+    'say_again_reading': ('Theek hai, sahi reading phir se bataiye.', 'ठीक है, सही रीडिंग फिर से बताइए।'),
+    'yes_or_no': ('Haan ya nahi boliye.', 'हाँ या नहीं बोलिए।'),
+    'sorry': ('Maaf kijiye, phir se boliye.', 'माफ़ कीजिए, फिर से बोलिए।'),
+    'skip': ('Koi baat nahi, aage badhte hain.', 'कोई बात नहीं, आगे बढ़ते हैं।'),
+    'ask_doctor': ('Ye doctor se poochhna theek rahega.', 'ये डॉक्टर से पूछना ठीक रहेगा।'),
+    'more': ('Kya aap kuch aur kehna chahte hain, ya call band kar doon?', 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?'),
+    'listening': ('Boliye, main sun raha hoon.', 'बोलिए, मैं सुन रहा हूँ।'),
+    'bye': ('Kal phir baat karenge. Apna khayal rakhiye.', 'कल फिर बात करेंगे। अपना ख़याल रखिए।'),
+    'hear_me': ('kya aap sun pa rahe hain?','क्या आप सुन पा रहे हैं?'),
+    'help_ask': ('aap ghar walon ko kya batana chahte hain?', 'आप घर वालों को क्या बताना चाहते हैं?'),
+    'send_it': ('Ghar walon ko bhej doon?', 'घर वालों को भेज दूँ?'),
+    'help_again': ('Theek hai, phir se boliye. Aap kya batana chahte hain?', 'ठीक है, फिर से बोलिए। आप क्या बताना चाहते हैं?'),
+    'help_sent': ('Theek hai, maine ghar walon ko bhej diya.', 'ठीक है, मैंने घर वालों को भेज दिया।'),
+    'not_emergency': ('Ye emergency seva nahi hai. Zaroorat ho to 112 par call kijiye.', 'ये इमरजेंसी सेवा नहीं है। ज़रूरत हो तो 112 पर कॉल कीजिए।'),
+}
+
+QUESTION_FOR = {'feel': 'clarify', 'detail': 'worried', 'since': 'since', 'med': 'med', 'which': 'which', 'more': 'more'}
+
+
+# ---------- small helpers ----------
+def norm(text):
+    return ' '.join(text.translate(DEVA_DIGITS).lower().split())
+
+
+def words(t):
+    return [w for w in re.split(r'[^a-z0-9ऀ-ॿ]+', t) if w]
+
+
+def has_any(t, keys):
+    return any(k in t for k in keys)
+
+
+def parse_reading(t, expect=None):
+    """BP like '140 over 90', '140/90', '140 by 90'; sugar like '110' or 'sugar 110'."""
+    nums = [int(n) for n in re.findall(r'\d{2,3}', t)]
+    if not nums:
+        return None
+    if expect == 'sugar' or (SUGAR_W.search(t) and len(nums) == 1):
+        v = nums[0]
+        return dict(type='sugar', v=v) if 20 <= v <= 600 else dict(type='invalid')
+    if len(nums) >= 2:
+        s, d = nums[:2]
+        return dict(type='bp', s=s, d=d) if 60 <= s <= 300 and 30 <= d <= 200 and s > d else dict(type='invalid')
+    return dict(type='invalid') if expect == 'bp' else None
+
+
+def fmt(r):
+    return f"BP {r['s']} over {r['d']}" if r['type'] == 'bp' else f"sugar {r['v']}"
+
+
+def fmt_deva(r):
+    return f"बी पी {r['s']} ओवर {r['d']}" if r['type'] == 'bp' else f"शुगर {r['v']}"
+
+
+def out_of_range(r, L=LIMITS):
+    if r['type'] == 'bp':
+        return r['s'] > L['sys_hi'] or r['d'] > L['dia_hi'] or r['s'] < L['sys_lo'] or r['d'] < L['dia_lo']
+    return r['v'] > L['sugar_hi'] or r['v'] < L['sugar_lo']
+
+
+def raise_level(st, level):
+    order = ['routine', 'attention', 'urgent']
+    if order.index(level) > order.index(st['level']):
+        st['level'] = level
+
+
+# ---------- building Saathi's line ----------
+class Line:
+    def __init__(self):
+        self.latin, self.deva = [], []
+
+    def add(self, key):
+        la, de = P[key]
+        self.latin.append(la); self.deva.append(de)
+        return self
+
+    def raw(self, la, de):
+        self.latin.append(la); self.deva.append(de)
+        return self
+
+    def out(self):
+        return dict(latin=' '.join(self.latin), deva=' '.join(self.deva))
+
+
+# ---------- the call ----------
+def start(kind, first_name):
+    """Begin a call. kind: 'checkin' (daily call) or 'help' (elder has a message for family)."""
+    st = dict(kind=kind, step='feel' if kind == 'checkin' else 'help', level='routine',
+              feel=None, symptoms=[], med=None, queue=[], cur=None, pending=None, readings=[],
+              notes=[], fails=0, silence=0, clarified=False, extra=0, help_msg=None,
+              first=first_name, transcript=[], done=False, status=None)
+    line = Line()
+    if kind == 'checkin':
+        line.raw(f'Namaste {first_name} ji!', f'नमस्ते {first_name} जी!').add('hello')
+    else:
+        line.raw(f'Boliye {first_name} ji,', f'बोलिए {first_name} जी,').add('help_ask')
+    return say(st, line)
+
+
+def say(st, line, done=False, status=None):
+    out = line.out()
+    st['transcript'].append(dict(w='s', t=out['latin']))
+    if done:
+        st['done'], st['status'] = True, status or 'answered'
+        st['step'] = 'done'
+    return st, out
+
+
+def ask_next_reading(st, line):
+    """Move to the next reading in the queue, or to 'anything more?'."""
+    if st['queue']:
+        st['cur'] = st['queue'].pop(0)
+        st['step'] = 'reading'
+        return say(st, line.add('ask_bp' if st['cur'] == 'bp' else 'ask_sugar'))
+    st['step'] = 'more'
+    return say(st, line.add('more'))
+
+
+def finish(st, line, status='answered'):
+    if st['kind'] == 'checkin':
+        if st['med'] == 'missed':
+            raise_level(st, 'attention')
+        if st['level'] == 'routine' and (st['med'] is None or st['feel'] in (None, 'unclear') or 'unclear' in st['notes']):
+            st['level'] = 'unknown'  # not enough information to call it routine
+    line.add('bye')
+    return say(st, line, done=True, status=status)
+
+
+def reply(st, text):
+    """One elder turn. Returns (state, Saathi's line)."""
+    if st['done']:
+        raise ValueError('call already finished')
+    raw = ' '.join(text.split())
+    t = norm(raw)
+    st['transcript'].append(dict(w='u', t=raw))
+    st['silence'] = 0
+    line = Line()
+    step = st['step']
+    urgent = has_any(t, URGENT)
+
+    # ----- help message (elder-initiated) -----
+    if step == 'help':
+        meaningful = [w for w in words(t) if w not in FILL]
+        if len(meaningful) < 2 and not urgent:
+            return say(st, line.add('listening'))
+        st['help_msg'] = raw
+        st['step'] = 'help_confirm'
+        return say(st, line.raw(f'Maine suna: "{raw}".', f'मैंने सुना: "{raw}"।').add('send_it'))
+    if step == 'help_confirm':
+        if NO.search(t):
+            st['help_msg'] = None; st['step'] = 'help'
+            return say(st, line.add('help_again'))
+        if not YES.search(t):
+            return say(st, line.add('send_it').add('yes_or_no'))
+        raise_level(st, 'urgent' if has_any(norm(st['help_msg']), URGENT) else 'attention')
+        if st['level'] == 'urgent':  # 112 advice first, said once
+            line.add('help_sent').add('advice').raw('Ye emergency seva nahi hai.', 'ये इमरजेंसी सेवा नहीं है।')
+        else:
+            line.add('help_sent').add('not_emergency')
+        return say(st, line, done=True, status='help')
+
+    # ----- serious words at any point of the daily call -----
+    if urgent and step not in ('confirm', 'reading'):
+        st['symptoms'].append(raw); raise_level(st, 'urgent'); st['notes'].append('Serious symptom mentioned')
+        line.add('advice').add('family_told')
+        if step in ('feel', 'detail', 'since'):
+            st['feel'] = 'unwell'; st['step'] = 'med'
+            return say(st, line.add('med'))
+        if step == 'more':
+            return say(st, line.add('more'))
+        return say(st, line.add(QUESTION_FOR.get(step, 'more')))
+
+    # ----- a medicine/dose question is never answered by Saathi -----
+    if DOSE_Q.search(t) and step in ('feel', 'med', 'which'):
+        st['notes'].append(f'Asked a medicine question: "{raw}"')
+        return say(st, line.add('ask_doctor').add('family_told').add(QUESTION_FOR[step]))
+
+    if step == 'feel':
+        if UNWELL.search(t):
+            st['feel'] = 'unwell'; st['symptoms'].append(raw); raise_level(st, 'attention')
+            st['step'] = 'detail'
+            return say(st, line.add('worried'))
+        if has_any(t, ATTN):
+            st['feel'] = 'unwell'; st['symptoms'].append(raw); raise_level(st, 'attention')
+            st['step'] = 'since'
+            return say(st, line.add('noted').add('since'))
+        if FINE.search(t):
+            st['feel'] = 'fine'; st['step'] = 'med'
+            return say(st, line.add('noted_ok').add('med'))
+        if not st['clarified']:
+            st['clarified'] = True
+            return say(st, line.add('clarify'))
+        st['feel'] = 'unclear'; st['notes'].append(f'Unclear answer about how they feel: "{raw}"'); st['step'] = 'med'
+        return say(st, line.add('noted').add('med'))
+
+    if step == 'detail':
+        st['symptoms'].append(raw); raise_level(st, 'attention'); st['step'] = 'med'
+        return say(st, line.add('noted').add('family_told').add('see_doctor').add('med'))
+
+    if step == 'since':
+        st['symptoms'].append(f'Since: {raw}'); st['step'] = 'med'
+        return say(st, line.add('noted').add('family_told').add('med'))
+
+    if step == 'med':
+        if NO.search(t):
+            st['med'] = 'missed'
+        elif YES.search(t):
+            st['med'] = 'taken'
+        else:
+            return fail(st, line)
+        st['fails'] = 0; st['step'] = 'which'
+        line.add('noted')
+        if st['med'] == 'missed':
+            line.add('family_told')
+        return say(st, line.add('which'))
+
+    if step == 'which':
+        r = parse_reading(t)
+        if r and r['type'] != 'invalid':  # said the number straight away
+            st['queue'] = []; st['cur'] = r['type']
+            return confirm(st, line, r)
+        if BOTH.search(t) or (BP_W.search(t) and SUGAR_W.search(t)):
+            st['queue'] = ['bp', 'sugar']
+        elif BP_W.search(t):
+            st['queue'] = ['bp']
+        elif SUGAR_W.search(t):
+            st['queue'] = ['sugar']
+        elif NO.search(t):
+            st['queue'] = []
+        else:
+            return fail(st, line)
+        st['fails'] = 0
+        return ask_next_reading(st, line)
+
+    if step == 'reading':
+        r = parse_reading(t, st['cur'])
+        if r is None:
+            if NO.search(t):
+                return ask_next_reading(st, line.add('skip'))
+            return fail(st, line)
+        if r['type'] == 'invalid':
+            return say(st, line.add('bad_number'))
+        return confirm(st, line, r)
+
+    if step == 'confirm':
+        r = parse_reading(t, st['cur'])
+        if r and r['type'] == 'invalid':
+            return say(st, line.add('bad_number'))
+        if r:
+            return confirm(st, line, r)
+        if NO.search(t):
+            st['pending'] = None; st['step'] = 'reading'
+            return say(st, line.add('say_again_reading'))
+        if YES.search(t):
+            rd = st['pending']; st['pending'] = None
+            rd['out_of_range'] = out_of_range(rd)
+            st['readings'].append(rd)  # saved only now, after the elder confirmed it
+            if rd['out_of_range']:
+                raise_level(st, 'attention')
+            return ask_next_reading(st, line.add('noted'))
+        return say(st, line.add('is_right').add('yes_or_no'))
+
+    if step == 'more':
+        concern = urgent or bool(UNWELL.search(t)) or has_any(t, ATTN)
+        if not concern and CLOSE.search(t):
+            return finish(st, line)
+        if concern:
+            st['symptoms'].append(raw); raise_level(st, 'attention')
+        else:
+            st['notes'].append(f'Said at the end: "{raw}"')
+        st['extra'] += 1
+        line.add('noted')
+        if st['extra'] >= 2:
+            return finish(st, line)
+        return say(st, line.add('more'))
+
+    raise ValueError(f'unknown step {step}')
+
+
+def confirm(st, line, r):
+    st['pending'] = r; st['step'] = 'confirm'; st['fails'] = 0
+    return say(st, line.raw(f'Maine {fmt(r)} suna.', f'मैंने {fmt_deva(r)} सुना।').add('is_right'))
+
+
+def fail(st, line):
+    st['fails'] += 1
+    if st['fails'] >= 2:  # don't trap the elder: note it and move on
+        st['fails'] = 0; st['notes'].append('unclear')
+        step = st['step']
+        line.add('skip')
+        if step == 'med':
+            st['step'] = 'which'
+            return say(st, line.add('which'))
+        if step == 'which':
+            st['queue'] = []
+            return ask_next_reading(st, line)
+        if step == 'reading':
+            return ask_next_reading(st, line)
+    return say(st, line.add('sorry'))
+
+
+def silence(st):
+    """The elder said nothing for a while."""
+    st['silence'] += 1
+    if st['silence'] >= 2:
+        st['notes'].append('No response')
+        line = Line()
+        has_answers = st['med'] or st['feel'] or st['readings'] or st['help_msg']
+        if st['kind'] == 'checkin' and has_answers:
+            return finish(st, line, status='answered')
+        return say(st, line.add('bye'), done=True, status='unanswered')
+    return say(st, Line().raw(f"{st['first']} ji,", f"{st['first']} जी,").add('hear_me'))
+
+
+def hang_up(st):
+    """The elder ended the call. Keep what was said; never treat it as an emergency."""
+    if st['done']:
+        return st
+    st['done'] = True; st['step'] = 'done'
+    st['status'] = 'ended_early'
+    if st['kind'] == 'checkin' and st['level'] == 'routine':
+        st['level'] = 'unknown'
+    return st
+
+
+def summary(st):
+    """What the family sees: only what the elder reported, in plain words."""
+    reasons = []
+    if st['help_msg'] and st['status'] == 'help':
+        reasons.append(f'Sent a message: "{st["help_msg"]}"')
+    for s in st['symptoms']:
+        if not s.startswith('Since: '):
+            reasons.append(f'Said: "{s}"')
+    if st['med'] == 'missed':
+        reasons.append('Medicine reported as missed')
+    for r in st['readings']:
+        if r.get('out_of_range'):
+            reasons.append(f'{fmt(r)} is outside the set limits')
+    if 'unclear' in st['notes'] or st['feel'] == 'unclear':
+        reasons.append('Some answers were unclear')
+    if st['status'] == 'ended_early':
+        reasons.append('Call ended early')
+    if st['status'] == 'unanswered':
+        reasons.append('No response during the call')
+    if st['status'] == 'declined':
+        reasons.append('Tapped "Not now" when Saathi called')
+    if st['status'] == 'missed':
+        reasons.append(st.get('missed_note') or "Saathi couldn't reach them today")
+    return dict(
+        kind=st['kind'], status=st['status'], level=st['level'] if st['status'] in ('answered', 'help', 'ended_early') else 'none',
+        feel=st['feel'], symptoms=st['symptoms'], med=st['med'], readings=st['readings'],
+        help_msg=st['help_msg'] if st['status'] == 'help' else None, reasons=reasons,
+        notes=[n for n in st['notes'] if n != 'unclear'], transcript=st['transcript'],
+    )
+
+
+def is_concern(s):
+    """Stays open on the family dashboard until someone marks it reviewed or contacted."""
+    return s['status'] in ('help', 'missed') or s['level'] in ('attention', 'urgent')
+
+
+def next_step(s, label):
+    """A suggested next step for the family. Practical, never medical advice."""
+    L = label or 'them'
+    if s['level'] == 'urgent':
+        return f"Call {L} now. If you can't reach {L}, ask a neighbour or someone nearby to check, or call 112."
+    if s['status'] == 'help':
+        return f"Call {L} soon to understand what {L} needs."
+    if s['status'] == 'missed':
+        return f"Call {L} to check in. A missed call doesn't mean something is wrong, but it's good to hear {L}'s voice today."
+    if any(r.get('out_of_range') for r in s['readings']):
+        return f"Ask {L} to check the reading again later. If it stays outside the limits, plan a doctor visit."
+    if s['med'] == 'missed':
+        return f"Remind {L} about the medicine, and check there's enough at home."
+    return f"Call {L} to ask how {L} is feeling. If it doesn't get better, plan a doctor visit."

@@ -1,0 +1,323 @@
+"""Run: python3 -m pytest -q tests   (uses a throwaway database, never saathi.db)"""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+os.environ["SAATHI_DB"] = str(Path(tempfile.mkdtemp()) / "test.db")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
+
+c = TestClient(main.app)
+
+
+@pytest.fixture
+def pair():
+    r = c.post("/api/elders", json=dict(name="Sunita Sharma", family_label="Mummy", phone="9876543210",
+                                        call_time="09:00", language="hindi")).json()
+    f = c.post("/api/link", json=dict(code=r["elder"]["link_code"], name="Priya")).json()
+    return {"Authorization": "Bearer " + r["token"]}, {"Authorization": "Bearer " + f["token"]}
+
+
+def talk(E, kind, *answers):
+    r = c.post("/api/calls", json=dict(kind=kind), headers=E).json()
+    for a in answers:
+        r = c.post(f"/api/calls/{r['id']}/reply", json=dict(text=a), headers=E).json()
+    return r
+
+
+def test_setup_validates_phone():
+    r = c.post("/api/elders", json=dict(name="A B", family_label="Papa", phone="12345", call_time="09:00", language="hindi"))
+    assert r.status_code == 422
+
+
+def test_family_never_sees_link_code(pair):
+    _, F = pair
+    assert "link_code" not in c.get("/api/me", headers=F).json()["elder"]
+
+
+def test_full_call_reaches_family(pair):
+    E, F = pair
+    r = talk(E, "checkin", "sar dard hai", "kal se", "haan", "bp", "140 over 90", "haan", "nahi")
+    assert r["done"] and r["summary"]["level"] == "attention"
+    calls = c.get("/api/calls", headers=F).json()["calls"]
+    assert calls[0]["summary"]["readings"][0]["s"] == 140
+
+
+def test_only_elder_can_call(pair):
+    _, F = pair
+    assert c.post("/api/calls", json={}, headers=F).status_code == 403
+
+
+def test_sharing_off_family_sees_only_help(pair):
+    E, F = pair
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
+    talk(E, "help", "shaam ko call karna please", "haan")
+    kinds = [x["kind"] for x in c.get("/api/calls", headers=F).json()["calls"]]
+    assert kinds == ["help"]
+
+
+def test_calls_off_blocks_checkin_not_help(pair):
+    E, _ = pair
+    c.patch("/api/elders/me", json=dict(consent_calls=False), headers=E)
+    assert c.post("/api/calls", json={}, headers=E).status_code == 409
+    assert c.post("/api/calls", json=dict(kind="help"), headers=E).status_code == 200
+
+
+def test_unsent_help_is_hidden(pair):
+    E, F = pair
+    r = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
+    c.post(f"/api/calls/{r['id']}/end", headers=E)
+    assert c.get("/api/calls", headers=F).json()["calls"] == []
+
+
+# ---------- step 5: concerns, reviews, notes ----------
+def link_second(E):
+    code = c.get("/api/me", headers=E).json()["elder"]["link_code"]
+    return {"Authorization": "Bearer " + c.post("/api/link", json=dict(code=code, name="Rohit")).json()["token"]}
+
+
+def test_concern_open_until_reviewed_even_after_good_call(pair):
+    E, F = pair
+    talk(E, "checkin", "sar dard hai", "kal se", "haan", "nahi", "nahi")
+    talk(E, "checkin", "theek hoon", "haan", "nahi", "nahi")  # a later, good call
+    calls = c.get("/api/calls", headers=F).json()["calls"]
+    bad, good = calls[1], calls[0]
+    assert bad["concern"] and bad["review"] is None and "feeling" in bad["next_step"]
+    assert not good["concern"]
+    assert c.post(f"/api/calls/{bad['id']}/review", json=dict(action="contacted"), headers=F).status_code == 200
+    R = link_second(E)
+    bad = c.get("/api/calls", headers=R).json()["calls"][1]
+    assert bad["review"]["action"] == "contacted" and bad["review"]["by"] == "Priya"
+
+
+def test_contacted_is_not_downgraded(pair):
+    E, F = pair
+    r = talk(E, "help", "shaam ko call karna please", "haan")
+    c.post(f"/api/calls/{r['id']}/review", json=dict(action="contacted"), headers=F)
+    c.post(f"/api/calls/{r['id']}/review", json=dict(action="reviewed"), headers=F)
+    assert c.get("/api/calls", headers=F).json()["calls"][0]["review"]["action"] == "contacted"
+
+
+def test_next_step_rules(pair):
+    E, F = pair
+    talk(E, "checkin", "theek", "nahi bhool gayi", "nahi", "nahi")
+    assert "Remind Mummy" in c.get("/api/calls", headers=F).json()["calls"][0]["next_step"]
+    talk(E, "checkin", "theek", "haan", "bp", "180 over 110", "haan", "nahi")
+    assert "check the reading again" in c.get("/api/calls", headers=F).json()["calls"][0]["next_step"]
+    talk(E, "help", "main gir gayi", "haan")
+    assert "112" in c.get("/api/calls", headers=F).json()["calls"][0]["next_step"]
+
+
+def test_only_family_reviews_and_bad_action(pair):
+    E, F = pair
+    r = talk(E, "help", "dawai khatam ho gayi hai", "haan")
+    assert c.post(f"/api/calls/{r['id']}/review", json=dict(action="reviewed"), headers=E).status_code == 403
+    assert c.post(f"/api/calls/{r['id']}/review", json=dict(action="ignored"), headers=F).status_code == 422
+    assert c.post("/api/calls/99999/review", json=dict(action="reviewed"), headers=F).status_code == 404
+
+
+def test_notes_shared_between_family_not_elder(pair):
+    E, F = pair
+    r = talk(E, "help", "shaam ko call karna please", "haan")
+    assert c.post("/api/notes", json=dict(text="I spoke to Mummy at 2 pm", call_id=r["id"]), headers=F).status_code == 200
+    R = link_second(E)
+    notes = c.get("/api/notes", headers=R).json()["notes"]
+    assert notes[0]["author"] == "Priya" and notes[0]["call_id"] == r["id"]
+    assert c.get("/api/notes", headers=E).status_code == 403
+    assert c.post("/api/notes", json=dict(text="   "), headers=F).status_code == 422
+
+
+def test_sharing_off_blocks_review_of_checkins(pair):
+    E, F = pair
+    r = talk(E, "checkin", "sar dard hai", "kal se", "haan", "nahi", "nahi")
+    c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
+    assert c.post(f"/api/calls/{r['id']}/review", json=dict(action="reviewed"), headers=F).status_code == 404
+    assert c.post("/api/notes", json=dict(text="x", call_id=r["id"]), headers=F).status_code == 404
+
+
+# ---------- step 6: history ----------
+from datetime import timedelta  # noqa: E402
+
+import history  # noqa: E402
+import seed_demo  # noqa: E402
+
+
+def elder_id(E):
+    with main.db() as con:
+        return con.execute("SELECT id FROM elders WHERE token = ?", (E["Authorization"][7:],)).fetchone()["id"]
+
+
+def test_history_charts_and_doctor_summary(pair):
+    E, F = pair
+    seed_demo.seed(elder_id(E), 30)
+    talk(E, "checkin", "theek", "haan", "bp", "172 over 106", "haan", "nahi")  # today, above the limits
+    h = c.get("/api/history", headers=F).json()
+    assert h["shared"] and h["end"] == history.today().isoformat()
+    assert h["points"][-1] == {**h["points"][-1], "type": "bp", "s": 172, "d": 106}  # oldest first, today last
+    assert len(h["calls"]) == 30  # 29 seeded days fall in the last 30 days, plus today
+    text = h["doctor_summary"]
+    assert "Self-reported" in text and "Not a medical record" in text
+    assert f"{history.day_label(history.today())}: 172/106" in text  # listed under "Outside the set limits"
+
+
+def test_history_date_range_and_filters(pair):
+    E, F = pair
+    seed_demo.seed(elder_id(E), 30)
+    d = history.today()
+    week = c.get(f"/api/history?start={d - timedelta(days=6)}&end={d}", headers=F).json()
+    assert all(history.local_day(x["started_at"]) >= d - timedelta(days=6) for x in week["calls"])
+    assert len(week["calls"]) == 6  # the 6 days before today; nothing today yet
+    concerns = c.get("/api/history?concerns=true", headers=F).json()["calls"]
+    assert concerns and all(x["concern"] for x in concerns)
+    assert c.get("/api/history?kind=help", headers=F).json()["calls"] == []
+    assert c.get(f"/api/history?start={d}&end={d - timedelta(days=1)}", headers=F).status_code == 422
+    assert c.get("/api/history?start=yesterday", headers=F).status_code == 422
+    assert c.get("/api/history?kind=other", headers=F).status_code == 422
+
+
+def test_history_sharing_off_only_help(pair):
+    E, F = pair
+    seed_demo.seed(elder_id(E), 10)
+    talk(E, "help", "shaam ko call karna please", "haan")
+    c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
+    h = c.get("/api/history", headers=F).json()
+    assert not h["shared"] and h["points"] == [] and h["doctor_summary"] is None
+    assert [x["kind"] for x in h["calls"]] == ["help"]
+    assert c.get("/api/history", headers=E).json()["shared"]  # the elder always sees their own
+
+
+def test_doctor_summary_with_no_checkins(pair):
+    E, F = pair
+    text = c.get("/api/history", headers=F).json()["doctor_summary"]
+    assert "No completed check-ins" in text and "on 0 of 1 day" in text
+
+
+
+# ---------- step 7: retries, missed calls, reminders, trends ----------
+from datetime import datetime  # noqa: E402
+
+import trends  # noqa: E402
+
+DAY = (2030, 1, 7)  # a fixed day, so the fake clock never meets real calls
+
+
+def at(h, m, s=0):
+    return datetime(*DAY, h, m, s, tzinfo=history.IST)
+
+
+def ticks(E, t):
+    eid = elder_id(E)
+    return [ev["type"] for i, ev in main.tick_all(t) if i == eid]
+
+
+def today(E):
+    return c.get("/api/me", headers=E).json()["elder"]["today"]
+
+
+def test_rings_retries_then_tells_family_it_was_missed(pair, monkeypatch):
+    E, F = pair
+    assert ticks(E, at(8, 59)) == []
+    assert ticks(E, at(9, 0)) == ["ring"]
+    monkeypatch.setattr(main, "ist_now", lambda: at(9, 0, 20))
+    assert today(E)["state"] == "ringing"
+    c.post("/api/calls/declined", headers=E)  # try 1: "Not now"
+    t = today(E)
+    assert t["state"] == "retrying" and t["next_at"] == main.iso(at(9, 15))
+    assert ticks(E, at(9, 10)) == []
+    assert ticks(E, at(9, 15)) == ["ring"]            # try 2
+    assert ticks(E, at(9, 16, 1)) == ["ring_end"]     # no answer in 60 s
+    assert ticks(E, at(9, 31)) == ["ring"]            # try 3
+    assert ticks(E, at(9, 32, 1)) == ["ring_end", "call_done"]
+    assert ticks(E, at(11, 0)) == []                  # nothing more today
+    missed = c.get("/api/calls", headers=F).json()["calls"][0]
+    assert missed["status"] == "missed" and missed["concern"] and missed["summary"]["level"] == "none"
+    assert missed["summary"]["reasons"][0] == 'Saathi tried 3 times (9:00 AM, 9:15 AM, 9:31 AM): no answer 2 times, "Not now" 1 time'
+    assert "doesn't mean something is wrong" in missed["next_step"]
+
+
+def test_answering_stops_retries(pair, monkeypatch):
+    E, _ = pair
+    assert ticks(E, at(9, 0)) == ["ring"]
+    monkeypatch.setattr(main, "now", lambda: main.iso(at(9, 0, 30)))
+    monkeypatch.setattr(main, "ist_now", lambda: at(9, 0, 30))
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    assert ticks(E, at(9, 20)) == [] and today(E)["state"] == "done"
+    assert today(E)["tries"][0]["outcome"] == "answered"
+
+
+def test_no_ring_when_calls_off_or_server_was_down(pair):
+    E, _ = pair
+    assert ticks(E, at(13, 0)) == []  # 4 hours late: don't start ringing now
+    c.patch("/api/elders/me", json=dict(consent_calls=False), headers=E)
+    assert ticks(E, at(9, 0)) == []
+
+
+def test_medicine_reminder_snooze_taken_and_missed(pair, monkeypatch):
+    E, F = pair
+    assert c.post("/api/reminders", json=dict(label="BP ki goli", time="8:00"), headers=F).status_code == 422
+    assert c.post("/api/reminders", json=dict(label="  ", time="08:00"), headers=F).status_code == 422
+    c.post("/api/reminders", json=dict(label="BP ki goli", time="08:00"), headers=F)
+    c.post("/api/reminders", json=dict(label="Sugar ki goli", time="08:30"), headers=E)
+    rems = c.get("/api/reminders", headers=E).json()["reminders"]
+    assert [(r["label"], r["created_by"]) for r in rems] == [("BP ki goli", "Priya"), ("Sugar ki goli", "Sunita")]
+    eid = elder_id(E)
+    first = [ev for i, ev in main.tick_all(at(8, 0)) if i == eid and ev["type"] == "reminder"]
+    assert [x["label"] for x in first] == ["BP ki goli"]
+    monkeypatch.setattr(main, "ist_now", lambda: at(8, 1))
+    assert c.post(f"/api/doses/{first[0]['id']}", json=dict(action="taken"), headers=F).status_code == 403
+    c.post(f"/api/doses/{first[0]['id']}", json=dict(action="snooze"), headers=E)
+    assert "reminder" not in ticks(E, at(8, 5))
+    assert ticks(E, at(8, 11)).count("reminder") == 1      # snooze over
+    monkeypatch.setattr(main, "ist_now", lambda: at(8, 12))
+    c.post(f"/api/doses/{first[0]['id']}", json=dict(action="taken"), headers=E)
+    assert ticks(E, at(8, 30)) == ["reminder"]             # the 8:30 one
+    assert [x for x in ticks(E, at(9, 30)) if x != "ring"] == ["dose"]  # never confirmed: missed (the 9:00 daily call rings too)
+    st = {r["label"]: r["today"]["status"] for r in c.get("/api/reminders", headers=F).json()["reminders"]}
+    assert st == {"BP ki goli": "taken", "Sugar ki goli": "missed"}
+    c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
+    assert all(r["today"] is None for r in c.get("/api/reminders", headers=F).json()["reminders"])
+    rid = rems[0]["id"]
+    assert c.delete(f"/api/reminders/{rid}", headers=F).status_code == 200
+    assert c.delete(f"/api/reminders/{rid}", headers=F).status_code == 404
+
+
+def fake(day, med="taken", readings=(), symptoms=(), status="answered"):
+    d = history.today() - timedelta(days=day)
+    return dict(kind="checkin", status=status, started_at=datetime.combine(d, datetime.min.time(), history.IST).replace(hour=9).isoformat(),
+                summary=dict(med=med, readings=list(readings), symptoms=list(symptoms)))
+
+
+def bp(s, d, high=False):
+    return dict(type="bp", s=s, d=d, out_of_range=high)
+
+
+def keys(calls, **kw):
+    return [t["key"] for t in trends.compute(calls, history.today(), "Mummy", **kw)]
+
+
+def test_trend_rules():
+    assert keys([fake(i, readings=[bp(135, 85)]) for i in range(8)]) == []
+    rising = [fake(6 - i, readings=[bp(s, d)]) for i, (s, d) in enumerate([(130, 84)] * 3 + [(146, 90)] * 3)]
+    assert keys(rising) == ["bp_rising"]
+    assert keys([fake(i, readings=[bp(170, 104, True)]) for i in range(3)]) == ["bp_high"]
+    assert keys([fake(1, med="missed"), fake(3, med="missed")], missed_doses=1) == ["med_missed"]
+    assert keys([fake(1, med="missed"), fake(10, med="missed"), fake(11, med="missed")]) == []  # not this week
+    assert keys([fake(i, symptoms=["sar dard hai", "Since: kal se"]) for i in (0, 2, 4)]) == ["symptom_pain"]
+    assert keys([fake(0, status="missed"), fake(1, status="missed")]) == ["not_reached"]
+    assert keys([fake(0), fake(1, status="missed"), fake(2, status="missed")]) == []  # today went fine
+
+
+def test_trends_api_and_doctor_summary(pair):
+    E, F = pair
+    for _ in range(3):
+        talk(E, "checkin", "theek", "haan", "bp", "172 over 106", "haan", "nahi")
+    assert [t["key"] for t in c.get("/api/trends", headers=F).json()["trends"]] == ["bp_high"]
+    assert "BP outside the limits 3 times in a row" in c.get("/api/history", headers=F).json()["doctor_summary"]
+    c.patch("/api/elders/me", json=dict(consent_share=False), headers=E)
+    assert c.get("/api/trends", headers=F).json()["trends"] == []
