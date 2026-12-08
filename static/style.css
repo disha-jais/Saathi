@@ -352,7 +352,7 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
   body.kp #screen { height: 300px; padding-top: 0; border: 6px solid #111; border-radius: 8px; background: var(--bg); }
   body.kp #app { zoom: .55; padding: 22px 18px 26px; }
   body.kp #speak, body.kp #typed, body.kp #endCall, body.kp .ring .row, body.kp #ringOk, body.kp #home { display: none; }
-  body.kp .kphint { display: block; margin: 26px 0 0; font-weight: 700; font-size: 1.15rem; color: var(--teal); text-align: center; }
+  body.kp .kphint { display: block; white-space: pre-line; margin: 26px 0 0; font-weight: 700; font-size: 1.15rem; color: var(--teal); text-align: center; }
   .kpidle .kpclock { font-size: 3.6rem; font-weight: 800; color: var(--ink); margin: 30px 0 0; line-height: 1; }
   .kpidle .kpdate { color: var(--muted); margin: 8px 0 26px; }
   .kpidle .kpname { font-size: 1.6rem; font-weight: 800; color: var(--ink); margin: 0 0 6px; }

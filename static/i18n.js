@@ -161,7 +161,9 @@ const T = {
   kpWhen: ['Saathi roz {time} baje call karega.', 'साथी रोज़ {time} बजे कॉल करेगा।', 'Saathi calls every day at {time}.'],
   kpIdleHint: ['Hara button dabaiye: Saathi abhi call karega', 'हरा बटन दबाइए: साथी अभी कॉल करेगा', 'Press the green key: Saathi calls now'],
   kpRingHint: ['Hara: uthaiye · Laal: kaatiye', 'हरा: उठाइए · लाल: काटिए', 'Green: answer · Red: decline'],
-  kpCallHint: ['Hara: boliye · Laal: call band', 'हरा: बोलिए · लाल: कॉल बंद', 'Green: speak · Red: end call'],
+  kpCallHint: ['Hara: boliye · Laal: call band\n1 dabaiye: haan · 2 dabaiye: nahi', 'हरा: बोलिए · लाल: कॉल बंद\n1 दबाइए: हाँ · 2 दबाइए: नहीं', 'Green: speak · Red: end call\nPress 1: yes · Press 2: no'],
+  kpYes: ['haan', 'हाँ', 'yes'],
+  kpNo: ['nahi', 'नहीं', 'no'],
   kpDoneHint: ['Koi bhi button dabaiye', 'कोई भी बटन दबाइए', 'Press any key'],
 };
 

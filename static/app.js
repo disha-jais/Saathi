@@ -1362,6 +1362,7 @@ function closeLive() {
 // ---------- keypad phone ----------
 // Many elders have a keypad phone: no app, only Saathi's call. On a computer, the elder's side can be shown as one.
 // The same call runs; the green key answers (and, in the call, lets the elder speak), the red key declines or ends.
+// In the call, 1 answers "haan" and 2 "nahi", for elders who would rather press than speak.
 const kp = () => document.body.classList.contains('kp');
 const FRAMED = matchMedia('(min-width: 600px) and (min-height: 600px)');
 FRAMED.addEventListener('change', () => { setDevice(); if (!busy) route(); });
@@ -1397,6 +1398,7 @@ function kpKey(k) {
   if (!kp()) return;
   const click = sel => { const b = $(sel); if (b && !b.disabled) { b.click(); return true; } return false; };
   if ($('#home')) return click('#home');                                     // after the call: any key goes back
+  if ((k === '1' || k === '2') && $('#endCall') && call.id) return send(t(k === '1' ? 'kpYes' : 'kpNo'));   // 1 = haan, 2 = nahi
   if (k === 'green') return click('#answer') || click('#speak') || ($('.kpidle') && ring(null, true));
   if (k === 'red') return click('#decline') || click('#endCall');
 }
@@ -1410,6 +1412,7 @@ window.addEventListener('keydown', ev => {
   if (!kp() || ev.target.closest?.('input, textarea, select, button')) return;
   if (ev.key === 'Enter') { ev.preventDefault(); kpKey('green'); }
   else if (ev.key === 'Escape') { ev.preventDefault(); kpKey('red'); }
+  else if (ev.key === '1' || ev.key === '2') kpKey(ev.key);
 });
 
 route();
