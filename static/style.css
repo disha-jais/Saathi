@@ -307,3 +307,11 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .rolecard .go { grid-column: 2; grid-row: 1 / span 2; font-size: 1.6rem; color: var(--ink); transition: transform .15s; }
 .rolecard:hover, .rolecard:focus-visible { border-color: var(--ink); }
 .rolecard:hover .go, .rolecard:focus-visible .go { transform: translateX(4px); }
+/* welcome: how Saathi works, three numbered steps */
+.how { margin: 32px 0 0; text-align: left; }
+.how h2 { text-align: center; margin-bottom: 14px; }
+.how ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.how li { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; padding: 14px 16px; border-radius: 16px; background: var(--soft); }
+.how .num { font-weight: 800; font-size: 1.1rem; color: var(--teal); line-height: 1.4; }
+.how h3 { font-size: 1.05rem; color: var(--ink); margin: 0 0 2px; }
+.how p { margin: 0; color: var(--text); font-size: .95rem; }
