@@ -833,7 +833,8 @@ function speakBrowser(line) {
     if (!('speechSynthesis' in window) || !line.latin) return done();
     stopSpeaking();
     const id = speakId;
-    const hindi = !!VOICE && !en(), text = en() ? (line.en || line.latin) : hindi ? line.deva : line.latin;
+    // "नहीं" split as "न-हीं" so the voice says "na-heen", not a short "nai" (same as tts.py)
+    const hindi = !!VOICE && !en(), text = en() ? (line.en || line.latin) : hindi ? line.deva.replace(/नहीं|नही(?!ं)/g, 'न-हीं') : line.latin;
     const parts = text.split(/(?<=[.?!।])\s+/).filter(Boolean); // one sentence at a time: Chrome cuts long speech
     let i = 0, finished = false;
     const end = () => { if (!finished) { finished = true; $('#callAvatar')?.classList.remove('speaking'); done(); } };

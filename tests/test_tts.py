@@ -74,3 +74,8 @@ def test_elevenlabs_down_gives_503(pair, monkeypatch, tmp_path):
     r = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
     assert r["say"]["audio"] == []                                          # a rejected key isn't tried on every line
     monkeypatch.setattr(tts, "_rejected", False)
+
+
+def test_nahi_is_spoken_clearly():
+    assert tts.spoken_text(("Haan ya nahi boliye.", "हाँ या नहीं बोलिए।", "Say yes or no."), "hindi") == "हाँ या न-हीं बोलिए।"
+    assert tts.spoken_text(("Haan ya nahi boliye.", "हाँ या नहीं बोलिए।", "Say yes or no."), "english") == "Say yes or no."

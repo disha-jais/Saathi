@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -89,7 +90,11 @@ def spoken_text(part, lang):
     """Which version of a line part the voice reads: English for English speakers, else Devanagari
     (the Hindi voice reads Devanagari far more naturally than Roman Hinglish)."""
     la, de, en = part
-    return en if lang == "english" else de
+    if lang == "english":
+        return en
+    # The voice swallows the h in "नहीं" and it comes out as a short "nai". Split it so it says "na-heen" clearly.
+    # (Spoken text only: the screen still shows नहीं.)
+    return re.sub(r"नहीं|नही(?!ं)", "न-हीं", de)
 
 
 async def warm():
