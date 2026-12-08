@@ -299,3 +299,5 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .saidend { margin: .5rem 0; }
 .heardtext { margin: 8px 0; }
 .heardtext summary { cursor: pointer; color: var(--muted, #666); font-size: .9em; }
+.tagline { font-size: 1.3rem; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+.about { font-size: 1rem; color: var(--muted); margin: 0 auto 28px; max-width: 30rem; }
