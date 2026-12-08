@@ -315,3 +315,14 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .how .num { font-weight: 800; font-size: 1.1rem; color: var(--teal); line-height: 1.4; }
 .how h3 { font-size: 1.05rem; color: var(--ink); margin: 0 0 2px; }
 .how p { margin: 0; color: var(--text); font-size: .95rem; }
+/* welcome: privacy promise, legal links */
+.trust { margin: 28px 0 0; padding: 14px 16px; border-radius: 16px; border: 2px solid var(--line); text-align: left; }
+.trust p { margin: 0; font-size: .95rem; color: var(--text); }
+.trust .trust-title { font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+.legal { margin: 16px 0 0; font-size: .9rem; color: var(--muted); }
+.legal a { color: var(--teal); }
+/* privacy and terms pages */
+.doc { max-width: 42rem; margin: 0 auto; padding: 24px 16px 48px; line-height: 1.6; }
+.doc h2 { margin-top: 28px; }
+.doc .summary { padding: 14px 16px; border-radius: 16px; background: var(--soft); }
+.doc .meta { color: var(--muted); }
