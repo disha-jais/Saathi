@@ -162,3 +162,40 @@ def test_hinglish_words_spoken_in_devanagari():
     st, _ = E.start("help", "Sunita")
     st, line = E.reply(st, "Beta, dawai khatam ho gayi hai, shaam ko le aana")
     assert "दवाई ख़त्म हो गई है" in line["deva"] and "dawai khatam" in line["latin"]
+
+
+def test_yes_at_the_end_asks_for_the_message():
+    st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan')
+    assert lines[-1] == 'Bataiye, kya bolna hai?' and not st['done']
+    st, line = E.reply(st, 'beta ko bolna sunday ko aana')
+    assert line['latin'] == 'Theek hai, maine note kar liya. Aur kuch kehna hai?'
+    assert 'Said at the end: "beta ko bolna sunday ko aana"' in st['notes']
+    st, line = E.reply(st, 'haan')
+    assert line['latin'] == 'Bataiye, kya bolna hai?'
+    st, line = E.reply(st, 'ghutne mein dard hai')
+    assert st['level'] == 'attention' and line['latin'].endswith('Aur kuch kehna hai?')
+    st, line = E.reply(st, 'nahi bas')
+    assert st['done'] and st['status'] == 'answered' and 'Kal phir baat karenge' in line['latin']
+
+
+def test_message_said_with_the_yes_is_kept():
+    st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan, kal mandir jaungi')
+    assert lines[-1].endswith('Aur kuch kehna hai?')
+    assert 'Said at the end: "haan, kal mandir jaungi"' in st['notes']
+
+
+def test_yes_then_nothing_ends_the_call():
+    st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan', 'nahi kuch nahi')
+    assert st['done'] and not any('Said at the end' in n for n in st['notes'])
+
+
+def test_english_yes_at_the_end():
+    st, line = E.start('checkin', 'Sunita', 'english')
+    for a in ['fine', 'yes', 'no', 'yes']:
+        st, line = E.reply(st, a)
+    assert line['en'] == 'Go ahead, what would you like to say?'
+
+
+def test_end_messages_are_capped():
+    st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan', 'ek', 'haan', 'do baat', 'haan', 'teen baat')
+    assert st['done']

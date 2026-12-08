@@ -23,6 +23,13 @@ DOSE_Q = re.compile(r'\b(doctor|dose|kitni goli|do goli|extra|zyada)\b|डॉक
 BOTH = re.compile(r'\b(dono|both)\b|दोनों|दोनो')
 BP_W = re.compile(r'\b(bp|b p|pressure|blood pressure)\b|बीपी|बी पी|प्रेशर')
 SUGAR_W = re.compile(r'\b(sugar|glucose)\b|शुगर|शक्कर')
+# "Yes, I want to say something" without the something: Saathi then asks for it
+WANT_TO_SAY = {'haan', 'han', 'haa', 'ha', 'yes', 'yeah', 'ji', 'ok', 'okay', 'sure', 'kuch', 'kehna', 'kahna', 'bolna',
+               'batana', 'hai', 'hain', 'chahta', 'chahti', 'chahte', 'hoon', 'mujhe', 'aur', 'ek', 'baat', 'something',
+               'i', 'want', 'to', 'say', 'have', 'there', 'is', 'one', 'more', 'thing', 'please',
+               'हाँ', 'हां', 'जी', 'कुछ', 'कहना', 'बोलना', 'बताना', 'है', 'हैं', 'चाहता', 'चाहती', 'चाहते', 'हूँ', 'मुझे', 'और', 'एक', 'बात'}
+NOTHING = {'nahi', 'nahin', 'nhi', 'nai', 'no', 'kuch', 'bas', 'nothing', 'never', 'mind', 'नहीं', 'नही', 'कुछ', 'बस'}
+MAX_EXTRA = 3   # messages at the end of a call before Saathi says goodbye on its own
 FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi', 'ok', 'okay', 'saathi', 'sathi', 'हाँ', 'हां', 'जी', 'नमस्ते', 'साथी'}
 
 DEVA_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
@@ -50,6 +57,8 @@ P = {
     'skip': ('Koi baat nahi, aage badhte hain.', 'कोई बात नहीं, आगे बढ़ते हैं।', "That's okay, let's move on."),
     'ask_doctor': ('Ye doctor se poochhna theek rahega.', 'ये डॉक्टर से पूछना ठीक रहेगा।', "It would be best to ask your doctor about that."),
     'more': ('Kya aap kuch aur kehna chahte hain, ya call band kar doon?', 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?', "Is there anything else you want to say, or shall I end the call?"),
+    'tell_me': ('Bataiye, kya bolna hai?', 'बताइए, क्या बोलना है?', "Go ahead, what would you like to say?"),
+    'more_again': ('Aur kuch kehna hai?', 'और कुछ कहना है?', "Anything else you'd like to say?"),
     'listening': ('Boliye, main sun raha hoon.', 'बोलिए, मैं सुन रहा हूँ।', "Go ahead, I'm listening."),
     'bye': ('Kal phir baat karenge. Apna khayal rakhiye.', 'कल फिर बात करेंगे। अपना ख़याल रखिए।', "We'll talk again tomorrow. Take care of yourself."),
     'hear_me': ('kya aap sun pa rahe hain?','क्या आप सुन पा रहे हैं?', "can you hear me?"),
@@ -60,7 +69,8 @@ P = {
     'not_emergency': ('Ye emergency seva nahi hai. Zaroorat ho to 112 par call kijiye.', 'ये इमरजेंसी सेवा नहीं है। ज़रूरत हो तो 112 पर कॉल कीजिए।', "This isn't an emergency service. If you need help urgently, call 112."),
 }
 
-QUESTION_FOR = {'feel': 'clarify', 'detail': 'worried', 'since': 'since', 'med': 'med', 'which': 'which', 'more': 'more'}
+QUESTION_FOR = {'feel': 'clarify', 'detail': 'worried', 'since': 'since', 'med': 'med', 'which': 'which', 'more': 'more',
+                'more_say': 'tell_me'}
 
 
 # ---------- small helpers ----------
@@ -246,8 +256,9 @@ def reply(st, text):
         if step in ('feel', 'detail', 'since'):
             st['feel'] = 'unwell'; st['step'] = 'med'
             return say(st, line.add('med'))
-        if step == 'more':
-            return say(st, line.add('more'))
+        if step in ('more', 'more_say'):
+            st['step'] = 'more'
+            return say(st, line.add('more_again'))
         return say(st, line.add(QUESTION_FOR.get(step, 'more')))
 
     # ----- a medicine/dose question is never answered by Saathi -----
@@ -340,19 +351,26 @@ def reply(st, text):
             return ask_next_reading(st, line.add('noted'))
         return say(st, line.add('is_right').add('yes_or_no'))
 
-    if step == 'more':
+    if step in ('more', 'more_say'):
+        # 'more': "anything else, or shall I end the call?"  'more_say': they said yes, now the message itself
         concern = urgent or bool(UNWELL.search(t)) or has_any(t, ATTN)
-        if not concern and CLOSE.search(t):
+        if step == 'more' and not concern and CLOSE.search(t):
             return finish(st, line)
+        if step == 'more_say' and not concern and words(t) and all(w in NOTHING for w in words(t)):
+            return finish(st, line)   # changed their mind: "nahi, kuch nahi"
+        if step == 'more' and not concern and not [w for w in words(t) if w not in WANT_TO_SAY and w not in FILL]:
+            st['step'] = 'more_say'   # just "haan": ask what they want to say
+            return say(st, line.add('tell_me'))
         if concern:
             st['symptoms'].append(raw); raise_level(st, 'attention')
         else:
             st['notes'].append(f'Said at the end: "{raw}"')
         st['extra'] += 1
         line.add('noted')
-        if st['extra'] >= 2:
+        if st['extra'] >= MAX_EXTRA:
             return finish(st, line)
-        return say(st, line.add('more'))
+        st['step'] = 'more'
+        return say(st, line.add('more_again'))
 
     raise ValueError(f'unknown step {step}')
 

@@ -845,7 +845,7 @@ function speakBrowser(line) {
 function setMic(text, on) { const m = $('#mic'); if (m) { m.textContent = text; m.classList.toggle('on', !!on); } }
 
 function stopListening() {
-  clearTimeout(call.silence);
+  clearTimeout(call.silence); call.listenUntil = 0;
   if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch (e) { /* ignore */ } }
 }
 
@@ -859,8 +859,8 @@ function isEcho(heard, line) {
   return wordsOf(heard).every(w => said.has(w));
 }
 
-function listen(lang, during = null) {
-  stopListening();
+function listen(lang, during = null, again = false) {
+  if (again) call.rec = null; else stopListening();
   if (en()) lang = 'en-IN';   // English speakers: always Indian English recognition
   call.lang = lang;
   call.barged = false;
@@ -887,13 +887,16 @@ function listen(lang, during = null) {
     if (call.rec !== r) return;
     call.rec = null;
     if (during && call.barged && !call.sending) listen(lang);   // they stopped mid-way: keep listening normally
+    // Chrome turns the mic off after a few quiet seconds: turn it back on until the "can you hear me?" check
+    else if (!during && !call.sending && !call.srBlocked && call.id && Date.now() < call.listenUntil - 1000) listen(lang, null, true);
     else if (!during) setMic(t('micTapOrType'));
   };
   try { r.start(); if (!during) setMic(t('micListening'), true); } catch (e) { if (!during) setMic(t('micTapOrType')); }
-  if (during) return;   // no "can you hear me?" timer while Saathi is still talking
+  if (during || again) return;   // no "can you hear me?" timer while Saathi is still talking (or already running)
   if (call.kind === 'help' && call.step === 'help' && ME?.consent.record) startClip();
   // nobody spoke for a while: ask "can you hear me?" (twice ends the call)
-  call.silence = setTimeout(() => turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })), 12000);
+  call.listenUntil = Date.now() + 12000;
+  call.silence = setTimeout(() => { stopListening(); turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })); }, 12000);
 }
 
 async function send(text, spoken = false) {
