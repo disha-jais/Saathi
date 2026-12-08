@@ -27,7 +27,9 @@ SUGAR_W = re.compile(r'\b(sugar|glucose)\b|शुगर|शक्कर')
 WANT_TO_SAY = {'haan', 'han', 'haa', 'ha', 'yes', 'yeah', 'ji', 'ok', 'okay', 'sure', 'kuch', 'kehna', 'kahna', 'bolna',
                'batana', 'hai', 'hain', 'chahta', 'chahti', 'chahte', 'hoon', 'mujhe', 'aur', 'ek', 'baat', 'something',
                'i', 'want', 'to', 'say', 'have', 'there', 'is', 'one', 'more', 'thing', 'please',
-               'हाँ', 'हां', 'जी', 'कुछ', 'कहना', 'बोलना', 'बताना', 'है', 'हैं', 'चाहता', 'चाहती', 'चाहते', 'हूँ', 'मुझे', 'और', 'एक', 'बात'}
+               'main', 'mai', 'hu', 'hun', 'tha', 'thi', 'to', 'ki', 'kehni', 'bolni', 'batani', 'bolu', 'bolun', 'kahun', 'chahunga', 'chahungi',
+               'हाँ', 'हां', 'जी', 'कुछ', 'कहना', 'बोलना', 'बताना', 'है', 'हैं', 'चाहता', 'चाहती', 'चाहते', 'हूँ', 'मुझे', 'और', 'एक', 'बात',
+               'मैं', 'मै', 'हूं', 'हु', 'था', 'थी', 'तो', 'कि', 'कहनी', 'बोलनी', 'बतानी', 'बोलूं', 'बोलूँ', 'कहूं', 'कहूँ', 'चाहूंगा', 'चाहूँगा', 'चाहूंगी', 'चाहूँगी'}
 NOTHING = {'nahi', 'nahin', 'nhi', 'nai', 'no', 'kuch', 'bas', 'nothing', 'never', 'mind', 'नहीं', 'नही', 'कुछ', 'बस'}
 MAX_EXTRA = 3   # messages at the end of a call before Saathi says goodbye on its own
 FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi', 'ok', 'okay', 'saathi', 'sathi', 'हाँ', 'हां', 'जी', 'नमस्ते', 'साथी'}
@@ -49,6 +51,7 @@ P = {
     'which': ('Aaj BP ya sugar check kiya? BP, sugar, dono, ya nahi boliye.', 'आज बी पी या शुगर चेक किया? बी पी, शुगर, दोनों, या नहीं बोलिए।', "Did you check your BP or sugar today? Say BP, sugar, both, or no."),
     'ask_bp': ('BP kitna aaya? Upar wala aur neeche wala number bataiye.', 'बी पी कितना आया? ऊपर वाला और नीचे वाला नंबर बताइए।', "What was your BP? Tell me the top number and the bottom number."),
     'ask_sugar': ('Sugar kitni aayi?', 'शुगर कितनी आई?', "What was your sugar?"),
+    'ask_bp_low': ('Aur neeche wala number?', 'और नीचे वाला नंबर?', "And the bottom number?"),
     'is_right': ('Sahi hai?', 'सही है?', "Is that right?"),
     'bad_number': ('Ye number theek nahi lag raha. Phir se boliye.', 'ये नंबर ठीक नहीं लग रहा। फिर से बोलिए।', "That number doesn't seem right. Please say it again."),
     'say_again_reading': ('Theek hai, sahi reading phir se bataiye.', 'ठीक है, सही रीडिंग फिर से बताइए।', "Okay, please tell me the right reading again."),
@@ -324,6 +327,16 @@ def reply(st, text):
         return ask_next_reading(st, line)
 
     if step == 'reading':
+        if st['cur'] == 'bp':   # one number at a time: "140" ... "80"
+            nums = [int(n) for n in re.findall(r'\d{2,3}', t)]
+            top = st.get('bp_top')
+            if len(nums) == 1 and top is None and 60 <= nums[0] <= 300:
+                st['bp_top'] = nums[0]
+                return say(st, line.add('ask_bp_low'))
+            if top is not None:
+                st['bp_top'] = None
+                if len(nums) == 1:
+                    t = f'{top} {nums[0]}'
         r = parse_reading(t, st['cur'])
         if r is None:
             if NO.search(t):

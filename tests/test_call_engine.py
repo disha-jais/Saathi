@@ -199,3 +199,17 @@ def test_english_yes_at_the_end():
 def test_end_messages_are_capped():
     st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan', 'ek', 'haan', 'do baat', 'haan', 'teen baat')
     assert st['done']
+
+
+def test_spoken_hindi_yes_asks_for_the_message():
+    for yes in ['हां जी मैं कुछ कहना चाहता हूं', 'haan ji main kuch kehna chahta hoon']:
+        st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', yes)
+        assert lines[-1] == 'Bataiye, kya bolna hai?'
+
+
+def test_bp_one_number_at_a_time():
+    st, lines = run('checkin', 'theek hoon', 'haan', 'bp', '140', '80')
+    assert lines[-2] == 'Aur neeche wala number?'
+    assert lines[-1].startswith('Maine BP 140 over 80 suna.')
+    st, lines = run('checkin', 'theek hoon', 'haan', 'bp', '140', '180')
+    assert lines[-1].startswith('Ye number theek nahi')

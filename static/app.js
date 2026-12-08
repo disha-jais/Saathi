@@ -845,7 +845,7 @@ function speakBrowser(line) {
 function setMic(text, on) { const m = $('#mic'); if (m) { m.textContent = text; m.classList.toggle('on', !!on); } }
 
 function stopListening() {
-  clearTimeout(call.silence); call.listenUntil = 0;
+  clearTimeout(call.silence); clearTimeout(call.pause); call.listenUntil = 0; call.buf = '';
   if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch (e) { /* ignore */ } }
 }
 
@@ -859,6 +859,10 @@ function isEcho(heard, line) {
   return wordsOf(heard).every(w => said.has(w));
 }
 
+// Steps where the elder says a message in their own words: wait for a real pause before sending,
+// because Chrome ends a sentence at every breath ("yeh kehna chahta hoon ki main to" ... "kal aaunga").
+const longStep = () => call.step === 'help' || call.step === 'more_say';
+
 function listen(lang, during = null, again = false) {
   if (again) call.rec = null; else stopListening();
   if (en()) lang = 'en-IN';   // English speakers: always Indian English recognition
@@ -866,7 +870,7 @@ function listen(lang, during = null, again = false) {
   call.barged = false;
   if (!SR || call.srBlocked) { if (!during) setMic(t('micTypeBelow')); return; }
   const r = new SR(); call.rec = r;
-  r.lang = lang; r.interimResults = true; r.maxAlternatives = 1;
+  r.lang = lang; r.interimResults = true; r.maxAlternatives = 1; r.continuous = longStep();
   r.onresult = ev => {
     const res = ev.results[ev.results.length - 1], t = res[0].transcript;
     if (during && !call.barged) {
@@ -874,8 +878,22 @@ function listen(lang, during = null, again = false) {
       call.barged = true; stopSpeaking();          // the elder is talking: Saathi stops and listens
       setMic(window.t('micListening'), true);
     }
-    $('#heard').textContent = t + (res.isFinal ? '' : ' …');
-    if (res.isFinal) send(t, true);
+    if (!longStep()) {
+      $('#heard').textContent = t + (res.isFinal ? '' : ' …');
+      if (res.isFinal) send(t, true);
+      return;
+    }
+    // a message: collect every piece, send once they've been quiet for a moment
+    clearTimeout(call.silence); call.listenUntil = Date.now() + 60000;
+    let fin = '', interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      if (ev.results[i].isFinal) fin += ' ' + ev.results[i][0].transcript; else interim += ' ' + ev.results[i][0].transcript;
+    }
+    call.buf = `${call.buf || ''} ${fin}`.trim();
+    const all = `${call.buf} ${interim}`.trim();
+    $('#heard').textContent = all + ' …';
+    clearTimeout(call.pause);
+    call.pause = setTimeout(() => send(all, true), interim.trim() ? 3000 : 2000);
   };
   r.onerror = ev => {
     if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(ev.error)) {
@@ -886,7 +904,7 @@ function listen(lang, during = null, again = false) {
   r.onend = () => {
     if (call.rec !== r) return;
     call.rec = null;
-    if (during && call.barged && !call.sending) listen(lang);   // they stopped mid-way: keep listening normally
+    if (during && call.barged && !call.sending) listen(lang, null, longStep() && !!call.buf);   // they stopped mid-way: keep listening
     // Chrome turns the mic off after a few quiet seconds: turn it back on until the "can you hear me?" check
     else if (!during && !call.sending && !call.srBlocked && call.id && Date.now() < call.listenUntil - 1000) listen(lang, null, true);
     else if (!during) setMic(t('micTapOrType'));
