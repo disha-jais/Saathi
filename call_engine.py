@@ -29,9 +29,20 @@ WANT_TO_SAY = {'haan', 'han', 'haa', 'ha', 'yes', 'yeah', 'ji', 'ok', 'okay', 's
                'i', 'want', 'to', 'say', 'have', 'there', 'is', 'one', 'more', 'thing', 'please',
                'main', 'mai', 'hu', 'hun', 'tha', 'thi', 'to', 'ki', 'kehni', 'bolni', 'batani', 'bolu', 'bolun', 'kahun', 'chahunga', 'chahungi',
                'हाँ', 'हां', 'जी', 'कुछ', 'कहना', 'बोलना', 'बताना', 'है', 'हैं', 'चाहता', 'चाहती', 'चाहते', 'हूँ', 'मुझे', 'और', 'एक', 'बात',
-               'मैं', 'मै', 'हूं', 'हु', 'था', 'थी', 'तो', 'कि', 'कहनी', 'बोलनी', 'बतानी', 'बोलूं', 'बोलूँ', 'कहूं', 'कहूँ', 'चाहूंगा', 'चाहूँगा', 'चाहूंगी', 'चाहूँगी'}
+               'मैं', 'मै', 'हूं', 'हु', 'था', 'थी', 'तो', 'कि', 'कहनी', 'बोलनी', 'बतानी', 'बोलूं', 'बोलूँ', 'कहूं', 'कहूँ', 'चाहूंगा', 'चाहूँगा', 'चाहूंगी', 'चाहूँगी',
+               # "let me speak", "listen to me once"
+               'hum', 'hume', 'humein', 'hamein', 'aap', 'aapko', 'meri', 'mera', 'mere', 'bolne', 'kehne', 'kahne', 'batane', 'suniye',
+               'suno', 'sunna', 'sun', 'lijiye', 'dijiye', 'sahi', 'baar', 'zara', 'ruko', 'rukiye', 'listen', 'me', 'tell', 'you', 'let',
+               'हम', 'हमें', 'हमे', 'आप', 'आपको', 'मेरी', 'मेरा', 'मेरे', 'बोलने', 'कहने', 'बताने', 'सुनिए', 'सुनो', 'सुनना', 'सुन',
+               'लीजिए', 'दीजिए', 'सही', 'बार', 'ज़रा', 'जरा', 'रुको', 'रुकिए'}
+WANT = re.compile(r'kehna|kahna|bolna|bolne|batana|batane|kehne|sun|say|tell|listen|कहना|कहने|बोलना|बोलने|बताना|बताने|सुन')
+# "you can end the call": these words plus a "no/enough" word mean the elder is done
+CLOSE_WORDS = {'band', 'kar', 'karo', 'kardo', 'kijiye', 'dijiye', 'do', 'call', 'sakte', 'sakti', 'ho', 'theek', 'thik', 'khatam',
+               'bye', 'end', 'the', 'it', 'that', 'thats', 's', 'm', 't', 'all', 'want', 'enough', 'done', 'abhi', 'ab', 'aaj', 'ke', 'liye', 'dhanyavaad', 'shukriya',
+               'thanks', 'thank', 'बंद', 'कर', 'करो', 'कीजिए', 'दो', 'कॉल', 'सकते', 'सकती', 'हो', 'ठीक', 'खत्म', 'ख़त्म', 'अभी', 'अब',
+               'आज', 'के', 'लिए', 'धन्यवाद', 'शुक्रिया'}
 NOTHING = {'nahi', 'nahin', 'nhi', 'nai', 'no', 'kuch', 'bas', 'nothing', 'never', 'mind', 'नहीं', 'नही', 'कुछ', 'बस'}
-MAX_EXTRA = 3   # messages at the end of a call before Saathi says goodbye on its own
+MAX_EXTRA = 5   # messages at the end of a call before Saathi says goodbye on its own
 FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi', 'ok', 'okay', 'saathi', 'sathi', 'हाँ', 'हां', 'जी', 'नमस्ते', 'साथी'}
 
 DEVA_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
@@ -60,8 +71,8 @@ P = {
     'skip': ('Koi baat nahi, aage badhte hain.', 'कोई बात नहीं, आगे बढ़ते हैं।', "That's okay, let's move on."),
     'ask_doctor': ('Ye doctor se poochhna theek rahega.', 'ये डॉक्टर से पूछना ठीक रहेगा।', "It would be best to ask your doctor about that."),
     'more': ('Kya aap kuch aur kehna chahte hain, ya call band kar doon?', 'क्या आप कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?', "Is there anything else you want to say, or shall I end the call?"),
-    'tell_me': ('Bataiye, kya bolna hai?', 'बताइए, क्या बोलना है?', "Go ahead, what would you like to say?"),
-    'more_again': ('Aur kuch kehna hai?', 'और कुछ कहना है?', "Anything else you'd like to say?"),
+    'tell_me': ('Ji haan, boliye, kya bolna hai aapko?', 'जी हाँ, बोलिए, क्या बोलना है आपको?', "Yes, go ahead, what would you like to say?"),
+    'more_again': ('Kuch aur kehna chahte hain, ya call band kar doon?', 'कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?', "Anything else you'd like to say, or shall I end the call?"),
     'listening': ('Boliye, main sun raha hoon.', 'बोलिए, मैं सुन रहा हूँ।', "Go ahead, I'm listening."),
     'bye': ('Kal phir baat karenge. Apna khayal rakhiye.', 'कल फिर बात करेंगे। अपना ख़याल रखिए।', "We'll talk again tomorrow. Take care of yourself."),
     'hear_me': ('kya aap sun pa rahe hain?','क्या आप सुन पा रहे हैं?', "can you hear me?"),
@@ -367,13 +378,16 @@ def reply(st, text):
     if step in ('more', 'more_say'):
         # 'more': "anything else, or shall I end the call?"  'more_say': they said yes, now the message itself
         concern = urgent or bool(UNWELL.search(t)) or has_any(t, ATTN)
-        if step == 'more' and not concern and CLOSE.search(t):
-            return finish(st, line)
-        if step == 'more_say' and not concern and words(t) and all(w in NOTHING for w in words(t)):
-            return finish(st, line)   # changed their mind: "nahi, kuch nahi"
-        if step == 'more' and not concern and not [w for w in words(t) if w not in WANT_TO_SAY and w not in FILL]:
-            st['step'] = 'more_say'   # just "haan": ask what they want to say
-            return say(st, line.add('tell_me'))
+        content = [w for w in words(t) if w not in WANT_TO_SAY and w not in FILL and w not in NOTHING and w not in CLOSE_WORDS]
+        if not concern and not content:
+            if CLOSE.search(t) and not WANT.search(t):
+                return finish(st, line)          # "nahi", "bas", "aap call band kar sakte hain"
+            st['asks'] = st.get('asks', 0) + 1   # "haan", "kuch kehna hai", "suniye to"
+            if st['asks'] > 3:
+                return finish(st, line)
+            st['step'] = 'more_say'
+            return say(st, line.add('tell_me' if step == 'more' else 'listening'))
+        st['asks'] = 0
         if concern:
             st['symptoms'].append(raw); raise_level(st, 'attention')
         else:

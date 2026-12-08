@@ -166,21 +166,21 @@ def test_hinglish_words_spoken_in_devanagari():
 
 def test_yes_at_the_end_asks_for_the_message():
     st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan')
-    assert lines[-1] == 'Bataiye, kya bolna hai?' and not st['done']
+    assert lines[-1] == 'Ji haan, boliye, kya bolna hai aapko?' and not st['done']
     st, line = E.reply(st, 'beta ko bolna sunday ko aana')
-    assert line['latin'] == 'Theek hai, maine note kar liya. Aur kuch kehna hai?'
+    assert line['latin'] == 'Theek hai, maine note kar liya. Kuch aur kehna chahte hain, ya call band kar doon?'
     assert 'Said at the end: "beta ko bolna sunday ko aana"' in st['notes']
     st, line = E.reply(st, 'haan')
-    assert line['latin'] == 'Bataiye, kya bolna hai?'
+    assert line['latin'] == 'Ji haan, boliye, kya bolna hai aapko?'
     st, line = E.reply(st, 'ghutne mein dard hai')
-    assert st['level'] == 'attention' and line['latin'].endswith('Aur kuch kehna hai?')
+    assert st['level'] == 'attention' and line['latin'].endswith('Kuch aur kehna chahte hain, ya call band kar doon?')
     st, line = E.reply(st, 'nahi bas')
     assert st['done'] and st['status'] == 'answered' and 'Kal phir baat karenge' in line['latin']
 
 
 def test_message_said_with_the_yes_is_kept():
     st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan, kal mandir jaungi')
-    assert lines[-1].endswith('Aur kuch kehna hai?')
+    assert lines[-1].endswith('Kuch aur kehna chahte hain, ya call band kar doon?')
     assert 'Said at the end: "haan, kal mandir jaungi"' in st['notes']
 
 
@@ -193,18 +193,21 @@ def test_english_yes_at_the_end():
     st, line = E.start('checkin', 'Sunita', 'english')
     for a in ['fine', 'yes', 'no', 'yes']:
         st, line = E.reply(st, a)
-    assert line['en'] == 'Go ahead, what would you like to say?'
+    assert line['en'] == 'Yes, go ahead, what would you like to say?'
 
 
 def test_end_messages_are_capped():
-    st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'haan', 'ek', 'haan', 'do baat', 'haan', 'teen baat')
-    assert st['done']
+    msgs = ['beta ko bolna', 'dawai khatam', 'pension aayi', 'mandir jaungi', 'chashma toot gaya']
+    st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', *[x for m in msgs[:4] for x in ('haan', m)])
+    assert not st['done'] and st['extra'] == 4
+    st, line = E.reply(st, 'haan'); st, line = E.reply(st, msgs[4])
+    assert st['done'] and st['extra'] == 5
 
 
 def test_spoken_hindi_yes_asks_for_the_message():
     for yes in ['हां जी मैं कुछ कहना चाहता हूं', 'haan ji main kuch kehna chahta hoon']:
         st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', yes)
-        assert lines[-1] == 'Bataiye, kya bolna hai?'
+        assert lines[-1] == 'Ji haan, boliye, kya bolna hai aapko?'
 
 
 def test_bp_one_number_at_a_time():
@@ -213,3 +216,23 @@ def test_bp_one_number_at_a_time():
     assert lines[-1].startswith('Maine BP 140 over 80 suna.')
     st, lines = run('checkin', 'theek hoon', 'haan', 'bp', '140', '180')
     assert lines[-1].startswith('Ye number theek nahi')
+
+
+def test_let_me_speak_phrases_ask_for_the_message():
+    st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', 'हमें कुछ और कहना चाहता हूं')
+    assert lines[-1] == 'Ji haan, boliye, kya bolna hai aapko?'
+    st, line = E.reply(st, 'जी मुझे कहना है आप सुनिए तो सही एक बार मेरी')
+    assert line['latin'] == 'Boliye, main sun raha hoon.' and not st['notes']
+    st, line = E.reply(st, 'मेरे बेटे को बोलना कि रविवार को घर आए')
+    assert 'Said at the end: "मेरे बेटे को बोलना कि रविवार को घर आए"' in st['notes']
+
+
+def test_message_with_nahi_in_it_is_kept():
+    st, lines = run('checkin', 'theek hoon', 'haan', 'nahi', 'beta ko bolo main kal nahi aaungi')
+    assert not st['done'] and 'Said at the end: "beta ko bolo main kal nahi aaungi"' in st['notes']
+
+
+def test_polite_close_ends_the_call():
+    for bye in ['आप कॉल बंद कर सकते हैं', 'nahi bas', 'no thank you']:
+        st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', bye)
+        assert st['done'], bye

@@ -859,9 +859,10 @@ function isEcho(heard, line) {
   return wordsOf(heard).every(w => said.has(w));
 }
 
-// Steps where the elder says a message in their own words: wait for a real pause before sending,
+// Steps where the elder answers in their own words: wait for a real pause before sending,
 // because Chrome ends a sentence at every breath ("yeh kehna chahta hoon ki main to" ... "kal aaunga").
-const longStep = () => call.step === 'help' || call.step === 'more_say';
+const LONG_STEPS = ['help', 'more', 'more_say', 'detail', 'since'];   // free answers; yes/no and numbers send at once
+const longStep = () => LONG_STEPS.includes(call.step);
 
 function listen(lang, during = null, again = false) {
   if (again) call.rec = null; else stopListening();
