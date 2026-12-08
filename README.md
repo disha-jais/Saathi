@@ -92,22 +92,22 @@ python3 tts.py --warm                    # optional: make every fixed sentence i
 
 **Talking over Saathi (barge-in):** the mic is already listening while Saathi speaks. When the elder starts talking, Saathi stops and takes the answer. Words that are all from Saathi's current sentence are treated as its own voice coming back through the speaker and ignored. Barge-in is off only while a help message is being recorded, so the recording holds only the elder's voice.
 
-## Hearing the elder: Wispr Flow (recommended)
+## Hearing the elder: ElevenLabs Scribe or Wispr Flow (recommended)
 
-Chrome's own speech recognition makes mistakes with Hindi and Hinglish. With a Wispr Flow API key,
-every spoken answer is also recorded, turned into 16 kHz WAV in the browser and transcribed by Wispr
+Chrome's own speech recognition makes mistakes with Hindi and Hinglish. With a speech-to-text service on,
+every spoken answer is also recorded, turned into 16 kHz WAV in the browser and transcribed on the server
 (`stt.py`, `POST /api/calls/{id}/hear`), with the elder's name and medicine names as hints. Chrome still
 notices when the elder starts and stops talking, and BP/sugar numbers keep Chrome's text (it writes digits).
-If Wispr is off or fails, the call uses Chrome's text, so nothing breaks.
+If the service is off or fails, the call uses Chrome's text, so nothing breaks.
 
-Wispr's API is by approval: request access at https://platform.wisprflow.ai (or enterprise@wisprflow.ai),
-then create a key under API Keys. Add it to `.env` from the Terminal app (it is never typed into chat or git):
+- **ElevenLabs Scribe** (`scribe_v2`): on automatically when `ELEVENLABS_API_KEY` is set, the same key as
+  Saathi's voice. About 330 credits per minute of the elder's speech (a call is roughly 30 seconds of it),
+  from the same monthly credits as the voice.
+- **Wispr Flow**: `WISPR_API_KEY`. Wispr's API is by approval (https://platform.wisprflow.ai).
+  Used instead of ElevenLabs when its key is set.
+- `SAATHI_STT=elevenlabs`, `wispr` or `off` in `.env` picks one or turns it off.
 
-```bash
-read -s "k?Wispr key: " && echo "WISPR_API_KEY=$k" >> .env && unset k
-```
-
-Restart the server. `/api/me` then reports `"wispr": true` for the elder's phone.
+`/api/me` reports which one is on as `"stt"` for the elder's phone. The answers' audio goes to that service.
 
 ## Real phone calls (optional)
 

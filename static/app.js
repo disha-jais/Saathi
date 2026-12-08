@@ -951,20 +951,20 @@ async function finishAnswer() {
   }
   const audio = takeTurnAudio();
   if (!audio) return send(text, true);
-  // Wispr Flow hears Hindi and Hinglish far better than the browser: use its text, the browser's if it fails
+  // the speech-to-text service hears Hindi and Hinglish far better than the browser: use its text, the browser's if it fails
   call.sending = true; stopListening(); setMic(t('micThinking'));
-  const id = call.id, better = await wisprText(audio, id).catch(() => null);
+  const id = call.id, better = await betterText(audio, id).catch(() => null);
   call.sending = false;
   if (id !== call.id) return;   // the call ended meanwhile
   send(better || text, true);
 }
 
-// ---------- Wispr Flow: each spoken answer is also recorded and transcribed on the server ----------
-// Only when the server has a Wispr key (ME.wispr). Numbers (BP, sugar) stay with the browser: it writes digits.
+// ---------- better hearing: each spoken answer is also recorded and transcribed on the server ----------
+// Only when the server has a speech-to-text service on (ME.stt: ElevenLabs Scribe or Wispr Flow, see stt.py). Numbers (BP, sugar) stay with the browser: it writes digits.
 const NUMBER_STEPS = ['reading', 'confirm'];
 function startTurnAudio() {
   dropTurnAudio();
-  if (!ME?.wispr || !callMic.stream || !window.MediaRecorder || NUMBER_STEPS.includes(call.step)) return;
+  if (!ME?.stt || !callMic.stream || !window.MediaRecorder || NUMBER_STEPS.includes(call.step)) return;
   const r = new MediaRecorder(callMic.stream); r.chunks = [];
   r.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
   try { r.start(); call.turnRec = r; } catch { /* the browser's text will do */ }
@@ -973,7 +973,7 @@ function dropTurnAudio() {
   const r = call.turnRec; call.turnRec = null;
   try { r?.stop(); } catch { /* already stopped */ }
 }
-// the answer is finished: stop this turn's recording and keep it for Wispr (a promise of the audio, or null)
+// the answer is finished: stop this turn's recording and keep it for speech-to-text (a promise of the audio, or null)
 function takeTurnAudio() {
   const r = call.turnRec; call.turnRec = null;
   if (!r) return null;
@@ -981,7 +981,7 @@ function takeTurnAudio() {
   try { r.stop(); } catch { return null; }
   return audio;
 }
-async function wisprText(audioPromise, id) {
+async function betterText(audioPromise, id) {
   const wav = await toWav16k(await audioPromise);
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
   try {
@@ -992,7 +992,7 @@ async function wisprText(audioPromise, id) {
     return res.ok ? (await res.json()).text : null;
   } finally { clearTimeout(timer); }
 }
-// Wispr wants 16 kHz mono 16-bit WAV; the browser records webm/opus. Decode, resample, write a WAV header.
+// Speech-to-text gets 16 kHz mono 16-bit WAV (what Wispr needs; ElevenLabs takes it too); the browser records webm/opus. Decode, resample, write a WAV header.
 async function toWav16k(blob) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
@@ -1054,8 +1054,8 @@ async function startCall(kind) {
     callDone(res?.summary, id);
   };
   call.id = null; call.kind = kind; call.step = null; call.voiceUsed = false; call.lastLine = null;
-  // one mic stream for the call: the family's recording and Wispr (only if either is on)
-  if (ME?.consent?.record || ME?.wispr) callMic.open().then(st => voiceRec.start(st));
+  // one mic stream for the call: the family's recording and speech-to-text (only if either is on)
+  if (ME?.consent?.record || ME?.stt) callMic.open().then(st => voiceRec.start(st));
   try { await turn(api('/api/calls', { method: 'POST', body: { kind } })); }
   catch (e) { toast(e.message); busy = false; route(); }
 }
@@ -1116,7 +1116,7 @@ async function imOk(btn) {
 // ---------- the elder's voice, for the family ----------
 // With "Record my voice" on, the mic is recorded during the elder's turns only (paused while Saathi speaks),
 // so the family hears the elder's own answers and messages. Kept only if something was spoken, not typed.
-// The call's mic stream, opened once and shared by the recording and Wispr. Plain http on a phone has none.
+// The call's mic stream, opened once and shared by the family recording and speech-to-text. Plain http on a phone has none.
 const callMic = {
   stream: null, gen: 0,
   async open() {

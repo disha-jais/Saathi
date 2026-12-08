@@ -1,13 +1,15 @@
-"""Hearing the elder: Wispr Flow speech-to-text, much better at Hindi and Hinglish than the browser's.
+"""Hearing the elder: a speech-to-text service that understands Hindi and Hinglish far better than the browser.
 
-Off unless WISPR_API_KEY is set (never in git; put it in .env). Wispr's API is by approval:
-request access at https://platform.wisprflow.ai (or enterprise@wisprflow.ai), then create a key there.
-Without a key the app uses Chrome's own recognition, so nothing breaks.
+Two services are supported; keys live in .env, never in git:
+  ElevenLabs Scribe   uses ELEVENLABS_API_KEY (the same key as Saathi's voice). About 330 credits per minute
+                      of the elder's speech, from the same monthly credits as the voice.
+  Wispr Flow          WISPR_API_KEY. Wispr's API is by approval (https://platform.wisprflow.ai).
+SAATHI_STT picks one: "elevenlabs", "wispr" or "off". Without it: Wispr if its key is set, else ElevenLabs if
+its key is set, else off. When off or failing, the call uses the browser's own text, so nothing breaks.
 
-How it is used: the browser still notices when the elder starts and stops talking. Each answer is also
-recorded, turned into 16 kHz mono WAV in the browser, and sent here; this sends it to Wispr with the words
-Saathi expects (the elder's name, medicine names) as hints, and the call uses Wispr's text.
-Numbers (BP, sugar) keep the browser's text: it writes them as digits, which the call needs.
+How it is used: the browser notices when the elder starts and stops talking. Each answer is also recorded,
+turned into 16 kHz mono WAV in the browser and sent here, with the words Saathi expects (the elder's name,
+medicine names) as hints. Numbers (BP, sugar) keep the browser's text: it writes digits, which the call needs.
 """
 import base64
 import logging
@@ -16,22 +18,35 @@ import os
 import httpx
 
 log = logging.getLogger("saathi.stt")
-URL = "https://platform-api.wisprflow.ai/api/v1/dash/api"   # Wispr Flow REST transcribe
-MAX_BYTES = 25 * 1024 * 1024                                  # Wispr's limit (also 6 minutes)
-_rejected = False   # Wispr refused the key: use the browser's text until the server restarts
+WISPR_URL = "https://platform-api.wisprflow.ai/api/v1/dash/api"
+ELEVEN_URL = "https://api.elevenlabs.io/v1/speech-to-text"
+ELEVEN_MODEL = "scribe_v2"
+MAX_BYTES = 25 * 1024 * 1024
+_rejected: set[str] = set()   # services that refused their key: skipped until the server restarts
 
 
-def key():
-    return os.environ.get("WISPR_API_KEY", "")
+def provider():
+    """'elevenlabs', 'wispr' or None."""
+    choice = os.environ.get("SAATHI_STT", "").strip().lower()
+    if choice == "off":
+        return None
+    have = {"wispr": bool(os.environ.get("WISPR_API_KEY")), "elevenlabs": bool(os.environ.get("ELEVENLABS_API_KEY"))}
+    order = [choice] if choice in have else ["wispr", "elevenlabs"]
+    return next((p for p in order if have[p] and p not in _rejected), None)
 
 
 def enabled():
-    return bool(key()) and not _rejected
+    return provider() is not None
 
 
-def request_body(wav: bytes, lang: str, words: list[str]):
+def hints(words):
+    return [w for w in dict.fromkeys(words) if w][:100]
+
+
+# ---------- Wispr Flow ----------
+def wispr_body(wav: bytes, lang: str, words: list[str]):
     """lang is 'hi' or 'en'. One language forces it (Hinglish speakers are transcribed as Hindi)."""
-    words = [w for w in dict.fromkeys(words) if w][:100]
+    words = hints(words)
     return {
         "audio": base64.b64encode(wav).decode(),
         "language": [lang],
@@ -41,24 +56,44 @@ def request_body(wav: bytes, lang: str, words: list[str]):
     }
 
 
+async def _wispr(client, wav, lang, words):
+    return await client.post(os.environ.get("WISPR_API_URL", WISPR_URL), json=wispr_body(wav, lang, words),
+                             headers={"Authorization": f"Bearer {os.environ['WISPR_API_KEY']}"})
+
+
+# ---------- ElevenLabs Scribe ----------
+def eleven_form(lang: str, words: list[str]):
+    """Form fields: Hindi or English forced (Hinglish comes back in Devanagari, which the call understands).
+    The elder's name and medicine names as key terms (each at most 5 words and 50 characters)."""
+    terms = [w for w in hints(words)[:50] if len(w) <= 50 and len(w.split()) <= 5 and not set(w) & set("<>{}[]\\")]
+    form = {"model_id": ELEVEN_MODEL, "language_code": "eng" if lang == "en" else "hin", "tag_audio_events": "false"}
+    if terms:
+        form["keyterms"] = terms   # sent as one form field per term
+    return form
+
+
+async def _eleven(client, wav, lang, words):
+    return await client.post(ELEVEN_URL, data=eleven_form(lang, words), files={"file": ("answer.wav", wav, "audio/wav")},
+                             headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]})
+
+
 async def transcribe(wav: bytes, lang: str, words: list[str]):
-    """Wispr's text for this answer, or None (then the browser's text is used)."""
-    global _rejected
-    if not enabled() or not wav:
+    """The service's text for this answer, or None (then the browser's text is used). lang is 'hi' or 'en'."""
+    p = provider()
+    if not p or not wav:
         return None
     try:
         async with httpx.AsyncClient(timeout=20) as client:
-            r = await client.post(os.environ.get("WISPR_API_URL", URL), json=request_body(wav, lang, words),
-                                  headers={"Authorization": f"Bearer {key()}"})
+            r = await (_wispr if p == "wispr" else _eleven)(client, wav, lang, words)
     except httpx.HTTPError as ex:
-        log.warning("Wispr request failed: %s", ex)
+        log.warning("%s speech-to-text failed: %s", p, ex)
         return None
     if r.status_code == 401:
-        _rejected = True
-        log.warning("Wispr rejected the API key; using the browser's recognition until the server restarts")
+        _rejected.add(p)
+        log.warning("%s rejected the API key for speech-to-text; using the browser's text until the server restarts", p)
         return None
     if r.status_code != 200:
-        log.warning("Wispr said %s: %s", r.status_code, r.text[:200])
+        log.warning("%s speech-to-text said %s: %s", p, r.status_code, r.text[:200])
         return None
     text = (r.json().get("text") or "").strip()
     return text or None

@@ -571,7 +571,7 @@ def me_endpoint(me=Depends(whoami)):
         out = elder_out(row, con, for_family=me["role"] == "family")
         out["today"] = today_status(con, row)
         out["phone_calls"] = phone.enabled()
-        out["wispr"] = stt.enabled()   # answers are transcribed by Wispr Flow, not only the browser
+        out["stt"] = stt.provider()   # "elevenlabs" / "wispr": answers are transcribed by that service, not only the browser
         return dict(role=me["role"], name=me.get("name"), elder=out)
 
 
@@ -692,14 +692,14 @@ async def call_reply(call_id: int, body: ReplyIn, me=Depends(whoami)):
         return await save_turn(con, call_id, me["elder_id"], st, line)
 
 
-# words Wispr should expect in a Saathi call (hints, not rules)
+# words the speech-to-text should expect in a Saathi call (hints, not rules)
 HEAR_WORDS = ["Saathi", "BP", "sugar", "dawai", "goli", "tablet", "doctor", "beta", "beti", "haan", "nahi",
               "साथी", "बीपी", "शुगर", "दवाई", "गोली", "डॉक्टर", "हाँ", "नहीं"]
 
 
 @app.post("/api/calls/{call_id}/hear")
 async def call_hear(call_id: int, request: Request, lang: str = "hi", me=Depends(whoami)):
-    """One spoken answer as 16 kHz WAV: Wispr Flow's text of it, or null (the phone then uses its own)."""
+    """One spoken answer as 16 kHz WAV: the speech-to-text service's text of it, or null (the phone then uses its own)."""
     elder_only(me)
     if not stt.enabled():
         return dict(text=None)
