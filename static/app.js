@@ -42,11 +42,15 @@ async function api(path, { method = 'GET', body, role = store.role, token } = {}
   return data;
 }
 
+// The app scrolls inside the phone frame on a computer, and the page itself on a phone.
+function scrollToY(y) { const s = document.getElementById('screen'); if (s) s.scrollTop = y; window.scrollTo(0, y); }
+function scrolledY() { return document.getElementById('screen')?.scrollTop || window.scrollY; }
+
 function show(id) {
   app.replaceChildren($('#' + id).content.cloneNode(true));
   applyT(app); applySize();
   app.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { closeLive(); clearTimeout(ring.timer); famView = 'home'; store.role = null; route(); });
-  window.scrollTo(0, 0);
+  scrollToY(0);
 }
 
 function toast(text) {
@@ -248,7 +252,7 @@ async function renderSwitch() {
     + (f.open ? ` <span class="dot" aria-label="${f.open} to review">${f.open}</span>` : '') + '</button>').join('');
   nav.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => {
     const f = keep[+b.dataset.fam]; if (f.token === cur) return;
-    closeLive(); store.setToken('family', f.token); famView = 'home'; window.scrollTo(0, 0); route();
+    closeLive(); store.setToken('family', f.token); famView = 'home'; scrollToY(0); route();
   });
 }
 
@@ -427,7 +431,7 @@ function linkScreen(adding = false) {
 
 async function familyHome(e, myName) {
   // keep a half-written note and the scroll position when a live update re-draws the screen
-  const draft = $('#noteText')?.value || '', draftFor = $('#noteForm')?.dataset.callId || '', y = window.scrollY;
+  const draft = $('#noteText')?.value || '', draftFor = $('#noteForm')?.dataset.callId || '', y = scrolledY();
   const [{ calls }, { notes }, { trends, week }, { reminders }] = await Promise.all([
     api('/api/calls?limit=60').catch(() => ({ calls: [] })),
     api('/api/notes').catch(() => ({ notes: [] })),
@@ -576,7 +580,7 @@ async function familyHome(e, myName) {
     ['Voice recordings', e.consent.record ? 'Allowed' : 'Off'],
     ['Family linked', e.family.map(f => f.name).join(', ')],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
-  if (y) window.scrollTo(0, y);
+  if (y) scrollToY(y);
 }
 
 let FAM = null;
@@ -639,7 +643,7 @@ function presetRange(n) {
 
 async function historyScreen(e) {
   famView = 'history';
-  const L = e.family_label, y = $('.history') ? window.scrollY : 0;
+  const L = e.family_label, y = $('.history') ? scrolledY() : 0;
   if (HIST.range !== 'custom') [HIST.start, HIST.end] = presetRange(+HIST.range);
   const q = new URLSearchParams({ start: HIST.start, end: HIST.end, kind: HIST.kind, concerns: HIST.concerns });
   let h;
@@ -706,7 +710,7 @@ async function historyScreen(e) {
       ${g.items.map(c => `<div class="titem">${timelineItem(c, L)}${notesFor(c.id)}</div>`).join('')}
     </div>`).join('')
     : `<p class="empty">Nothing for these dates${HIST.kind !== 'all' || HIST.concerns ? ' and filters' : ''}.</p>`;
-  if (y) window.scrollTo(0, y);
+  if (y) scrollToY(y);
 }
 
 function goHome() { famView = 'home'; familyRefresh(); }
