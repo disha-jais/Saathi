@@ -92,6 +92,23 @@ python3 tts.py --warm                    # optional: make every fixed sentence i
 
 **Talking over Saathi (barge-in):** the mic is already listening while Saathi speaks. When the elder starts talking, Saathi stops and takes the answer. Words that are all from Saathi's current sentence are treated as its own voice coming back through the speaker and ignored. Barge-in is off only while a help message is being recorded, so the recording holds only the elder's voice.
 
+## Hearing the elder: Wispr Flow (recommended)
+
+Chrome's own speech recognition makes mistakes with Hindi and Hinglish. With a Wispr Flow API key,
+every spoken answer is also recorded, turned into 16 kHz WAV in the browser and transcribed by Wispr
+(`stt.py`, `POST /api/calls/{id}/hear`), with the elder's name and medicine names as hints. Chrome still
+notices when the elder starts and stops talking, and BP/sugar numbers keep Chrome's text (it writes digits).
+If Wispr is off or fails, the call uses Chrome's text, so nothing breaks.
+
+Wispr's API is by approval: request access at https://platform.wisprflow.ai (or enterprise@wisprflow.ai),
+then create a key under API Keys. Add it to `.env` from the Terminal app (it is never typed into chat or git):
+
+```bash
+read -s "k?Wispr key: " && echo "WISPR_API_KEY=$k" >> .env && unset k
+```
+
+Restart the server. `/api/me` then reports `"wispr": true` for the elder's phone.
+
 ## Real phone calls (optional)
 
 With these set, the scheduler also phones the elder at the call time (and on each retry); the app still rings too, and whichever is answered first wins. The elder talks on an ordinary phone: Saathi speaks Hindi (`Polly.Aditi`), Twilio turns the answer into text, and it goes through the same `call_engine.py`, so the family sees the same summary.

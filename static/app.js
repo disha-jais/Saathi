@@ -469,8 +469,8 @@ async function familyHome(e, myName) {
     <div class="card help ${c.summary.level === 'urgent' ? 'urgent' : ''}">
       <h2>🚨 ${esc(L)} left a message</h2>
       <p class="meta">${when(c.started_at)}</p>
-      <p class="quote">“${esc(c.summary.help_msg)}”</p>
       ${listenBtn(c, L)}
+      ${fold(c, `<p class="quote">“${esc(c.summary.help_msg)}”</p>`)}
       ${nextStep(c)}
       ${callBtn()}
       ${notesFor(c)}
@@ -527,8 +527,9 @@ async function familyHome(e, myName) {
   $('#openList').innerHTML = open.map(c => `
     <div class="concern">
       <p><span class="badge ${LEVEL[c.summary.level][1]}">${LEVEL[c.summary.level][0]}</span> <span class="meta">${when(c.started_at)}</span></p>
-      <p class="why">${c.summary.reasons.map(esc).join(' · ')}</p>
-      ${endNotes(c.summary)}${listenBtn(c, L)}
+      ${listenBtn(c, L)}
+      <p class="why">${plainReasons(c).map(esc).join(' · ')}</p>
+      ${endNotes(c.summary, c)}
       ${nextStep(c)}${notesFor(c)}${actions(c)}
     </div>`).join('');
 
@@ -598,20 +599,30 @@ function checkinBody(c, L) {
   const since = s.symptoms.find(x => x.startsWith('Since: '));
   return `
     <p><span class="badge ${cls}">${lvl}</span> <span class="meta">${clock(c.started_at)}${c.status === 'ended_early' ? ' · call ended early' : ''}</span></p>
+    ${listenBtn(c, L)}
     <dl class="facts">
-      <dt>Feeling</dt><dd>${said.length ? said.map(x => `“${esc(x)}”`).join('<br>') + (since ? `<br><span class="meta">${esc(since)}</span>` : '') : s.feel === 'fine' ? 'Said they are fine' : 'Not clear'}</dd>
+      <dt>Feeling</dt><dd>${said.length ? (c.has_voice ? 'Not feeling well <span class="meta">· in the recording</span>'
+        : said.map(x => `“${esc(x)}”`).join('<br>') + (since ? `<br><span class="meta">${esc(since)}</span>` : '')) : s.feel === 'fine' ? 'Said they are fine' : 'Not clear'}</dd>
       <dt>Medicine</dt><dd>${MED[s.med]}</dd>
       <dt>Readings</dt><dd>${s.readings.length ? s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')).join(', ') + ' <span class="meta">(confirmed)</span>' : 'None given'}</dd>
     </dl>
-    ${endNotes(s)}
-    ${s.reasons.length ? `<p class="why"><b>Why:</b> ${s.reasons.map(esc).join(' · ')}</p>` : ''}
-    ${listenBtn(c, L)}`;
+    ${endNotes(s, c)}
+    ${s.reasons.length ? `<p class="why"><b>Why:</b> ${plainReasons(c).map(esc).join(' · ')}</p>` : ''}
+    ${c.has_voice && (said.length || endNotes(s)) ? fold(c, said.map(x => `<p>“${esc(x)}”</p>`).join('') + endNotes(s)) : ''}`;
 }
 // what the elder chose to tell the family at the end of the call ("Kuch aur kehna chahte hain?")
-const endNotes = s => {
+const endNotes = (s, c) => {
   const said = (s.notes || []).filter(n => n.startsWith('Said at the end: ')).map(n => n.slice(17));
-  return said.length ? `<p class="saidend"><b>Also said:</b> ${said.map(x => esc(x)).join('<br>')}</p>` : '';
+  if (!said.length) return '';
+  if (c?.has_voice) return `<p class="saidend"><b>Also said something at the end</b> <span class="meta">· in the recording</span></p>`;
+  return `<p class="saidend"><b>Also said:</b> ${said.map(x => esc(x)).join('<br>')}</p>`;
 };
+// With a recording, the family hears the elder's own voice. The machine's text of it can have mistakes,
+// so it is not written out: the reasons say what kind of thing was said, and the text stays folded away.
+const plainReasons = c => !c.has_voice ? c.summary.reasons : [...new Set(c.summary.reasons.map(r =>
+  r.startsWith('Said: ') ? 'Talked about how they feel (listen to the recording)' : r.startsWith('Sent a message: ') ? 'Left a voice message' : r))];
+const fold = (c, html) => c.has_voice
+  ? `<details class="heardtext"><summary>Read what Saathi heard (may have mistakes)</summary>${html}</details>` : html;
 
 // ---------- family: history ----------
 let famView = 'home';    // 'home' or 'history': live updates re-draw whichever is open
@@ -704,18 +715,18 @@ function timelineItem(c, L) {
   const s = c.summary, t = `<span class="meta">${clock(c.started_at)}</span>`;
   const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
     : c.concern ? `<p class="meta open">Open: not reviewed yet</p>` : '';
-  if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p><p class="quote small">“${esc(s.help_msg)}”</p>${listenBtn(c, L)}${rev}`;
+  if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p>${listenBtn(c, L)}${fold(c, `<p class="quote small">“${esc(s.help_msg)}”</p>`)}${rev}`;
   if (c.status === 'ok') return `<p><span class="badge ok">👍 All fine</span> ${t}</p><p class="meta">Tapped "I'm OK today" instead of a call. No readings.</p>`;
   if (['declined', 'unanswered', 'missed'].includes(c.status))
     return `<p><span class="badge unknown">Not completed</span> ${t}</p><p class="meta">${c.status === 'missed' ? esc(s.reasons[0]) : c.status === 'declined' ? 'Tapped "Not now"' : 'No answer during the call'}. Not a sign that something is wrong, or that all is fine.</p>${rev}`;
   const [lvl, cls] = LEVEL[s.level] || LEVEL.unknown;
   const said = s.symptoms.filter(x => !x.startsWith('Since: '));
   const bits = [
-    said.length ? said.map(x => `“${esc(x)}”`).join(', ') : s.feel === 'fine' ? 'Feeling fine' : 'Feeling not clear',
+    said.length ? (c.has_voice ? 'Not feeling well' : said.map(x => `“${esc(x)}”`).join(', ')) : s.feel === 'fine' ? 'Feeling fine' : 'Feeling not clear',
     `Medicine ${MED[s.med].toLowerCase()}`,
     ...s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')),
   ];
-  return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${endNotes(s)}${listenBtn(c, L)}${rev}`;
+  return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${endNotes(s, c)}${listenBtn(c, L)}${rev}`;
 }
 
 function readingTable(pts, head, vals) {
@@ -872,6 +883,7 @@ function stopListening() {
   clearTimeout(call.silence); clearTimeout(call.pause); clearTimeout(call.cap);
   call.listening = false; call.buf = '';
   if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch { /* ignore */ } }
+  dropTurnAudio();
   voiceRec.pause();
 }
 
@@ -881,6 +893,7 @@ function listen(lang) {
   if (en()) lang = 'en-IN';   // English speakers: always Indian English recognition
   call.lang = lang; call.listening = true; call.buf = ''; call.started = false; call.restarts = 0;
   voiceRec.resume();
+  startTurnAudio();
   call.silence = setTimeout(() => { stopListening(); call.sending = true; turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })); }, NO_ANSWER_MS);
   if (!SR || call.srBlocked) { setMic(t('micTypeBelow')); return; }
   setMic(t(voiceRec.on() ? 'micRecording' : 'micListening'), true);
@@ -924,7 +937,7 @@ function startRecognizer() {
 
 const heardText = () => `${call.buf} ${call.rec?.text || ''}`.trim();
 
-function finishAnswer() {
+async function finishAnswer() {
   const text = heardText();
   if (!text || !call.listening) return;
   // after Saathi's line the room can still echo it for a moment: 4+ words that are ALL Saathi's own are that echo
@@ -933,16 +946,73 @@ function finishAnswer() {
     call.buf = ''; if (call.rec) call.rec.text = '';
     try { call.rec?.abort(); } catch { /* restarts in onend */ }
     $('#heard').textContent = '';
+    startTurnAudio();   // start this turn's recording again without the echo
     return;
   }
-  send(text, true);
+  const audio = takeTurnAudio();
+  if (!audio) return send(text, true);
+  // Wispr Flow hears Hindi and Hinglish far better than the browser: use its text, the browser's if it fails
+  call.sending = true; stopListening(); setMic(t('micThinking'));
+  const id = call.id, better = await wisprText(audio, id).catch(() => null);
+  call.sending = false;
+  if (id !== call.id) return;   // the call ended meanwhile
+  send(better || text, true);
+}
+
+// ---------- Wispr Flow: each spoken answer is also recorded and transcribed on the server ----------
+// Only when the server has a Wispr key (ME.wispr). Numbers (BP, sugar) stay with the browser: it writes digits.
+const NUMBER_STEPS = ['reading', 'confirm'];
+function startTurnAudio() {
+  dropTurnAudio();
+  if (!ME?.wispr || !callMic.stream || !window.MediaRecorder || NUMBER_STEPS.includes(call.step)) return;
+  const r = new MediaRecorder(callMic.stream); r.chunks = [];
+  r.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
+  try { r.start(); call.turnRec = r; } catch { /* the browser's text will do */ }
+}
+function dropTurnAudio() {
+  const r = call.turnRec; call.turnRec = null;
+  try { r?.stop(); } catch { /* already stopped */ }
+}
+// the answer is finished: stop this turn's recording and keep it for Wispr (a promise of the audio, or null)
+function takeTurnAudio() {
+  const r = call.turnRec; call.turnRec = null;
+  if (!r) return null;
+  const audio = new Promise(done => { r.onstop = () => done(new Blob(r.chunks, { type: r.mimeType || 'audio/webm' })); });
+  try { r.stop(); } catch { return null; }
+  return audio;
+}
+async function wisprText(audioPromise, id) {
+  const wav = await toWav16k(await audioPromise);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(`/api/calls/${id}/hear?lang=${call.lang === 'en-IN' ? 'en' : 'hi'}`, {
+      method: 'POST', body: wav, signal: ctl.signal,
+      headers: { 'Content-Type': 'audio/wav', Authorization: 'Bearer ' + store.token('elder') },
+    });
+    return res.ok ? (await res.json()).text : null;
+  } finally { clearTimeout(timer); }
+}
+// Wispr wants 16 kHz mono 16-bit WAV; the browser records webm/opus. Decode, resample, write a WAV header.
+async function toWav16k(blob) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const str = (o, x) => [...x].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Blob([v], { type: 'audio/wav' });
 }
 
 async function send(text, spoken = false) {
   text = text.trim();
   if (!text || call.sending || !call.id) return;
   if (spoken) call.voiceUsed = true;
-  call.sending = true; call.seq++; stopListening(); stopSpeaking();
+  call.sending = true; call.seq++; call.listening = false; stopListening(); stopSpeaking();
   $('#heard').textContent = text; setMic('…');
   await turn(api(`/api/calls/${call.id}/reply`, { method: 'POST', body: { text } }));
 }
@@ -979,12 +1049,13 @@ async function startCall(kind) {
   $('#endCall').onclick = async () => {
     stopListening(); stopSpeaking(); call.seq++;
     const id = call.id;
-    if (!id) { voiceRec.stop(false); busy = false; return route(); }
+    if (!id) { voiceRec.stop(false).then(() => callMic.close()); busy = false; return route(); }
     const res = await api(`/api/calls/${id}/end`, { method: 'POST' }).catch(() => null);
     callDone(res?.summary, id);
   };
   call.id = null; call.kind = kind; call.step = null; call.voiceUsed = false; call.lastLine = null;
-  voiceRec.start();   // the elder's answers only: paused while Saathi speaks
+  // one mic stream for the call: the family's recording and Wispr (only if either is on)
+  if (ME?.consent?.record || ME?.wispr) callMic.open().then(st => voiceRec.start(st));
   try { await turn(api('/api/calls', { method: 'POST', body: { kind } })); }
   catch (e) { toast(e.message); busy = false; route(); }
 }
@@ -992,7 +1063,7 @@ async function startCall(kind) {
 function callDone(s, callId) {
   stopListening(); clearInterval(call.timer); call.id = null;
   const keep = !!callId && call.voiceUsed && (s?.status === 'help' || (s?.kind === 'checkin' && ['answered', 'ended_early'].includes(s.status)));
-  voiceRec.stop(keep).then(b => b && uploadVoice(callId, b))
+  voiceRec.stop(keep).then(b => { callMic.close(); return b && uploadVoice(callId, b); })
     .then(ok => { if (ok && $('#doneText')) $('#doneText').textContent += t('dVoiceSent'); });
   show('t-done');
   const reading = r => r.type === 'bp' ? `BP ${r.s}/${r.d}` : `${t('sugar')} ${r.v}`;
@@ -1045,16 +1116,27 @@ async function imOk(btn) {
 // ---------- the elder's voice, for the family ----------
 // With "Record my voice" on, the mic is recorded during the elder's turns only (paused while Saathi speaks),
 // so the family hears the elder's own answers and messages. Kept only if something was spoken, not typed.
-const voiceRec = {
-  r: null, gen: 0,
-  on() { return !!this.r; },
-  async start() {
-    await this.stop(false);
+// The call's mic stream, opened once and shared by the recording and Wispr. Plain http on a phone has none.
+const callMic = {
+  stream: null, gen: 0,
+  async open() {
+    this.close();
     const my = ++this.gen;
-    if (!ME?.consent?.record || !window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return; // plain http on a phone: text only
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
-    if (my !== this.gen) { stream.getTracks().forEach(x => x.stop()); return; }   // the call already ended
+    if (!navigator.mediaDevices?.getUserMedia) return null;
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (my !== this.gen) { st.getTracks().forEach(x => x.stop()); return null; }   // the call already ended
+      return (this.stream = st);
+    } catch { return null; }
+  },
+  close() { this.gen++; this.stream?.getTracks().forEach(x => x.stop()); this.stream = null; },
+};
+
+const voiceRec = {
+  r: null,
+  on() { return !!this.r; },
+  start(stream) {
+    if (!stream || !ME?.consent?.record || !window.MediaRecorder || this.r) return;
     const r = new MediaRecorder(stream); r.chunks = [];
     r.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
     this.r = r;
@@ -1064,12 +1146,11 @@ const voiceRec = {
   pause() { if (this.r?.state === 'recording') this.r.pause(); },
   resume() { if (this.r?.state === 'paused') this.r.resume(); },
   stop(keep) {
-    this.gen++;
     const r = this.r; this.r = null;
     if (!r) return Promise.resolve(null);
     return new Promise(done => {
-      r.onstop = () => { r.stream.getTracks().forEach(x => x.stop()); done(keep ? new Blob(r.chunks, { type: r.mimeType || 'audio/webm' }) : null); };
-      try { r.stop(); } catch { r.stream.getTracks().forEach(x => x.stop()); done(null); }
+      r.onstop = () => done(keep ? new Blob(r.chunks, { type: r.mimeType || 'audio/webm' }) : null);
+      try { r.stop(); } catch { done(null); }
     });
   },
 };

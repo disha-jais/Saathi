@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 import call_engine
 import history
+import stt
 import push
 import trends
 import tts
@@ -570,6 +571,7 @@ def me_endpoint(me=Depends(whoami)):
         out = elder_out(row, con, for_family=me["role"] == "family")
         out["today"] = today_status(con, row)
         out["phone_calls"] = phone.enabled()
+        out["wispr"] = stt.enabled()   # answers are transcribed by Wispr Flow, not only the browser
         return dict(role=me["role"], name=me.get("name"), elder=out)
 
 
@@ -688,6 +690,30 @@ async def call_reply(call_id: int, body: ReplyIn, me=Depends(whoami)):
         st = load_call(con, call_id, me["elder_id"])
         st, line = call_engine.reply(st, body.text)
         return await save_turn(con, call_id, me["elder_id"], st, line)
+
+
+# words Wispr should expect in a Saathi call (hints, not rules)
+HEAR_WORDS = ["Saathi", "BP", "sugar", "dawai", "goli", "tablet", "doctor", "beta", "beti", "haan", "nahi",
+              "साथी", "बीपी", "शुगर", "दवाई", "गोली", "डॉक्टर", "हाँ", "नहीं"]
+
+
+@app.post("/api/calls/{call_id}/hear")
+async def call_hear(call_id: int, request: Request, lang: str = "hi", me=Depends(whoami)):
+    """One spoken answer as 16 kHz WAV: Wispr Flow's text of it, or null (the phone then uses its own)."""
+    elder_only(me)
+    if not stt.enabled():
+        return dict(text=None)
+    if request.headers.get("content-type", "").split(";")[0].strip() != "audio/wav":
+        raise HTTPException(415, "Send WAV audio")
+    wav = await request.body()
+    if len(wav) > stt.MAX_BYTES:
+        raise HTTPException(413, "The answer is too long")
+    with db() as con:
+        load_call(con, call_id, me["elder_id"])   # only a call of this elder's that is still going
+        e = con.execute("SELECT name, language FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        meds = [r[0] for r in con.execute("SELECT label FROM reminders WHERE elder_id = ? AND active = 1", (me["elder_id"],))]
+    words = e["name"].split() + meds + HEAR_WORDS
+    return dict(text=await stt.transcribe(wav, "en" if lang == "en" or e["language"] == "english" else "hi", words))
 
 
 @app.post("/api/calls/{call_id}/silence")
