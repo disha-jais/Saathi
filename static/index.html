@@ -37,8 +37,9 @@
     <p class="about" data-t="wAbout"></p>
     <p class="lead" data-t="wWho"></p>
     <div class="stack">
-      <button class="big" data-role="elder"><span data-t="wElder"></span><small data-t="wElderSub"></small></button>
-      <button class="big" data-role="family"><span data-t="wFamily"></span><small data-t="wFamilySub"></small></button>
+      <!-- the whole card is one button: tapping anywhere on it continues -->
+      <button class="big rolecard" data-role="elder"><span data-t="wElder"></span><small data-t="wElderSub"></small><span class="go" aria-hidden="true">→</span></button>
+      <button class="big rolecard" data-role="family"><span data-t="wFamily"></span><small data-t="wFamilySub"></small><span class="go" aria-hidden="true">→</span></button>
     </div>
     <button class="link" id="guideHow" data-t="gHow"></button>
     <button class="link" id="tryDemo" data-t="wDemo"></button>
