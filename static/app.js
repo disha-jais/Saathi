@@ -858,11 +858,20 @@ const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9\u0900-\u0963\u0966-
 // One unknown word in 3+ is allowed: Chrome writes the elder's name in Hindi ("रमेश") where Saathi has "ramesh",
 // and hears Saathi slightly wrong ("कर दूँ" -> "कर दो"). A real answer brings at least two words of its own,
 // or is one or two short words like "हाँ", "नहीं बस".
+// Consonant outline of a word, the same for both scripts: "ramesh" and "रमेश" are both "rms".
+// Lets the elder's name (Latin in Saathi's line, Devanagari from Chrome) match. Vowels and h are dropped.
+const DEVA_CONS = { क: 'k', ख: 'k', ग: 'g', घ: 'g', च: 'c', छ: 'c', ज: 'j', झ: 'j', ट: 't', ठ: 't', ड: 'd', ढ: 'd', ण: 'n', त: 't', थ: 't',
+  द: 'd', ध: 'd', न: 'n', प: 'p', फ: 'f', ब: 'b', भ: 'b', म: 'm', य: 'y', र: 'r', ल: 'l', व: 'v', श: 's', ष: 's', स: 's', 'ं': 'n' };
+const outline = w => /[a-z]/.test(w)
+  ? w.replace(/sh/g, 's').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/[aeiouh]/g, '').replace(/(.)\1+/g, '$1')
+  : [...w].map(c => DEVA_CONS[c] || '').join('').replace(/(.)\1+/g, '$1');
+
 function isEcho(heard, ...lines) {
   lines = lines.filter(Boolean);
   if (!lines.length) return false;
-  const said = new Set(lines.flatMap(l => wordsOf(`${l.latin} ${l.deva} ${l.en}`)));
-  const w = wordsOf(heard), miss = w.filter(x => !said.has(x)).length;
+  const saidWords = lines.flatMap(l => wordsOf(`${l.latin} ${l.deva} ${l.en}`));
+  const said = new Set(saidWords), shapes = new Set(saidWords.filter(x => /[a-z]/.test(x)).map(outline).filter(o => o.length >= 2));
+  const w = wordsOf(heard), miss = w.filter(x => !said.has(x) && !(outline(x).length >= 2 && shapes.has(outline(x)))).length;
   if (!w.length || miss === 0) return true;
   if (w.length >= 5) return miss / w.length <= 0.2;
   return w.length >= 3 && miss === 1;
@@ -888,6 +897,7 @@ function listen(lang, during = null, again = false) {
     // (strict here: a quick real answer like "हाँ मैंने दवाई ली" reuses Saathi's words and must not be dropped)
     if (!during && Date.now() - (call.spokeAt || 0) < 2500 && wordsOf(t).length >= 4 && wordsOf(t).every(x => wordsOf(`${call.lastLine?.latin} ${call.lastLine?.deva} ${call.lastLine?.en}`).includes(x))) return;
     if (during && !call.barged) {
+      if (!res.isFinal) return;                        // half-heard words ("नमस्ते र") can't be judged yet: wait for the phrase
       if (isEcho(t, during, call.prevLine)) return;   // only Saathi's own voice coming back
       call.barged = true; stopSpeaking();          // the elder is talking: Saathi stops and listens
       setMic(window.t('micListening'), true);
