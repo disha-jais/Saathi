@@ -852,11 +852,14 @@ function stopListening() {
 // Barge-in: the mic is already on while Saathi speaks, so the elder can answer without waiting.
 // The phone's mic can also hear Saathi's own voice from the speaker: words that are all in Saathi's
 // current sentence are taken as that echo and ignored; anything else is the elder, and Saathi stops talking.
-const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(Boolean);
+// Devanagari letters only: the Hindi full stop "।" (U+0964/0965) must split words, or "लिया।" never matches "लिया"
+const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9\u0900-\u0963\u0966-\u097f]+/).filter(Boolean);
 function isEcho(heard, line) {
   if (!line) return false;
   const said = new Set(wordsOf(`${line.latin} ${line.deva} ${line.en}`));
-  return wordsOf(heard).every(w => said.has(w));
+  const w = wordsOf(heard), hits = w.filter(x => said.has(x)).length;
+  // Chrome hears Saathi slightly wrong ("कर दूँ" -> "कर दो"): a long phrase that is nearly all Saathi's words is still echo
+  return w.length >= 5 ? hits / w.length >= 0.8 : hits === w.length;
 }
 
 // Steps where the elder answers in their own words: wait for a real pause before sending,
@@ -874,6 +877,8 @@ function listen(lang, during = null, again = false) {
   r.lang = lang; r.interimResults = true; r.maxAlternatives = 1; r.continuous = longStep();
   r.onresult = ev => {
     const res = ev.results[ev.results.length - 1], t = res[0].transcript;
+    // just after Saathi stops, the speaker's last words can still reach the mic: a long run of only Saathi's words is that echo
+    if (!during && Date.now() - (call.spokeAt || 0) < 2500 && wordsOf(t).length >= 4 && isEcho(t, call.lastLine)) return;
     if (during && !call.barged) {
       if (isEcho(t, during)) return;               // only Saathi's own voice coming back
       call.barged = true; stopSpeaking();          // the elder is talking: Saathi stops and listens
@@ -940,7 +945,9 @@ async function turn(promise) {
   // listen while speaking (not for the help message itself when the voice is recorded: the clip must be only the elder)
   const bargeIn = !(call.step === 'help' && ME?.consent.record);
   if (bargeIn) { listen(res.listen, res.say); setMic(t('micSpeakingBarge')); }
+  call.lastLine = res.say;
   await speak(res.say);
+  call.spokeAt = Date.now();
   if (seq !== call.seq || !call.id) return;
   if (call.barged) return;            // the elder already started answering
   listen(res.listen);

@@ -93,7 +93,7 @@ def norm(text):
 
 
 def words(t):
-    return [w for w in re.split(r'[^a-z0-9ऀ-ॿ]+', t) if w]
+    return [w for w in re.split(r'[^a-z0-9ऀ-ॣ०-ॿ]+', t) if w]   # "।" splits words too
 
 
 def has_any(t, keys):
