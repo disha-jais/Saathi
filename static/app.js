@@ -1341,3 +1341,19 @@ function closeLive() {
 }
 
 route();
+
+// In the phone frame, scrolling anywhere on the page (the dark area too) or with the keyboard scrolls the phone.
+(() => {
+  const s = document.getElementById('screen');
+  const framed = () => s && getComputedStyle(s).overflowY === 'auto';
+  window.addEventListener('wheel', e => {
+    if (framed() && !s.contains(e.target)) s.scrollBy(0, e.deltaY);
+  }, { passive: true });
+  const KEYS = { ArrowDown: 60, ArrowUp: -60, PageDown: .9, PageUp: -.9, ' ': .9, End: 1e6, Home: -1e6 };
+  window.addEventListener('keydown', e => {
+    if (!framed() || !(e.key in KEYS) || e.target.closest?.('input, textarea, select, button, [contenteditable], summary')) return;
+    let d = KEYS[e.key]; if (Math.abs(d) < 1) d *= s.clientHeight;
+    if (e.key === ' ' && e.shiftKey) d = -d;
+    e.preventDefault(); s.scrollBy({ top: d, behavior: Math.abs(d) > 1e5 ? 'auto' : 'smooth' });
+  });
+})();
