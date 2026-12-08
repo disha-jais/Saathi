@@ -854,12 +854,18 @@ function stopListening() {
 // current sentence are taken as that echo and ignored; anything else is the elder, and Saathi stops talking.
 // Devanagari letters only: the Hindi full stop "।" (U+0964/0965) must split words, or "लिया।" never matches "लिया"
 const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9\u0900-\u0963\u0966-\u097f]+/).filter(Boolean);
-function isEcho(heard, line) {
-  if (!line) return false;
-  const said = new Set(wordsOf(`${line.latin} ${line.deva} ${line.en}`));
-  const w = wordsOf(heard), hits = w.filter(x => said.has(x)).length;
-  // Chrome hears Saathi slightly wrong ("कर दूँ" -> "कर दो"): a long phrase that is nearly all Saathi's words is still echo
-  return w.length >= 5 ? hits / w.length >= 0.8 : hits === w.length;
+// Saathi's own voice coming back: compared with this sentence and the one before (its tail can arrive late).
+// One unknown word in 3+ is allowed: Chrome writes the elder's name in Hindi ("रमेश") where Saathi has "ramesh",
+// and hears Saathi slightly wrong ("कर दूँ" -> "कर दो"). A real answer brings at least two words of its own,
+// or is one or two short words like "हाँ", "नहीं बस".
+function isEcho(heard, ...lines) {
+  lines = lines.filter(Boolean);
+  if (!lines.length) return false;
+  const said = new Set(lines.flatMap(l => wordsOf(`${l.latin} ${l.deva} ${l.en}`)));
+  const w = wordsOf(heard), miss = w.filter(x => !said.has(x)).length;
+  if (!w.length || miss === 0) return true;
+  if (w.length >= 5) return miss / w.length <= 0.2;
+  return w.length >= 3 && miss === 1;
 }
 
 // Steps where the elder answers in their own words: wait for a real pause before sending,
@@ -876,11 +882,13 @@ function listen(lang, during = null, again = false) {
   const r = new SR(); call.rec = r;
   r.lang = lang; r.interimResults = true; r.maxAlternatives = 1; r.continuous = longStep();
   r.onresult = ev => {
+    if (call.rec !== r) return;   // a listener that was already stopped can still deliver one late result: ignore it
     const res = ev.results[ev.results.length - 1], t = res[0].transcript;
-    // just after Saathi stops, the speaker's last words can still reach the mic: a long run of only Saathi's words is that echo
-    if (!during && Date.now() - (call.spokeAt || 0) < 2500 && wordsOf(t).length >= 4 && isEcho(t, call.lastLine)) return;
+    // just after Saathi stops, the speaker's last words can still reach the mic
+    // (strict here: a quick real answer like "हाँ मैंने दवाई ली" reuses Saathi's words and must not be dropped)
+    if (!during && Date.now() - (call.spokeAt || 0) < 2500 && wordsOf(t).length >= 4 && wordsOf(t).every(x => wordsOf(`${call.lastLine?.latin} ${call.lastLine?.deva} ${call.lastLine?.en}`).includes(x))) return;
     if (during && !call.barged) {
-      if (isEcho(t, during)) return;               // only Saathi's own voice coming back
+      if (isEcho(t, during, call.prevLine)) return;   // only Saathi's own voice coming back
       call.barged = true; stopSpeaking();          // the elder is talking: Saathi stops and listens
       setMic(window.t('micListening'), true);
     }
@@ -902,6 +910,7 @@ function listen(lang, during = null, again = false) {
     call.pause = setTimeout(() => send(all, true), interim.trim() ? 3000 : 2000);
   };
   r.onerror = ev => {
+    if (call.rec !== r) return;
     if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(ev.error)) {
       call.srBlocked = true; clearTimeout(call.silence);
       setMic(t(ev.error === 'network' ? 'micNoNet' : 'micBlocked'));
@@ -945,7 +954,7 @@ async function turn(promise) {
   // listen while speaking (not for the help message itself when the voice is recorded: the clip must be only the elder)
   const bargeIn = !(call.step === 'help' && ME?.consent.record);
   if (bargeIn) { listen(res.listen, res.say); setMic(t('micSpeakingBarge')); }
-  call.lastLine = res.say;
+  call.prevLine = call.lastLine; call.lastLine = res.say;
   await speak(res.say);
   call.spokeAt = Date.now();
   if (seq !== call.seq || !call.id) return;

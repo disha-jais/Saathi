@@ -15,7 +15,7 @@ LIMITS = dict(sys_hi=160, dia_hi=100, sys_lo=90, dia_lo=60, sugar_hi=250, sugar_
 URGENT = ['chest', 'seene', 'seena', 'sine', 'saans', 'breath', 'behosh', 'gir gaya', 'gir gayi', 'fell', 'सीने', 'सांस', 'साँस', 'बेहोश', 'गिर गय']
 ATTN = ['chakkar', 'dard', 'kamzori', 'ulti', 'bukhar', 'dizzy', 'pain', 'weak', 'चक्कर', 'दर्द', 'कमज़ोरी', 'कमजोरी', 'बुखार', 'उल्टी']
 UNWELL = re.compile(r'(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन')
-FINE = re.compile(r'\b(theek|thik|achha|accha|badhiya|mast|fine|good|ok|okay|alright)\b|ठीक|अच्छा|बढ़िया|मस्त')
+FINE = re.compile(r'\b(theek|thik|achha|accha|badhiya|mast|fine|good|ok|okay|alright)\b|ठीक|अच्छा|बढ़िया|(?<![ऀ-ॿ])मस्त(?![ऀ-ॿ])')   # not the मस्त inside नमस्ते
 YES = re.compile(r'\b(haan|han|haa|ha|yes|yeah|yep|ok|okay|sahi|theek|thik|ji|li|liya|le li|bhej|bhejo|send|right|correct|sure|took|taken|did)\b|हाँ|हां|ले ली|ली है|लिया|सही|ठीक|जी|भेज')
 NO = re.compile(r'\b(nahi|nahin|nai|nhi|no|nope|bhool|bhul|not|none|neither|forgot|didn\'t|didnt|wrong)\b|नहीं|नही|नहि|भूल')
 CLOSE = re.compile(r'\b(band|bas|khatam|end|bye|nahi|nahin|nhi|no|nope|nothing|enough|done|that\'s all|thats all)\b|नहीं|नही|बंद|बस|खत्म')

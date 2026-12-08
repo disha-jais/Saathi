@@ -236,3 +236,8 @@ def test_polite_close_ends_the_call():
     for bye in ['आप कॉल बंद कर सकते हैं', 'nahi bas', 'no thank you']:
         st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', bye)
         assert st['done'], bye
+
+
+def test_namaste_is_not_fine():
+    st, lines = run('checkin', 'नमस्ते रमेश जी')
+    assert st['feel'] is None and lines[-1] == 'Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?'
