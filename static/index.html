@@ -13,9 +13,25 @@
 <meta name="apple-mobile-web-app-title" content="Saathi">
 </head>
 <body>
+<div class="devswitch" id="devSwitch" role="group" aria-label="Phone type" hidden>
+  <button data-dev="touch">📱 Smartphone</button><button data-dev="keypad">☎️ Keypad phone</button>
+</div>
 <div class="phone">
 <div class="phone-screen" id="screen">
 <main id="app" aria-live="polite"></main>
+</div>
+<div class="keys" id="keys" hidden>
+  <div class="softrow">
+    <button class="kgreen" data-key="green" aria-label="Green key: answer or speak">📞</button>
+    <span class="knav" aria-hidden="true"></span>
+    <button class="kred" data-key="red" aria-label="Red key: decline or end call">📞</button>
+  </div>
+  <div class="digits" aria-hidden="true">
+    <button tabindex="-1" data-key="1">1</button><button tabindex="-1" data-key="2">2<small>abc</small></button><button tabindex="-1" data-key="3">3<small>def</small></button>
+    <button tabindex="-1" data-key="4">4<small>ghi</small></button><button tabindex="-1" data-key="5">5<small>jkl</small></button><button tabindex="-1" data-key="6">6<small>mno</small></button>
+    <button tabindex="-1" data-key="7">7<small>pqrs</small></button><button tabindex="-1" data-key="8">8<small>tuv</small></button><button tabindex="-1" data-key="9">9<small>wxyz</small></button>
+    <button tabindex="-1" data-key="*">*</button><button tabindex="-1" data-key="0">0</button><button tabindex="-1" data-key="#">#</button>
+  </div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <details class="demobar" id="demoBar" hidden>
@@ -179,6 +195,18 @@
       <button class="answer" id="answer" data-t="answer"></button>
     </div>
     <button class="okbtn" id="ringOk"><span data-t="imOk"></span></button>
+    <p class="kphint" data-t="kpRingHint"></p>
+  </section>
+</template>
+
+<!-- ===== Keypad phone: waiting for Saathi's call ===== -->
+<template id="t-kpidle">
+  <section class="screen center kpidle">
+    <p class="kpclock" id="kpClock"></p>
+    <p class="kpdate" id="kpDate"></p>
+    <p class="kpname">Saathi</p>
+    <p id="kpWhen"></p>
+    <p class="kphint" data-t="kpIdleHint"></p>
   </section>
 </template>
 
@@ -213,6 +241,7 @@
       <button type="submit" class="primary" data-t="send"></button>
     </form>
     <button class="endcall" id="endCall" data-t="endCall"></button>
+    <p class="kphint" data-t="kpCallHint"></p>
   </section>
 </template>
 
@@ -225,6 +254,7 @@
     <div class="card left" id="doneCard"></div>
     <p class="note" data-t="dNote"></p>
     <button class="primary wide" id="home" data-t="home"></button>
+    <p class="kphint" data-t="kpDoneHint"></p>
   </section>
 </template>
 

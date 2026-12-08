@@ -158,6 +158,11 @@ const T = {
   notifyNo: ['Yeh browser suchna nahi dikha sakta.', 'यह ब्राउज़र सूचना नहीं दिखा सकता।', "This browser can't show notifications."],
   install: ['📲 Saathi ko phone par rakhein', '📲 साथी को फ़ोन पर रखें', "📲 Keep Saathi on your phone"],
   installIos: ['iPhone par: Share ⬆️ dabaiye, phir "Add to Home Screen".', 'iPhone पर: Share ⬆️ दबाइए, फिर "Add to Home Screen"।', "On iPhone: tap Share ⬆️, then \"Add to Home Screen\"."],
+  kpWhen: ['Saathi roz {time} baje call karega.', 'साथी रोज़ {time} बजे कॉल करेगा।', 'Saathi calls every day at {time}.'],
+  kpIdleHint: ['Hara button dabaiye: Saathi abhi call karega', 'हरा बटन दबाइए: साथी अभी कॉल करेगा', 'Press the green key: Saathi calls now'],
+  kpRingHint: ['Hara: uthaiye · Laal: kaatiye', 'हरा: उठाइए · लाल: काटिए', 'Green: answer · Red: decline'],
+  kpCallHint: ['Hara: boliye · Laal: call band', 'हरा: बोलिए · लाल: कॉल बंद', 'Green: speak · Red: end call'],
+  kpDoneHint: ['Koi bhi button dabaiye', 'कोई भी बटन दबाइए', 'Press any key'],
 };
 
 // The elder's language: 0 Hinglish (Roman script), 1 Hindi (Devanagari), 2 English.

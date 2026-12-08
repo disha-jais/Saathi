@@ -64,6 +64,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- router ----------
 async function route() {
   const role = store.role;
+  setDevice();
   if (!role) return welcome();
   if (!store.token(role)) return role === 'elder' ? setup() : linkScreen();
   try {
@@ -189,6 +190,7 @@ async function elderHome(e) {
     api('/api/reminders').catch(() => ({ reminders: [] })),
   ]);
   if (store.role !== 'elder' || busy) return;
+  if (kp()) return e.today?.state === 'ringing' ? ring(e.today) : kpIdle(e);
   show('t-elder');
   $('#hello').textContent = t('hello', { first: e.first_name });
   $('#startCall').textContent = t('startCall');
@@ -1096,8 +1098,8 @@ function callDone(s, callId) {
 
 // The server rings at the call time and tries again (see tick_calls in main.py).
 // A real launch phones the elder; here the elder's open Saathi screen rings.
-function ring(td) {
-  busy = true; guiding = false;
+function ring(td, local = false) {
+  busy = true; guiding = false; ring.local = local;   // local: the keypad phone's green key asked for this call
   show('t-ring');
   const n = td?.tries?.length || 1;
   $('#ringTry').textContent = n > 1 ? t('ringTry', { n, of: td.max_tries }) : '';
@@ -1106,7 +1108,7 @@ function ring(td) {
   ring.timer = setTimeout(() => { if ($('#answer')) { busy = false; route(); } }, ((td?.ring_secs || 60) + 3) * 1000);
   $('#answer').onclick = () => { clearTimeout(ring.timer); startCall('checkin'); };
   $('#ringOk').onclick = () => imOk($('#ringOk'));
-  $('#decline').onclick = async () => { clearTimeout(ring.timer); await api('/api/calls/declined', { method: 'POST' }).catch(() => null); busy = false; route(); };
+  $('#decline').onclick = async () => { clearTimeout(ring.timer); if (ring.local) { busy = false; return route(); } await api('/api/calls/declined', { method: 'POST' }).catch(() => null); busy = false; route(); };
 }
 
 // "I'm OK today": a check-in without a conversation. Stops today's rings; the family sees "all fine".
@@ -1340,7 +1342,6 @@ function closeLive() {
   if (live) { const ws = live; live = null; clearInterval(ws.ping); ws.close(); }
 }
 
-route();
 
 // In the phone frame, scrolling anywhere on the page (the dark area too) or with the keyboard scrolls the phone.
 (() => {
@@ -1357,3 +1358,58 @@ route();
     e.preventDefault(); s.scrollBy({ top: d, behavior: Math.abs(d) > 1e5 ? 'auto' : 'smooth' });
   });
 })();
+
+// ---------- keypad phone ----------
+// Many elders have a keypad phone: no app, only Saathi's call. On a computer, the elder's side can be shown as one.
+// The same call runs; the green key answers (and, in the call, lets the elder speak), the red key declines or ends.
+const kp = () => document.body.classList.contains('kp');
+const FRAMED = matchMedia('(min-width: 600px) and (min-height: 600px)');
+FRAMED.addEventListener('change', () => { setDevice(); if (!busy) route(); });
+function setDevice() {
+  const elder = store.role === 'elder' && !!store.token('elder');
+  const want = localStorage.getItem('saathi.device') === 'keypad' && FRAMED.matches;   // only in the computer's phone frame
+  document.body.classList.toggle('kp', elder && want);
+  $('#keys').hidden = !(elder && want);
+  const sw = $('#devSwitch');
+  sw.hidden = !elder;
+  sw.querySelectorAll('[data-dev]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.dev === 'keypad') === want)));
+}
+$('#devSwitch').querySelectorAll('[data-dev]').forEach(b => b.onclick = () => {
+  localStorage.setItem('saathi.device', b.dataset.dev);
+  setDevice();
+  if (!busy) route();   // a call or ring on screen keeps going: the same screen, in the other phone
+});
+
+function kpIdle(e) {
+  show('t-kpidle');
+  kpClock();
+  $('#kpWhen').textContent = t('kpWhen', { time: sayHHMM(e.call_time) });
+}
+function kpClock() {
+  const c = $('#kpClock'); if (!c) return;
+  const now = new Date();
+  c.textContent = now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+  $('#kpDate').textContent = now.toLocaleDateString(hi() ? 'hi-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+setInterval(kpClock, 20000);
+
+function kpKey(k) {
+  if (!kp()) return;
+  const click = sel => { const b = $(sel); if (b && !b.disabled) { b.click(); return true; } return false; };
+  if ($('#home')) return click('#home');                                     // after the call: any key goes back
+  if (k === 'green') return click('#answer') || click('#speak') || ($('.kpidle') && ring(null, true));
+  if (k === 'red') return click('#decline') || click('#endCall');
+}
+$('#keys').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-key]'); if (!b) return;
+  b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 150);
+  kpKey(b.dataset.key);
+});
+// On the computer: Enter is the green key, Escape the red one
+window.addEventListener('keydown', ev => {
+  if (!kp() || ev.target.closest?.('input, textarea, select, button')) return;
+  if (ev.key === 'Enter') { ev.preventDefault(); kpKey('green'); }
+  else if (ev.key === 'Escape') { ev.preventDefault(); kpKey('red'); }
+});
+
+route();
