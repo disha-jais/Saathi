@@ -1137,13 +1137,14 @@ def get_history(start: str | None = None, end: str | None = None, kind: str = "a
     )
 
 
-# ---------- the elder's voice in help messages ----------
-VOICE_MAX = 3 * 1024 * 1024  # about 3 minutes of compressed speech; a message is usually under 30 seconds
+# ---------- the elder's own voice: answers in a check-in, or a help message ----------
+VOICE_MAX = 6 * 1024 * 1024  # about 6 minutes of compressed speech; only the elder's turns are recorded
+VOICE_OK = (("help", "help"), ("checkin", "answered"), ("checkin", "ended_early"))
 
 
 @app.post("/api/calls/{call_id}/voice")
 async def upload_voice(call_id: int, request: Request, me=Depends(whoami)):
-    """The elder's phone sends the recording of a help message it just sent. Raw audio in the body."""
+    """The elder's phone sends the recording of its own turns in a call that just finished. Raw audio in the body."""
     elder_only(me)
     mime = request.headers.get("content-type", "").split(";")[0].strip()
     if not mime.startswith("audio/"):
@@ -1158,8 +1159,8 @@ async def upload_voice(call_id: int, request: Request, me=Depends(whoami)):
         if not e["consent_record"]:
             raise HTTPException(409, "Voice recording is off")
         row = con.execute("SELECT kind, status FROM calls WHERE id = ? AND elder_id = ?", (call_id, me["elder_id"])).fetchone()
-        if not row or row["kind"] != "help" or row["status"] != "help":
-            raise HTTPException(409, "Only a sent message can have a voice recording")
+        if not row or (row["kind"], row["status"]) not in VOICE_OK:
+            raise HTTPException(409, "Only a sent message or a finished check-in can have a voice recording")
         con.execute("INSERT OR REPLACE INTO voice (call_id, mime, data, created_at) VALUES (?,?,?,?)", (call_id, mime, data, now()))
     await hub.send(me["elder_id"], dict(type="voice", id=call_id))
     return dict(ok=True)

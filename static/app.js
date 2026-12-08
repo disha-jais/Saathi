@@ -528,6 +528,7 @@ async function familyHome(e, myName) {
     <div class="concern">
       <p><span class="badge ${LEVEL[c.summary.level][1]}">${LEVEL[c.summary.level][0]}</span> <span class="meta">${when(c.started_at)}</span></p>
       <p class="why">${c.summary.reasons.map(esc).join(' · ')}</p>
+      ${endNotes(c.summary)}${listenBtn(c, L)}
       ${nextStep(c)}${notesFor(c)}${actions(c)}
     </div>`).join('');
 
@@ -571,7 +572,7 @@ async function familyHome(e, myName) {
   $('#facts').innerHTML = [
     ['Name', e.name], ['Daily call', e.consent.calls ? `${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
     ['Language', { hindi: 'Hindi', hinglish: 'Hinglish', english: 'English' }[e.language] || e.language], ['Phone', e.phone],
-    ['Voice in messages', e.consent.record ? 'Allowed' : 'Off'],
+    ['Voice recordings', e.consent.record ? 'Allowed' : 'Off'],
     ['Family linked', e.family.map(f => f.name).join(', ')],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   if (y) window.scrollTo(0, y);
@@ -602,8 +603,15 @@ function checkinBody(c, L) {
       <dt>Medicine</dt><dd>${MED[s.med]}</dd>
       <dt>Readings</dt><dd>${s.readings.length ? s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')).join(', ') + ' <span class="meta">(confirmed)</span>' : 'None given'}</dd>
     </dl>
-    ${s.reasons.length ? `<p class="why"><b>Why:</b> ${s.reasons.map(esc).join(' · ')}</p>` : ''}`;
+    ${endNotes(s)}
+    ${s.reasons.length ? `<p class="why"><b>Why:</b> ${s.reasons.map(esc).join(' · ')}</p>` : ''}
+    ${listenBtn(c, L)}`;
 }
+// what the elder chose to tell the family at the end of the call ("Kuch aur kehna chahte hain?")
+const endNotes = s => {
+  const said = (s.notes || []).filter(n => n.startsWith('Said at the end: ')).map(n => n.slice(17));
+  return said.length ? `<p class="saidend"><b>Also said:</b> ${said.map(x => esc(x)).join('<br>')}</p>` : '';
+};
 
 // ---------- family: history ----------
 let famView = 'home';    // 'home' or 'history': live updates re-draw whichever is open
@@ -707,7 +715,7 @@ function timelineItem(c, L) {
     `Medicine ${MED[s.med].toLowerCase()}`,
     ...s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')),
   ];
-  return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${rev}`;
+  return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${endNotes(s)}${listenBtn(c, L)}${rev}`;
 }
 
 function readingTable(pts, head, vals) {
@@ -844,132 +852,115 @@ function speakBrowser(line) {
 
 function setMic(text, on) { const m = $('#mic'); if (m) { m.textContent = text; m.classList.toggle('on', !!on); } }
 
-function stopListening() {
-  clearTimeout(call.silence); clearTimeout(call.pause); call.listenUntil = 0; call.buf = '';
-  if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch (e) { /* ignore */ } }
-}
-
-// Barge-in: the mic is already on while Saathi speaks, so the elder can answer without waiting.
-// The phone's mic can also hear Saathi's own voice from the speaker: words that are all in Saathi's
-// current sentence are taken as that echo and ignored; anything else is the elder, and Saathi stops talking.
-// Devanagari letters only: the Hindi full stop "।" (U+0964/0965) must split words, or "लिया।" never matches "लिया"
-const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9\u0900-\u0963\u0966-\u097f]+/).filter(Boolean);
-// Saathi's own voice coming back: compared with this sentence and the one before (its tail can arrive late).
-// One unknown word in 3+ is allowed: Chrome writes the elder's name in Hindi ("रमेश") where Saathi has "ramesh",
-// and hears Saathi slightly wrong ("कर दूँ" -> "कर दो"). A real answer brings at least two words of its own,
-// or is one or two short words like "हाँ", "नहीं बस".
-// Consonant outline of a word, the same for both scripts: "ramesh" and "रमेश" are both "rms".
-// Lets the elder's name (Latin in Saathi's line, Devanagari from Chrome) match. Vowels and h are dropped.
-const DEVA_CONS = { क: 'k', ख: 'k', ग: 'g', घ: 'g', च: 'c', छ: 'c', ज: 'j', झ: 'j', ट: 't', ठ: 't', ड: 'd', ढ: 'd', ण: 'n', त: 't', थ: 't',
-  द: 'd', ध: 'd', न: 'n', प: 'p', फ: 'f', ब: 'b', भ: 'b', म: 'm', य: 'y', र: 'r', ल: 'l', व: 'v', श: 's', ष: 's', स: 's', 'ं': 'n' };
-const outline = w => /[a-z]/.test(w)
-  ? w.replace(/sh/g, 's').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/[aeiouh]/g, '').replace(/(.)\1+/g, '$1')
-  : [...w].map(c => DEVA_CONS[c] || '').join('').replace(/(.)\1+/g, '$1');
-
-function isEcho(heard, ...lines) {
-  lines = lines.filter(Boolean);
-  if (!lines.length) return false;
-  const saidWords = lines.flatMap(l => wordsOf(`${l.latin} ${l.deva} ${l.en}`));
-  const said = new Set(saidWords), shapes = new Set(saidWords.filter(x => /[a-z]/.test(x)).map(outline).filter(o => o.length >= 2));
-  const w = wordsOf(heard), miss = w.filter(x => !said.has(x) && !(outline(x).length >= 2 && shapes.has(outline(x)))).length;
-  if (!w.length || miss === 0) return true;
-  if (w.length >= 5) return miss / w.length <= 0.2;
-  return w.length >= 3 && miss === 1;
-}
-
-// Steps where the elder answers in their own words: wait for a real pause before sending,
-// because Chrome ends a sentence at every breath ("yeh kehna chahta hoon ki main to" ... "kal aaunga").
-const LONG_STEPS = ['help', 'more', 'more_say', 'detail', 'since'];   // free answers; yes/no and numbers send at once
+// ---------- the call loop ----------
+// Strictly one turn at a time, like a polite phone call:
+//   1. Saathi says its whole line (the mic is OFF, so Saathi can never hear itself),
+//   2. the mic opens and listens until the elder has finished talking (a quiet moment),
+//   3. the answer goes to the server, which decides the next line, and back to 1.
+// To interrupt Saathi, the elder taps the mic button: Saathi stops and listens at once.
+// Chrome's recognizer stops on its own after a few quiet seconds or a long sentence; it is restarted,
+// and everything heard in this turn is kept together, so a long message is never cut into pieces.
+const wordsOf = x => (x || '').toLowerCase().split(/[^a-z0-9ऀ-ॣ०-ॿ]+/).filter(Boolean); // "।" splits words
+const LONG_STEPS = ['help', 'more', 'more_say', 'detail', 'since'];   // answers in their own words: wait a little longer
 const longStep = () => LONG_STEPS.includes(call.step);
+const quietMs = () => longStep() ? 2500 : 1300;   // this much quiet after speaking ends the answer
+const NO_ANSWER_MS = 12000;                        // nothing said at all: "can you hear me?" (twice ends the call)
+const MAX_ANSWER_MS = 90000;                       // one answer never runs longer than this
 
-function listen(lang, during = null, again = false) {
-  if (again) call.rec = null; else stopListening();
+function stopListening() {
+  clearTimeout(call.silence); clearTimeout(call.pause); clearTimeout(call.cap);
+  call.listening = false; call.buf = '';
+  if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch { /* ignore */ } }
+  voiceRec.pause();
+}
+
+function listen(lang) {
+  stopListening();
+  if (!call.id) return;
   if (en()) lang = 'en-IN';   // English speakers: always Indian English recognition
-  call.lang = lang;
-  call.barged = false;
-  if (!SR || call.srBlocked) { if (!during) setMic(t('micTypeBelow')); return; }
-  const r = new SR(); call.rec = r;
-  r.lang = lang; r.interimResults = true; r.maxAlternatives = 1; r.continuous = longStep();
+  call.lang = lang; call.listening = true; call.buf = ''; call.started = false; call.restarts = 0;
+  voiceRec.resume();
+  call.silence = setTimeout(() => { stopListening(); call.sending = true; turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })); }, NO_ANSWER_MS);
+  if (!SR || call.srBlocked) { setMic(t('micTypeBelow')); return; }
+  setMic(t(voiceRec.on() ? 'micRecording' : 'micListening'), true);
+  startRecognizer();
+}
+
+function startRecognizer() {
+  const r = new SR(); call.rec = r; r.text = '';
+  r.lang = call.lang; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
   r.onresult = ev => {
-    if (call.rec !== r) return;   // a listener that was already stopped can still deliver one late result: ignore it
-    const res = ev.results[ev.results.length - 1], t = res[0].transcript;
-    // just after Saathi stops, the speaker's last words can still reach the mic
-    // (strict here: a quick real answer like "हाँ मैंने दवाई ली" reuses Saathi's words and must not be dropped)
-    if (!during && Date.now() - (call.spokeAt || 0) < 2500 && wordsOf(t).length >= 4 && wordsOf(t).every(x => wordsOf(`${call.lastLine?.latin} ${call.lastLine?.deva} ${call.lastLine?.en}`).includes(x))) return;
-    if (during && !call.barged) {
-      if (!res.isFinal) return;                        // half-heard words ("नमस्ते र") can't be judged yet: wait for the phrase
-      if (isEcho(t, during, call.prevLine)) return;   // only Saathi's own voice coming back
-      call.barged = true; stopSpeaking();          // the elder is talking: Saathi stops and listens
-      setMic(window.t('micListening'), true);
+    if (call.rec !== r || !call.listening) return;
+    r.text = [...ev.results].map(x => x[0].transcript).join(' ').trim();
+    const text = heardText();
+    if (!text) return;
+    if (!call.started) {   // the elder started talking: no "can you hear me?", and a cap on the answer's length
+      call.started = true; clearTimeout(call.silence);
+      call.cap = setTimeout(finishAnswer, MAX_ANSWER_MS);
     }
-    if (!longStep()) {
-      $('#heard').textContent = t + (res.isFinal ? '' : ' …');
-      if (res.isFinal) send(t, true);
-      return;
-    }
-    // a message: collect every piece, send once they've been quiet for a moment
-    clearTimeout(call.silence); call.listenUntil = Date.now() + 60000;
-    let fin = '', interim = '';
-    for (let i = ev.resultIndex; i < ev.results.length; i++) {
-      if (ev.results[i].isFinal) fin += ' ' + ev.results[i][0].transcript; else interim += ' ' + ev.results[i][0].transcript;
-    }
-    call.buf = `${call.buf || ''} ${fin}`.trim();
-    const all = `${call.buf} ${interim}`.trim();
-    $('#heard').textContent = all + ' …';
+    $('#heard').textContent = text + ' …';
     clearTimeout(call.pause);
-    call.pause = setTimeout(() => send(all, true), interim.trim() ? 3000 : 2000);
+    const settled = ev.results[ev.results.length - 1].isFinal;
+    call.pause = setTimeout(finishAnswer, settled ? quietMs() : quietMs() + 1200);
   };
   r.onerror = ev => {
     if (call.rec !== r) return;
     if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(ev.error)) {
-      call.srBlocked = true; clearTimeout(call.silence);
+      call.srBlocked = true;
       setMic(t(ev.error === 'network' ? 'micNoNet' : 'micBlocked'));
     }
   };
   r.onend = () => {
     if (call.rec !== r) return;
     call.rec = null;
-    if (during && call.barged && !call.sending) listen(lang, null, longStep() && !!call.buf);   // they stopped mid-way: keep listening
-    // Chrome turns the mic off after a few quiet seconds: turn it back on until the "can you hear me?" check
-    else if (!during && !call.sending && !call.srBlocked && call.id && Date.now() < call.listenUntil - 1000) listen(lang, null, true);
-    else if (!during) setMic(t('micTapOrType'));
+    call.buf = `${call.buf} ${r.text}`.trim();   // keep what this piece heard
+    // still this elder's turn: listen on (Chrome stops by itself), but never spin if the mic keeps failing
+    if (call.listening && !call.srBlocked && ++call.restarts < 40) startRecognizer();
+    else if (call.listening && !call.started && !call.srBlocked) setMic(t('micTapOrType'));
   };
-  try { r.start(); if (!during) setMic(t('micListening'), true); } catch (e) { if (!during) setMic(t('micTapOrType')); }
-  if (during || again) return;   // no "can you hear me?" timer while Saathi is still talking (or already running)
-  if (call.kind === 'help' && call.step === 'help' && ME?.consent.record) startClip();
-  // nobody spoke for a while: ask "can you hear me?" (twice ends the call)
-  call.listenUntil = Date.now() + 12000;
-  call.silence = setTimeout(() => { stopListening(); turn(api(`/api/calls/${call.id}/silence`, { method: 'POST' })); }, 12000);
+  try { r.start(); } catch { setMic(t('micTapOrType')); }
+}
+
+const heardText = () => `${call.buf} ${call.rec?.text || ''}`.trim();
+
+function finishAnswer() {
+  const text = heardText();
+  if (!text || !call.listening) return;
+  // after Saathi's line the room can still echo it for a moment: 4+ words that are ALL Saathi's own are that echo
+  const said = new Set(wordsOf(`${call.lastLine?.latin} ${call.lastLine?.deva} ${call.lastLine?.en}`)), w = wordsOf(text);
+  if (w.length >= 4 && w.every(x => said.has(x))) {
+    call.buf = ''; if (call.rec) call.rec.text = '';
+    try { call.rec?.abort(); } catch { /* restarts in onend */ }
+    $('#heard').textContent = '';
+    return;
+  }
+  send(text, true);
 }
 
 async function send(text, spoken = false) {
   text = text.trim();
   if (!text || call.sending || !call.id) return;
-  if (call.step === 'help') endClip(spoken); // keep the voice only if the message was spoken, not typed
-  call.sending = true; stopListening(); call.seq++; stopSpeaking();
+  if (spoken) call.voiceUsed = true;
+  call.sending = true; call.seq++; stopListening(); stopSpeaking();
   $('#heard').textContent = text; setMic('…');
   await turn(api(`/api/calls/${call.id}/reply`, { method: 'POST', body: { text } }));
 }
 
 async function turn(promise) {
   let res;
-  try { res = await promise; } catch (e) { setMic(e.message); return; }
-  finally { call.sending = false; } // free as soon as the server answered: the elder may answer while Saathi is still speaking
-  const seq = ++call.seq; // a newer turn (e.g. the elder typed while Saathi spoke) takes over from this one
-  call.id = res.id; call.step = res.step;
+  try { res = await promise; } catch (e) { call.sending = false; setMic(e.message); return; }
+  call.sending = false;
+  const seq = ++call.seq;   // tapping the mic, typing or ending the call moves seq on, and this turn stops
+  call.id = res.id; call.step = res.step; call.lastLine = res.say;
   $('#asked').textContent = showText(res.say);
   $('#heard').textContent = '';
   setMic(t('micSpeaking'));
-  if (res.done) { await speak(res.say); return callDone(res.summary, res.id); }
-  // listen while speaking (not for the help message itself when the voice is recorded: the clip must be only the elder)
-  const bargeIn = !(call.step === 'help' && ME?.consent.record);
-  if (bargeIn) { listen(res.listen, res.say); setMic(t('micSpeakingBarge')); }
-  call.prevLine = call.lastLine; call.lastLine = res.say;
-  await speak(res.say);
-  call.spokeAt = Date.now();
+  await speak(res.say);                       // 1. Saathi's whole line, mic off
+  if (seq !== call.seq) return;
+  if (res.done) return callDone(res.summary, res.id);
+  await new Promise(ok => setTimeout(ok, 350));   // let the last sound fade before the mic opens
   if (seq !== call.seq || !call.id) return;
-  if (call.barged) return;            // the elder already started answering
-  listen(res.listen);
+  listen(res.listen);                         // 2. the elder's turn
 }
 
 async function startCall(kind) {
@@ -979,26 +970,29 @@ async function startCall(kind) {
   call.t0 = Date.now(); call.srBlocked = false; call.sending = false;
   clearInterval(call.timer);
   call.timer = setInterval(() => { const s = Math.floor((Date.now() - call.t0) / 1000); const t = $('#timer'); if (t) t.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
-  $('#speak').onclick = () => { stopSpeaking(); call.srBlocked = false; listen(call.lang || 'hi-IN'); };
+  // the mic button: interrupt Saathi, or try the mic again
+  $('#speak').onclick = () => { call.seq++; stopSpeaking(); call.srBlocked = false; listen(call.lang || 'hi-IN'); };
   $('#speak').hidden = !SR;
-  $('#typedText').oninput = () => clearTimeout(call.silence); // typing is an answer in progress, not silence
+  $('#typedText').oninput = () => { clearTimeout(call.silence); clearTimeout(call.pause); }; // typing is an answer in progress
   $('#typed').onsubmit = ev => { ev.preventDefault(); const v = $('#typedText').value; $('#typedText').value = ''; send(v); };
   $('#endCall').onclick = async () => {
-    stopListening(); stopSpeaking(); call.seq++; endClip(false);
-    if (!call.id) { busy = false; return route(); }
-    const res = await api(`/api/calls/${call.id}/end`, { method: 'POST' }).catch(() => null);
-    callDone(res?.summary);
+    stopListening(); stopSpeaking(); call.seq++;
+    const id = call.id;
+    if (!id) { voiceRec.stop(false); busy = false; return route(); }
+    const res = await api(`/api/calls/${id}/end`, { method: 'POST' }).catch(() => null);
+    callDone(res?.summary, id);
   };
-  call.id = null; call.kind = kind; call.step = null; endClip(false);
+  call.id = null; call.kind = kind; call.step = null; call.voiceUsed = false; call.lastLine = null;
+  voiceRec.start();   // the elder's answers only: paused while Saathi speaks
   try { await turn(api('/api/calls', { method: 'POST', body: { kind } })); }
   catch (e) { toast(e.message); busy = false; route(); }
 }
 
 function callDone(s, callId) {
   stopListening(); clearInterval(call.timer); call.id = null;
-  if (s?.kind === 'help' && s.status === 'help' && callId) {
-    uploadVoice(callId).then(ok => { if (ok && $('#doneText')) $('#doneText').textContent += t('dVoiceSent'); });
-  } else endClip(false);
+  const keep = !!callId && call.voiceUsed && (s?.status === 'help' || (s?.kind === 'checkin' && ['answered', 'ended_early'].includes(s.status)));
+  voiceRec.stop(keep).then(b => b && uploadVoice(callId, b))
+    .then(ok => { if (ok && $('#doneText')) $('#doneText').textContent += t('dVoiceSent'); });
   show('t-done');
   const reading = r => r.type === 'bp' ? `BP ${r.s}/${r.d}` : `${t('sugar')} ${r.v}`;
   if (!s) { $('#doneTitle').textContent = t('dCallEnded'); $('#doneCard').hidden = true; }
@@ -1047,45 +1041,42 @@ async function imOk(btn) {
   busy = false; route();
 }
 
-// ---------- the elder's voice for a help message ----------
-// Recorded only while the elder speaks the message (step "help"), only with "Record my voice" on,
-// and kept only if the message was spoken. Typed messages send no audio.
-const clip = { rec: null, blob: null, ready: Promise.resolve(), seq: 0 };
-async function startClip() {
-  endClip(false);
-  const my = ++clip.seq;
-  if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return; // plain http on a phone: text only
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
-  if (my !== clip.seq) { stream.getTracks().forEach(t => t.stop()); return; } // the elder already answered
-  const r = new MediaRecorder(stream), chunks = [];
-  r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  r.chunks = chunks;
-  clip.rec = r;
-  r.start();
-  setMic(t('micRecording'), true);
-}
-function endClip(keep) {
-  clip.seq++;
-  const r = clip.rec; clip.rec = null;
-  if (!keep) clip.blob = null;
-  if (!r) return;
-  clip.ready = new Promise(done => {
-    r.onstop = () => {
-      if (keep) clip.blob = new Blob(r.chunks, { type: r.mimeType || 'audio/webm' });
-      r.stream.getTracks().forEach(t => t.stop());
-      done();
-    };
-  });
-  try { r.stop(); } catch { r.stream.getTracks().forEach(t => t.stop()); }
-}
-async function uploadVoice(callId) {
-  await clip.ready;
-  const b = clip.blob; clip.blob = null;
+// ---------- the elder's voice, for the family ----------
+// With "Record my voice" on, the mic is recorded during the elder's turns only (paused while Saathi speaks),
+// so the family hears the elder's own answers and messages. Kept only if something was spoken, not typed.
+const voiceRec = {
+  r: null, gen: 0,
+  on() { return !!this.r; },
+  async start() {
+    await this.stop(false);
+    const my = ++this.gen;
+    if (!ME?.consent?.record || !window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return; // plain http on a phone: text only
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
+    if (my !== this.gen) { stream.getTracks().forEach(x => x.stop()); return; }   // the call already ended
+    const r = new MediaRecorder(stream); r.chunks = [];
+    r.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
+    this.r = r;
+    r.start(1000);
+    if (!call.listening) r.pause();
+  },
+  pause() { if (this.r?.state === 'recording') this.r.pause(); },
+  resume() { if (this.r?.state === 'paused') this.r.resume(); },
+  stop(keep) {
+    this.gen++;
+    const r = this.r; this.r = null;
+    if (!r) return Promise.resolve(null);
+    return new Promise(done => {
+      r.onstop = () => { r.stream.getTracks().forEach(x => x.stop()); done(keep ? new Blob(r.chunks, { type: r.mimeType || 'audio/webm' }) : null); };
+      try { r.stop(); } catch { r.stream.getTracks().forEach(x => x.stop()); done(null); }
+    });
+  },
+};
+async function uploadVoice(callId, b) {
   if (!b || b.size < 1000) return false; // nothing useful was recorded
   const res = await fetch(`/api/calls/${callId}/voice`, {
     method: 'POST', body: b,
-    headers: { 'Content-Type': b.type || 'audio/webm', Authorization: 'Bearer ' + store.token('elder') },
+    headers: { 'Content-Type': (b.type || 'audio/webm').split(';')[0], Authorization: 'Bearer ' + store.token('elder') },
   }).catch(() => null);
   return !!res?.ok;
 }

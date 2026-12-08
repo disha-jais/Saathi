@@ -350,7 +350,10 @@ def test_voice_rules(pair):
     assert put_voice(E, r["id"], data=b"0" * (main.VOICE_MAX + 1)).status_code == 413
     assert put_voice(F, r["id"]).status_code == 403                       # only the elder's phone
     chk = talk(E, "checkin", "theek", "haan", "nahi", "nahi")
-    assert put_voice(E, chk["id"]).status_code == 409                     # check-ins are never recorded
+    assert put_voice(E, chk["id"]).status_code == 200                     # a finished check-in: the elder's answers
+    assert c.get("/api/calls", headers=F).json()["calls"][0]["has_voice"]
+    live = c.post("/api/calls", json=dict(kind="checkin"), headers=E).json()
+    assert put_voice(E, live["id"]).status_code == 409                    # not while the call is still going
     unsent = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
     assert put_voice(E, unsent["id"]).status_code == 409                  # nothing was sent
 

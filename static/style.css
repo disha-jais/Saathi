@@ -295,3 +295,5 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .guide .dots i { width: 10px; height: 10px; border-radius: 50%; background: #d8cdb5; }
 .guide .dots i.on { background: #23392f; width: 24px; border-radius: 5px; }
 .guide .row { width: 100%; }
+
+.saidend { margin: .5rem 0; }
