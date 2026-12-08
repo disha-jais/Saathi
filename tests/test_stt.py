@@ -71,3 +71,11 @@ def test_hear_uses_the_service_text(pair, monkeypatch):
     assert c.post(f"/api/calls/{call['id']}/hear", content=WAV, headers={**E, "Content-Type": "audio/webm"}).status_code == 415
     assert c.post(f"/api/calls/{call['id']}/hear", content=WAV, headers={**F, "Content-Type": "audio/wav"}).status_code == 403
     assert c.post("/api/calls/999999/hear", content=WAV, headers=h).status_code == 404
+
+
+def test_words_in_other_scripts_are_dropped():
+    assert stt.clean("हाँ मैं के ना知道 क्या बात है।") == "हाँ मैं के क्या बात है।"
+    assert stt.clean("call बंद कर दे।") == "call बंद कर दे।"
+    assert stt.clean("BP 140/90, शुगर 110 ₹") == "BP 140/90, शुगर 110 ₹"
+    assert stt.clean("知道 你好 हाँ") is None          # mostly wrong: use the browser's text
+    assert stt.clean("   ") is None

@@ -42,6 +42,11 @@ CLOSE_WORDS = {'band', 'kar', 'karo', 'kardo', 'kijiye', 'dijiye', 'do', 'call',
                'thanks', 'thank', 'बंद', 'कर', 'करो', 'कीजिए', 'दो', 'कॉल', 'सकते', 'सकती', 'हो', 'ठीक', 'खत्म', 'ख़त्म', 'अभी', 'अब',
                'आज', 'के', 'लिए', 'धन्यवाद', 'शुक्रिया'}
 NOTHING = {'nahi', 'nahin', 'nhi', 'nai', 'no', 'kuch', 'bas', 'nothing', 'never', 'mind', 'नहीं', 'नही', 'कुछ', 'बस'}
+# The elder clearly wants to stop: "call band kar do", "बंद कर दीजिए", "phone rakh do", "bye", "bas itna hi".
+# Checked first at the end of the call, so no wording ("मैंने बोला call बंद कर दे") is ever saved as a message.
+END = re.compile(r'(band|khatam|khatm|end|cut)\s*(kar|kardo|karo|kijiye|ho)|\b(bye|goodbye|alvida)\b|phone\s*rakh|'
+                 r'bas\s*(itna\s*hi|ho\s*gaya)\b|\b(end|hang up|stop)\s*(the\s*)?call\b|that\'?s all|nothing else|'
+                 r'(बंद|ख़त्म|खत्म|काट)\s*(कर|करो|करें|हो)|(फोन|फ़ोन)\s*रख|अलविदा|(?<![ऀ-ॿ])बाय(?![ऀ-ॿ])|बस\s*(इतना\s*ही|हो\s*गया)')
 MAX_EXTRA = 5   # messages at the end of a call before Saathi says goodbye on its own
 FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi', 'ok', 'okay', 'saathi', 'sathi', 'हाँ', 'हां', 'जी', 'नमस्ते', 'साथी'}
 
@@ -378,6 +383,10 @@ def reply(st, text):
     if step in ('more', 'more_say'):
         # 'more': "anything else, or shall I end the call?"  'more_say': they said yes, now the message itself
         concern = urgent or bool(UNWELL.search(t)) or has_any(t, ATTN)
+        if END.search(t):   # "call band kar do": always end (a worry said with it is still kept)
+            if concern:
+                st['symptoms'].append(raw); raise_level(st, 'attention')
+            return finish(st, line)
         content = [w for w in words(t) if w not in WANT_TO_SAY and w not in FILL and w not in NOTHING and w not in CLOSE_WORDS]
         if not concern and not content:
             if CLOSE.search(t) and not WANT.search(t):

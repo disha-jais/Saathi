@@ -14,6 +14,7 @@ medicine names) as hints. Numbers (BP, sugar) keep the browser's text: it writes
 import base64
 import logging
 import os
+import re
 
 import httpx
 
@@ -95,5 +96,21 @@ async def transcribe(wav: bytes, lang: str, words: list[str]):
     if r.status_code != 200:
         log.warning("%s speech-to-text said %s: %s", p, r.status_code, r.text[:200])
         return None
-    text = (r.json().get("text") or "").strip()
-    return text or None
+    return clean((r.json().get("text") or "").strip())
+
+
+# Hindi, English, digits and punctuation are all an elder's answer can be. The services sometimes invent a word
+# in another script ("हाँ मैं के ना知道 क्या बात है"): drop such words, and if many are wrong, don't trust it at all.
+ALIEN = re.compile(r"[^\u0900-\u097F\u0020-\u007E\u00A0-\u00FF\u2010-\u206F\u20B9]")
+
+
+def clean(text):
+    words = text.split()
+    if not words:
+        return None
+    good = [w for w in words if not ALIEN.search(w)]
+    if len(good) < len(words):
+        log.warning("speech-to-text gave %d word(s) in another script", len(words) - len(good))
+        if len(good) < 0.7 * len(words):
+            return None   # mostly wrong: the browser's text is used instead
+    return " ".join(good) or None

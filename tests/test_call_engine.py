@@ -241,3 +241,22 @@ def test_polite_close_ends_the_call():
 def test_namaste_is_not_fine():
     st, lines = run('checkin', 'नमस्ते रमेश जी')
     assert st['feel'] is None and lines[-1] == 'Thoda aur bataiye, aap kaisa mehsoos kar rahe hain?'
+
+
+def test_clear_goodbye_always_ends_the_call():
+    for bye in ['call बंद कर दे।', 'मैंने बोला call बंद कर दीजिए।', 'call band kar do', 'बस इतना ही', 'फोन रख दो',
+                'bye', 'please end the call', 'कॉल खत्म करो', 'haan bas ho gaya']:
+        for extra in ([], ['haan']):   # at "anything else?" and after "boliye"
+            st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', *extra, bye)
+            assert st['done'] and st['status'] == 'answered', (bye, extra)
+            assert not any('Said at the end' in n for n in st['notes']), bye
+
+
+def test_goodbye_with_a_worry_keeps_the_worry():
+    st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'sar mein dard hai, call band kar do')
+    assert st['done'] and st['level'] == 'attention' and 'sar mein dard hai, call band kar do' in st['symptoms']
+
+
+def test_message_without_goodbye_is_still_kept():
+    st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'आज सर में दर्द था और बस यही बोलना था कि okay था सब')
+    assert not st['done']
