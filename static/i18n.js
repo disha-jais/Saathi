@@ -49,7 +49,7 @@ const T = {
   wFamily: ['👨‍👩‍👧 Saathi mere parivaar ke liye hai', '👨‍👩‍👧 साथी मेरे परिवार के लिए है', '👨‍👩‍👧 Saathi is for my family'],
   wFamilySub: ['Apne maa-baap ya buzurgon ki khairiyat se jude rehne ke liye.', 'अपने माता-पिता या बुज़ुर्गों की खैरियत से जुड़े रहने के लिए।', 'Stay connected to how my parents or elders are doing.'],
   wDemo: ['▶ Demo dekhiye', '▶ डेमो देखिए', '▶ Explore the demo'],
-  hello: ['🙏 Namaste {first} ji', '🙏 नमस्ते {first} जी', "🙏 Namaste {first} ji"],
+  hello: ['Namaste\n{first} ji', 'नमस्ते\n{first} जी', "Namaste\n{first} ji"],
   daily: ['Saathi har din {time} aapko call karega.', 'साथी हर दिन {time} आपको कॉल करेगा।', "Saathi will call you every day at {time}."],
   waiting: ['Saathi aaj {time} call karega.', 'साथी आज {time} कॉल करेगा।', "Saathi will call you today at {time}."],
   retrying: ['Saathi {time} phir call karega.', 'साथी {time} फिर कॉल करेगा।', "Saathi will call again at {time}."],

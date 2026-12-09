@@ -192,7 +192,7 @@ async function elderHome(e) {
   if (store.role !== 'elder' || busy) return;
   if (kp()) return e.today?.state === 'ringing' ? ring(e.today) : kpIdle(e);
   show('t-elder');
-  $('#hello').textContent = t('hello', { first: e.first_name });
+  $('#hello').innerHTML = `<span class="wave" aria-hidden="true">🙏</span><span>${esc(t('hello', { first: e.first_name }))}</span>`;
   $('#startCall').textContent = t('startCall');
   $('#startCall').onclick = () => startCall('checkin');
   $('#helpCall').onclick = () => startCall('help');

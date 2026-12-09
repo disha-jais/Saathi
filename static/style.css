@@ -57,7 +57,7 @@ input[aria-invalid=true] { border-color: var(--red); }
 .card { background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 18px 20px; margin: 0 0 16px; }
 .card p { margin: 0; }
 .card.off { border-color: var(--amber); background: #FBEBD3; }
-.hello { font-size: 2.1rem; }
+.hello { font-size: 2.1rem; white-space: pre-line; display: flex; gap: .3em; }   /* 🙏 then Namaste, with the name lined up under it */
 .code-card .code { font-family: ui-monospace, Menlo, monospace; font-size: 2.4rem; font-weight: 700; letter-spacing: .18em; color: var(--ink); text-align: center; margin: 14px 0 6px; }
 .codein { font-family: ui-monospace, Menlo, monospace; letter-spacing: .2em; text-transform: uppercase; font-size: 1.5rem !important; }
 .people { list-style: none; padding: 0; margin: 10px 0 0; }
