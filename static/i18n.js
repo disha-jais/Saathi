@@ -32,7 +32,7 @@ const T = {
   // welcome ("who are you?"), before anyone has set up: uses the language picked right there
   wAbout: ['Buzurgon aur unke parivaar ke liye, awaaz se chalne wala roz ka saathi.', 'बुज़ुर्गों और उनके परिवार के लिए, आवाज़ से चलने वाला रोज़ का साथी।', 'A voice-first daily wellbeing companion for elders and their families.'],
   wWho: ['Namaste! Aap Saathi kaise istemaal karna chahenge?', 'नमस्ते! आप साथी का इस्तेमाल कैसे करना चाहेंगे?', 'Namaste! How would you like to use Saathi?'],
-  gGuide: ['📖 Step-by-step guide dekhein', '📖 कदम-दर-कदम गाइड देखें', '📖 See the step-by-step guide'],
+  gGuide: ['📖 Saathi kaise kaam karta hai', '📖 साथी कैसे काम करता है', '📖 How it works'],
   pTitle: ['🔒 Aapki privacy zaroori hai', '🔒 आपकी प्राइवेसी ज़रूरी है', '🔒 Your privacy matters'],
   pBody: ['Aapki baatein aur jaankari parivaar ke saath sirf aapki ijaazat aur sharing settings ke hisaab se share hoti hain.', 'आपकी बातें और जानकारी परिवार के साथ सिर्फ़ आपकी इजाज़त और शेयरिंग सेटिंग के हिसाब से शेयर होती हैं।', 'Your conversations and wellbeing updates are shared with family according to your consent and sharing preferences.'],
   lPrivacy: ['Privacy Policy', 'प्राइवेसी पॉलिसी', 'Privacy Policy'],
@@ -48,7 +48,7 @@ const T = {
   wElderSub: ['Mujhe roz ek wellbeing call milegi, jismein main apna haal bata sakoon.', 'मुझे रोज़ एक कॉल मिलेगी, जिसमें मैं अपना हाल बता सकूँ।', "I'll get a daily wellbeing call where I can share how I'm doing."],
   wFamily: ['👨‍👩‍👧 Saathi mere parivaar ke liye hai', '👨‍👩‍👧 साथी मेरे परिवार के लिए है', '👨‍👩‍👧 Saathi is for my family'],
   wFamilySub: ['Apne maa-baap ya buzurgon ki khairiyat se jude rehne ke liye.', 'अपने माता-पिता या बुज़ुर्गों की खैरियत से जुड़े रहने के लिए।', 'Stay connected to how my parents or elders are doing.'],
-  wDemo: ['▶ Ek namoona parivaar ke saath demo dekhein', '▶ एक नमूना परिवार के साथ डेमो देखें', '▶ Try a demo with a sample family'],
+  wDemo: ['▶ Demo dekhiye', '▶ डेमो देखिए', '▶ Explore the demo'],
   hello: ['Namaste {first} ji 🙏', 'नमस्ते {first} जी 🙏', "Namaste {first} ji 🙏"],
   daily: ['Saathi har din {time} aapko call karega.', 'साथी हर दिन {time} आपको कॉल करेगा।', "Saathi will call you every day at {time}."],
   waiting: ['Saathi aaj {time} call karega.', 'साथी आज {time} कॉल करेगा।', "Saathi will call you today at {time}."],
