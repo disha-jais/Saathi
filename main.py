@@ -208,6 +208,7 @@ def db():
 # Columns added after the first version: add them to an existing saathi.db without losing data.
 MIGRATIONS = [
     ("elders", "demo", "INTEGER NOT NULL DEFAULT 0"),   # sample family from "Try a demo"
+    ("elders", "call_days", "TEXT NOT NULL DEFAULT '0123456'"),   # days Saathi calls: 0 Monday ... 6 Sunday
 ]
 
 def _push_subs_per_elder(c):
@@ -261,7 +262,7 @@ def elder_out(row, con, for_family=False):
               for r in con.execute("SELECT name, created_at FROM family WHERE elder_id = ? ORDER BY id", (row["id"],))]
     out = dict(
         name=row["name"], first_name=row["name"].split()[0], family_label=row["family_label"],
-        phone=row["phone"], call_time=row["call_time"], language=row["language"],
+        phone=row["phone"], call_time=row["call_time"], call_days=row["call_days"], language=row["language"],
         consent=dict(calls=bool(row["consent_calls"]), share=bool(row["consent_share"]), record=bool(row["consent_record"])),
         family=family, demo=bool(row["demo"]), contacts=contacts_out(con, row["id"]),
     )
@@ -458,11 +459,24 @@ def push_unsubscribe(body: PushOffIn, me=Depends(whoami)):
 
 
 # ---------- elder setup ----------
+ALL_DAYS = "0123456"   # Monday ... Sunday, as Python's weekday()
+
+
+def is_call_day(e, day):
+    return str(day.weekday()) in (e["call_days"] or ALL_DAYS)
+
+
+def next_call_day(e, day):
+    """The first call day after this one."""
+    return next(day + timedelta(days=k) for k in range(1, 8) if is_call_day(e, day + timedelta(days=k)))
+
+
 class ElderIn(BaseModel):
     name: str = Field(min_length=2, max_length=60)
     family_label: str = Field(min_length=1, max_length=20)
     phone: str
     call_time: str
+    call_days: str = ALL_DAYS   # every day, or some: "024" is Monday, Wednesday, Friday
     language: str
     consent_calls: bool = True
     consent_share: bool = True
@@ -495,6 +509,14 @@ class ElderIn(BaseModel):
             raise ValueError("Choose a call time")
         return v
 
+    @field_validator("call_days")
+    @classmethod
+    def days(cls, v):
+        v = "".join(sorted(set(ch for ch in v if ch in ALL_DAYS)))
+        if not v:
+            raise ValueError("Choose at least one day")
+        return v
+
     @field_validator("language")
     @classmethod
     def lang(cls, v):
@@ -506,6 +528,7 @@ class ElderIn(BaseModel):
 class ElderPatch(BaseModel):
     family_label: str | None = None
     call_time: str | None = None
+    call_days: str | None = None
     language: str | None = None
     consent_calls: bool | None = None
     consent_share: bool | None = None
@@ -517,10 +540,10 @@ def create_elder(body: ElderIn):
     with db() as con:
         token = secrets.token_urlsafe(24)
         cur = con.execute(
-            """INSERT INTO elders (token, name, family_label, phone, call_time, language,
+            """INSERT INTO elders (token, name, family_label, phone, call_time, call_days, language,
                consent_calls, consent_share, consent_record, link_code, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-            (token, body.name, body.family_label, body.phone, body.call_time, body.language,
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (token, body.name, body.family_label, body.phone, body.call_time, body.call_days, body.language,
              int(body.consent_calls), int(body.consent_share), int(body.consent_record), new_code(con), now()))
         row = con.execute("SELECT * FROM elders WHERE id = ?", (cur.lastrowid,)).fetchone()
         return dict(token=token, role="elder", elder=elder_out(row, con))
@@ -836,6 +859,9 @@ def today_status(con, e, at=None):
         state = "missed" if row["status"] == "missed" else "done"
     elif not e["consent_calls"]:
         state = "off"
+    elif not is_call_day(e, day) and not tries:
+        # not one of the chosen days: no call, no retries, nothing missed
+        state, out["next_at"] = "rest", iso(at_time(next_call_day(e, day), e["call_time"]))
     elif last and last["outcome"] == "ringing":
         state = "ringing"
     elif len(tries) >= TRIES:

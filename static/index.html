@@ -112,7 +112,13 @@
       <fieldset data-step="3" hidden>
         <legend>When should Saathi call?<span class="hi">साथी कब कॉल करे?</span></legend>
         <label>Phone number<input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="98765 43210" required></label>
-        <label>Daily call time<input name="call_time" type="time" value="09:00" required></label>
+        <label>Call time<input name="call_time" type="time" value="09:00" required></label>
+        <span class="label">Which days? <span class="hi-inline" lang="hi">किन दिनों?</span></span>
+        <div class="chips" role="radiogroup">
+          <label class="chip"><input type="radio" name="day_mode" value="all" checked> Every day</label>
+          <label class="chip"><input type="radio" name="day_mode" value="some"> Selected days</label>
+        </div>
+        <div class="chips days" id="dayChips" role="group" aria-label="Call days" hidden></div>
         <span class="label">Language</span>
         <div class="chips" role="radiogroup">
           <label class="chip"><input type="radio" name="language" value="hindi" checked> हिन्दी Hindi</label>

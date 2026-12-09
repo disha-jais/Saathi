@@ -562,3 +562,19 @@ def test_names_start_with_a_capital():
     r = c.post("/api/elders", json=dict(name="ramesh kumar", family_label="papa", phone="9876543219",
                                         call_time="09:00", language="hinglish")).json()
     assert r["elder"]["name"] == "Ramesh Kumar" and r["elder"]["first_name"] == "Ramesh" and r["elder"]["family_label"] == "Papa"
+
+
+def test_calls_only_on_chosen_days(pair, monkeypatch):
+    E, _ = pair
+    assert c.get("/api/me", headers=E).json()["elder"]["call_days"] == "0123456"   # every day unless chosen
+    monday = datetime(*DAY).weekday()
+    other = str((monday + 2) % 7)
+    r = c.patch("/api/elders/me", json=dict(call_days=other + "x" + other), headers=E)
+    assert r.status_code == 200 and r.json()["elder"]["call_days"] == other   # cleaned: digits 0-6, once each
+    assert c.patch("/api/elders/me", json=dict(call_days=""), headers=E).status_code == 422
+    assert ticks(E, at(9, 0)) == [] and ticks(E, at(11, 0)) == []             # not a call day: no ring, nothing missed
+    monkeypatch.setattr(main, "ist_now", lambda: at(9, 30))
+    t = today(E)
+    assert t["state"] == "rest" and t["next_at"] == main.iso(main.at_time(main.date(*DAY) + main.timedelta(days=2), "09:00"))
+    c.patch("/api/elders/me", json=dict(call_days=str(monday)), headers=E)
+    assert ticks(E, at(9, 0)) == ["ring"]

@@ -51,6 +51,8 @@ const T = {
   wDemo: ['▶ Demo dekhiye', '▶ डेमो देखिए', '▶ Explore the demo'],
   hello: ['Namaste\n{first} ji', 'नमस्ते\n{first} जी', "Namaste\n{first} ji"],
   daily: ['Saathi har din {time} aapko call karega.', 'साथी हर दिन {time} आपको कॉल करेगा।', "Saathi will call you every day at {time}."],
+  someDays: ['Saathi {days} ko {time} aapko call karega.', 'साथी {days} को {time} आपको कॉल करेगा।', "Saathi will call you on {days} at {time}."],
+  rest: ['Aaj call ka din nahi hai. Agli call {day} ko {time}.', 'आज कॉल का दिन नहीं है। अगली कॉल {day} को {time}।', "No call today. The next call is on {day} at {time}."],
   waiting: ['Saathi aaj {time} call karega.', 'साथी आज {time} कॉल करेगा।', "Saathi will call you today at {time}."],
   retrying: ['Saathi {time} phir call karega.', 'साथी {time} फिर कॉल करेगा।', "Saathi will call again at {time}."],
   missed: ['Aaj Saathi aapse baat nahi kar paaya. Aap khud call shuru kar sakte hain.', 'आज साथी आपसे बात नहीं कर पाया। आप ख़ुद कॉल शुरू कर सकते हैं।', "Saathi couldn't reach you today. You can start the call yourself."],
@@ -163,6 +165,7 @@ const T = {
   install: ['📲 Saathi ko phone par rakhein', '📲 साथी को फ़ोन पर रखें', "📲 Keep Saathi on your phone"],
   installIos: ['iPhone par: Share ⬆️ dabaiye, phir "Add to Home Screen".', 'iPhone पर: Share ⬆️ दबाइए, फिर "Add to Home Screen"।', "On iPhone: tap Share ⬆️, then \"Add to Home Screen\"."],
   kpWhen: ['Saathi roz {time} baje call karega.', 'साथी रोज़ {time} बजे कॉल करेगा।', 'Saathi calls every day at {time}.'],
+  kpWhenDays: ['Saathi {days} ko {time} baje call karega.', 'साथी {days} को {time} बजे कॉल करेगा।', 'Saathi calls on {days} at {time}.'],
   kpIdleHint: ['Hara button 🟢 dabaiye, Saathi abhi call karega', 'हरा बटन 🟢 दबाइए, साथी अभी कॉल करेगा', 'Press the green key 🟢 and Saathi will call you now'],
   kpRingHint: ['Call uthane ke liye hara button 🟢 dabaiye\nNahi uthana? Laal button 🔴 dabaiye', 'कॉल उठाने के लिए हरा बटन 🟢 दबाइए\nनहीं उठाना? लाल बटन 🔴 दबाइए', 'Press the green key 🟢 to pick up the call\nNot now? Press the red key 🔴'],
   kpCallHint: ['Hara: boliye · Laal: call band\n1 dabaiye: haan · 2 dabaiye: nahi', 'हरा: बोलिए · लाल: कॉल बंद\n1 दबाइए: हाँ · 2 दबाइए: नहीं', 'Green: speak · Red: end call\nPress 1: yes · Press 2: no'],
@@ -200,6 +203,12 @@ function sayTime(h, m) {
   const part = h >= 4 && h < 12 ? ['subah', 'सुबह'] : h >= 12 && h < 16 ? ['dopahar', 'दोपहर'] : h >= 16 && h < 20 ? ['shaam', 'शाम'] : ['raat', 'रात'];
   return `${part[hi()]} ${(h % 12) || 12}:${String(m).padStart(2, '0')}`;
 }
+// Call days: "0123456" is every day, 0 Monday ... 6 Sunday
+const DAY_NAMES = [['Som', 'सोम', 'Mon'], ['Mangal', 'मंगल', 'Tue'], ['Budh', 'बुध', 'Wed'], ['Guru', 'गुरु', 'Thu'],
+  ['Shukra', 'शुक्र', 'Fri'], ['Shani', 'शनि', 'Sat'], ['Ravi', 'रवि', 'Sun']];
+const everyDay = cd => !cd || cd === '0123456';
+const callDayName = i => DAY_NAMES[i][li()];
+const dayList = cd => [...cd].map(Number).map(callDayName).join(', ');
 const sayHHMM = hhmm => { const [h, m] = hhmm.split(':').map(Number); return sayTime(h, m); };
 const sayISO = iso => { const d = new Date(iso); return sayTime(d.getHours(), d.getMinutes()); };
 

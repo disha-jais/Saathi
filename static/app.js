@@ -61,6 +61,9 @@ function toast(text) {
 const time12 = hhmm => { const [h, m] = hhmm.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// "Every day" or "Mon, Wed, Fri", for the family's (English) screens
+const callDaysEn = e => everyDay(e.call_days) ? 'every day' : [...e.call_days].map(i => DAY_NAMES[i][2]).join(', ');
+
 // ---------- router ----------
 async function route() {
   const role = store.role;
@@ -125,6 +128,15 @@ async function setup() {
     chips.append(b);
   });
   other.oninput = () => label = other.value.trim();
+  // every day, or only the days picked (Mon ... Sun)
+  const dayChips = $('#dayChips'), days = new Set();
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((d, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = d; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { days.has(i) ? days.delete(i) : days.add(i); b.setAttribute('aria-pressed', String(days.has(i))); };
+    dayChips.append(b);
+  });
+  form.querySelectorAll('[name=day_mode]').forEach(r => r.onchange = () => dayChips.hidden = form.day_mode.value !== 'some');
+  const callDays = () => form.day_mode.value === 'some' ? [...days].sort().join('') : '0123456';
   form.name.oninput = () => {
     const first = form.name.value.trim().split(/\s+/)[0];
     $('#greetPreview').textContent = first ? `Saathi will greet you as "Namaste ${first} ji".` : 'Saathi will greet you by name.';
@@ -139,6 +151,7 @@ async function setup() {
       const d = form.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
       if (!/^[6-9]\d{9}$/.test(d)) return fail('Enter a 10-digit mobile number.', form.phone), false;
       if (!form.call_time.value) return fail('Choose a call time.', form.call_time), false;
+      if (!callDays()) return fail('Choose at least one day for the call.'), false;
     }
     return true;
   };
@@ -158,14 +171,14 @@ async function setup() {
     const btn = $('#next'); btn.disabled = true; btn.textContent = 'Saving...';
     try {
       const res = await api('/api/elders', { method: 'POST', role: null, body: {
-        name: form.name.value, family_label: label, phone: form.phone.value, call_time: form.call_time.value,
+        name: form.name.value, family_label: label, phone: form.phone.value, call_time: form.call_time.value, call_days: callDays(),
         language: form.language.value, consent_calls: form.consent_calls.checked,
         consent_share: form.consent_share.checked, consent_record: form.consent_record.checked } });
       store.setToken('elder', res.token);
       route();
     } catch (ex) {
       btn.disabled = false; btn.textContent = 'Finish';
-      const back = { name: 0, family_label: 1, phone: 2, call_time: 2, language: 2 }[ex.field];
+      const back = { name: 0, family_label: 1, phone: 2, call_time: 2, call_days: 2, language: 2 }[ex.field];
       if (back !== undefined) go(back);
       fail(ex.message);
     }
@@ -220,7 +233,9 @@ async function elderHome(e) {
     : td.state === 'waiting' ? t('waiting', { time: sayHHMM(e.call_time) })
     : td.state === 'retrying' ? t('retrying', { time: sayISO(td.next_at) })
     : td.state === 'missed' ? t('missed')
-    : t('daily', { time: sayHHMM(e.call_time) });
+    : td.state === 'rest' ? t('rest', { day: callDayName((new Date(td.next_at).getDay() + 6) % 7), time: sayHHMM(e.call_time) })
+    : everyDay(e.call_days) ? t('daily', { time: sayHHMM(e.call_time) })
+    : t('someDays', { days: dayList(e.call_days), time: sayHHMM(e.call_time) });
   $('#imOk').hidden = !e.consent.calls || ['answered', 'ok'].includes(today?.status);
   $('#imOk').onclick = () => imOk($('#imOk'));
   $('#code').textContent = e.link_code.replace(/(...)(...)/, '$1 $2');
@@ -539,6 +554,7 @@ async function familyHome(e, myName) {
       !e.consent.calls ? `${L} has paused daily calls.`
       : t.state === 'ringing' ? `📞 Saathi is calling ${L} now${t.tries.length > 1 ? ` (try ${t.tries.length} of ${t.max_tries})` : ''}.`
       : t.state === 'retrying' ? `${lastTry.outcome === 'declined' ? `${L} tapped "Not now"` : 'No answer'} at ${clock(lastTry.at)}. Saathi will try again at ${clock(t.next_at)} (try ${t.tries.length + 1} of ${t.max_tries}). This is common and doesn't mean something is wrong.`
+      : t.state === 'rest' ? `No call today: Saathi calls ${L} on ${callDaysEn(e)}. Next call: ${new Date(t.next_at).toLocaleDateString('en-IN', { weekday: 'long' })}, ${time12(e.call_time)}.`
       : t.state === 'late' ? `Saathi didn't call at ${time12(e.call_time)} today. ${L} can still start the call from the app.`
       : `Nothing yet today. ${L}'s call is at ${time12(e.call_time)}.`)}</p>`;
   } else if (today.status === 'ok') {
@@ -605,7 +621,7 @@ async function familyHome(e, myName) {
   renderContacts(e.contacts || [], L);
 
   $('#facts').innerHTML = [
-    ['Name', e.name], ['Daily call', e.consent.calls ? `${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
+    ['Name', e.name], ['Call', e.consent.calls ? `${callDaysEn(e)} at ${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
     ['Language', { hindi: 'Hindi', hinglish: 'Hinglish', english: 'English' }[e.language] || e.language], ['Phone', e.phone],
     ['Voice recordings', e.consent.record ? 'Allowed' : 'Off'],
     ['Family linked', e.family.map(f => f.name).join(', ')],
@@ -1412,7 +1428,8 @@ $('#devSwitch').querySelectorAll('[data-dev]').forEach(b => b.onclick = () => {
 function kpIdle(e) {
   show('t-kpidle');
   kpClock();
-  $('#kpWhen').textContent = t('kpWhen', { time: sayHHMM(e.call_time) });
+  $('#kpWhen').textContent = everyDay(e.call_days) ? t('kpWhen', { time: sayHHMM(e.call_time) })
+    : t('kpWhenDays', { days: dayList(e.call_days), time: sayHHMM(e.call_time) });
 }
 function kpClock() {
   const c = $('#kpClock'); if (!c) return;
