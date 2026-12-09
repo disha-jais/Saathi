@@ -93,6 +93,11 @@ const T = {
   note112: ['Saathi emergency service nahi hai. Emergency mein 112 par call karein.', 'साथी आपातकालीन सेवा नहीं है। आपात स्थिति में 112 पर कॉल करें।', 'Saathi is not an emergency response service. In an emergency, please call 112.'],
   switchRole: ['Role badlein', 'भूमिका बदलें', "Switch role"],
   textSize: ['Akshar ka size', 'अक्षर का आकार', "Text size"],
+  sTitle: ['Bhasha aur akshar', 'भाषा और अक्षर', 'Language and text'],
+  sLang: ['Bhasha', 'भाषा', 'Language'],
+  sBig: ['Bade akshar', 'बड़े अक्षर', 'Bigger text'],
+  sBigSub: ['Padhne mein aasaan', 'पढ़ने में आसान', 'Easier to read'],
+  sDone: ['Ho gaya', 'हो गया', 'Done'],
   // ring
   ringTitle: ['Saathi call kar raha hai…', 'साथी कॉल कर रहा है…', "Saathi is calling…"],
   ringLead: ['Aapki roz ki baat', 'आपकी रोज़ की बात', "Your daily talk"],
@@ -196,16 +201,12 @@ function sayTime(h, m) {
 const sayHHMM = hhmm => { const [h, m] = hhmm.split(':').map(Number); return sayTime(h, m); };
 const sayISO = iso => { const d = new Date(iso); return sayTime(d.getHours(), d.getMinutes()); };
 
-// Text size: A / A+ / A++. Elders start one step bigger.
+// Text size: normal or bigger (the "Bade akshar" switch). Elders start bigger. 2 is an older, biggest choice.
 const SIZES = [18, 21, 24];
 function applySize() {
   const saved = localStorage.getItem('saathi.size');
   const i = saved !== null ? +saved : (localStorage.getItem('saathi.role') === 'elder' ? 1 : 0);
   document.documentElement.style.fontSize = SIZES[i] + 'px';
-  document.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.size === i));
+  const big = document.getElementById('bigText'); if (big) big.checked = i > 0;
 }
-document.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-size]'); if (!b) return;
-  localStorage.setItem('saathi.size', b.dataset.size); applySize();
-});
 applySize();

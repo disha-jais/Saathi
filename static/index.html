@@ -34,6 +34,17 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
+<div class="sheetback" id="settingsSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle" data-t="sTitle"></h2>
+    <div id="sheetLangs">
+      <p class="label" data-t="sLang"></p>
+      <div class="langpick" role="group" aria-label="Language / भाषा"><button data-lang="english">English</button><button data-lang="hindi" lang="hi">हिन्दी</button><button data-lang="hinglish">Hinglish</button></div>
+    </div>
+    <label class="switch"><input type="checkbox" id="bigText"><span><b data-t="sBig"></b><small data-t="sBigSub"></small></span></label>
+    <button class="primary wide" id="sheetDone" data-t="sDone"></button>
+  </div>
+</div>
 <details class="demobar" id="demoBar" hidden>
   <summary>🎬 Demo</summary>
   <div class="demobtns">
@@ -51,7 +62,7 @@
 <template id="t-welcome">
   <section class="screen center">
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><g stroke="#193b36" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
-    <div class="langs" role="group" aria-label="Language / भाषा"><button data-lang="english">English</button><button data-lang="hindi" lang="hi">हिन्दी</button><button data-lang="hinglish">Hinglish</button></div>
+    <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
     <h1>Saathi</h1>
     <p class="about" data-t="wAbout"></p>
     <p class="lead" data-t="wWho"></p>
@@ -133,8 +144,7 @@
 <template id="t-elder">
   <section class="screen">
     <div class="topbar">
-      <div class="langs" role="group" aria-label="Language / भाषा"><button data-lang="english">English</button><button data-lang="hindi" lang="hi">हिन्दी</button><button data-lang="hinglish">Hinglish</button></div>
-      <div class="textsize" role="group" data-t-label="textSize" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
+      <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
     </div>
     <h1 class="hello" id="hello"></h1>
     <p class="lead" id="nextCall"></p>
@@ -292,7 +302,7 @@
 <!-- ===== Family home ===== -->
 <template id="t-family">
   <section class="screen">
-    <div class="textsize" role="group" aria-label="Text size"><button data-size="0" aria-label="Normal text">A</button><button data-size="1" aria-label="Bigger text">A+</button><button data-size="2" aria-label="Biggest text">A++</button></div>
+    <div class="topbar"><button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button></div>
     <nav class="elders" id="elderSwitch" aria-label="Whose dashboard" hidden></nav>
     <p class="eyebrow" id="famHi"></p>
     <h1 id="famTitle"></h1>

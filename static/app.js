@@ -344,16 +344,36 @@ function renderContacts(list, L) {
   };
 }
 
-// Language switch on the elder's home screen: saved to the elder's profile, so calls and notifications follow it too
+// "Aa" button: one sheet for language and text size, instead of switches on every screen
+const SHEET = $('#settingsSheet');
+function openSettings() {
+  $('#sheetLangs').hidden = store.role === 'family';   // the family's screens are in English
+  applyT(SHEET); applySize();
+  SHEET.hidden = false; $('#sheetDone').focus();
+}
+function closeSettings() {
+  if (SHEET.hidden) return;
+  SHEET.hidden = true;
+  if (store.role === 'elder' && ME && !busy) route();   // language changed: re-draw the screen in it
+  $('[data-settings]')?.focus();
+}
+document.addEventListener('click', ev => { if (ev.target.closest('[data-settings]')) openSettings(); });
+SHEET.addEventListener('click', ev => { if (ev.target === SHEET) closeSettings(); });
+$('#sheetDone').onclick = closeSettings;
+$('#bigText').onchange = ev => { localStorage.setItem('saathi.size', ev.target.checked ? '1' : '0'); applySize(); };
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !SHEET.hidden) closeSettings(); });
+
+// Language switch (in the "Aa" sheet): saved to the elder's profile, so calls and notifications follow it too
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-lang]'); if (!b) return;
   localStorage.setItem('saathi.lang', b.dataset.lang);   // also the starting choice for this phone's setup
-  if (store.role !== 'elder' || !ME) return applyT(app);  // welcome screen: just re-draw
+  const redraw = () => { applyT(app); applyT(SHEET); };
+  if (store.role !== 'elder' || !ME) return redraw();  // welcome screen: just re-draw
   const language = b.dataset.lang; if (language === ME.language) return;
   const before = ME.language;
-  ME.language = language; applyT(app);   // show it at once
-  try { await api('/api/elders/me', { method: 'PATCH', body: { language } }); route(); }
-  catch (ex) { ME.language = before; applyT(app); toast(ex.message); }
+  ME.language = language; redraw();   // show it at once
+  try { await api('/api/elders/me', { method: 'PATCH', body: { language } }); if (SHEET.hidden) route(); }
+  catch (ex) { ME.language = before; redraw(); toast(ex.message); }
 });
 
 // Medicine reminders card: the same on the elder's and the family's screen.
