@@ -198,6 +198,14 @@ async function elderHome(e) {
   $('#helpCall').onclick = () => startCall('help');
   $('#guideElder').onclick = () => guide('elder', e, route);
   $('#startCall').hidden = !e.consent.calls;
+  // a real phone call through Twilio, only when it is set up on the server
+  $('#callMyPhone').hidden = !e.phone_calls || !e.consent.calls;
+  $('#callMyPhone').onclick = async ev => {
+    const b = ev.currentTarget; b.disabled = true;
+    try { const r = await api('/api/phone/call-now', { method: 'POST' }); toast(t('phoneCalling', { phone: r.phone })); }
+    catch (ex) { toast(ex.message); }
+    setTimeout(() => b.disabled = false, 15000);   // one call at a time
+  };
   const td = e.today || {};
   const today = calls.find(c => c.kind === 'checkin' && isToday(c.started_at));
   const box = $('#todayElder');

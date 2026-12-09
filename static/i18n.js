@@ -166,6 +166,8 @@ const T = {
   kpIdleHint: ['Hara button 🟢 dabaiye, Saathi abhi call karega', 'हरा बटन 🟢 दबाइए, साथी अभी कॉल करेगा', 'Press the green key 🟢 and Saathi will call you now'],
   kpRingHint: ['Call uthane ke liye hara button 🟢 dabaiye\nNahi uthana? Laal button 🔴 dabaiye', 'कॉल उठाने के लिए हरा बटन 🟢 दबाइए\nनहीं उठाना? लाल बटन 🔴 दबाइए', 'Press the green key 🟢 to pick up the call\nNot now? Press the red key 🔴'],
   kpCallHint: ['Hara: boliye · Laal: call band\n1 dabaiye: haan · 2 dabaiye: nahi', 'हरा: बोलिए · लाल: कॉल बंद\n1 दबाइए: हाँ · 2 दबाइए: नहीं', 'Green: speak · Red: end call\nPress 1: yes · Press 2: no'],
+  phoneBtn: ['📲 Mere phone par call karo', '📲 मेरे फ़ोन पर कॉल करो', '📲 Call my phone now'],
+  phoneCalling: ['Saathi {phone} par call kar raha hai…', 'साथी {phone} पर कॉल कर रहा है…', 'Saathi is calling {phone}…'],
   kpYes: ['haan', 'हाँ', 'yes'],
   kpNo: ['nahi', 'नहीं', 'no'],
   kpDoneHint: ['Koi bhi button dabaiye', 'कोई भी बटन दबाइए', 'Press any key'],

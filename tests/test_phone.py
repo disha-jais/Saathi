@@ -98,3 +98,25 @@ def test_place_call_request(monkeypatch):
     assert asyncio.run(phone.place_call(7, "+919876500022")) == "CA9"
     assert sent["url"].endswith("/Accounts/AC_test/Calls.json") and sent["auth"] == ("AC_test", "secret-token")
     assert sent["data"]["To"] == "+919876500022" and sent["data"]["Url"] == "https://saathi.example/twilio/answer?elder=7"
+
+
+def test_call_my_phone_now(monkeypatch):
+    _, token = new_elder()
+    E = {"Authorization": "Bearer " + token}
+    assert c.post("/api/phone/call-now", headers=E).status_code == 400          # Twilio not set up
+    for k, v in CONF.items():
+        monkeypatch.setenv(k, v)
+    assert c.get("/api/me", headers=E).json()["elder"]["phone_calls"] is True
+    placed = []
+
+    async def fake_place(elder_id, number):
+        placed.append(number)
+        return "CA1"
+    monkeypatch.setattr(phone, "place_call", fake_place)
+    r = c.post("/api/phone/call-now", headers=E)
+    assert r.status_code == 200 and placed == ["+919876500022"]
+
+    async def failing(elder_id, number):
+        return None
+    monkeypatch.setattr(phone, "place_call", failing)
+    assert c.post("/api/phone/call-now", headers=E).status_code == 502

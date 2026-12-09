@@ -919,6 +919,22 @@ async def ring_phone(elder_id):
         await phone.place_call(elder_id, e["phone"])
 
 
+@app.post("/api/phone/call-now")
+async def call_my_phone(me=Depends(whoami)):
+    """Phone the elder's own number through Twilio right now, without waiting for the call time (for trying it out)."""
+    elder_only(me)
+    if not phone.enabled():
+        raise HTTPException(400, "Phone calls are not set up: the Twilio settings are missing in .env")
+    with db() as con:
+        e = con.execute("SELECT phone, consent_calls FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+    if not e["consent_calls"]:
+        raise HTTPException(403, "Daily calls are turned off in settings")
+    sid = await phone.place_call(me["elder_id"], e["phone"])
+    if not sid:
+        raise HTTPException(502, "Twilio could not place the call. The server's terminal shows why.")
+    return dict(ok=True, phone=e["phone"])
+
+
 async def scheduler_loop():
     while True:
         try:

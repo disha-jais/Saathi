@@ -368,6 +368,7 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
   .keys button:active, .keys .pressed { filter: brightness(1.35); transform: translateY(1px); }
 }
 .devswitch, .kphint { display: none; }
+.phonecall { margin-top: 10px; font-weight: 700; }
 
 /* "Aa": language and text size, in one sheet */
 .aa { display: block; margin: 0 0 6px auto; width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%;
