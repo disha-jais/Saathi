@@ -220,12 +220,22 @@ def _push_subs_per_elder(c):
         c.execute("DROP TABLE push_subs_old")
 
 
+def cap_name(v):
+    """'ramesh sharma' -> 'Ramesh Sharma' ('Mehra ji' stays). Only a word typed all in small letters changes; Hindi script is left as it is."""
+    return " ".join(w[0].upper() + w[1:] if w.islower() and w[0].isascii() and w not in ("ji", "jee") else w for w in v.split())
+
+
 with db() as c:
     c.executescript(SCHEMA)
     _push_subs_per_elder(c)
     for table, col, decl in MIGRATIONS:
         if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
             c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    # names saved before they were capitalized ("ramesh" -> "Ramesh")
+    for table, col in (("elders", "name"), ("elders", "family_label"), ("family", "name"), ("contacts", "name")):
+        for r in c.execute(f"SELECT id, {col} FROM {table}").fetchall():
+            if r[1] and cap_name(r[1]) != r[1]:
+                c.execute(f"UPDATE {table} SET {col} = ? WHERE id = ?", (cap_name(r[1]), r[0]))
     if not c.execute("SELECT 1 FROM settings WHERE key = 'vapid_pem'").fetchone():
         c.execute("INSERT INTO settings (key, value) VALUES ('vapid_pem', ?)", (push.new_vapid_pem(),))
     VAPID = push.load_key(c.execute("SELECT value FROM settings WHERE key = 'vapid_pem'").fetchone()[0])
@@ -461,7 +471,7 @@ class ElderIn(BaseModel):
     @field_validator("name", "family_label")
     @classmethod
     def strip(cls, v):
-        v = " ".join(v.split())
+        v = cap_name(v)
         if not v:
             raise ValueError("Please fill this in")
         return v
@@ -543,6 +553,14 @@ async def update_elder(body: ElderPatch, me=Depends(whoami)):
 class LinkIn(BaseModel):
     code: str
     name: str = Field(min_length=1, max_length=40)
+
+    @field_validator("name")
+    @classmethod
+    def tidy(cls, v):
+        v = cap_name(v)
+        if not v:
+            raise ValueError("Please fill this in")
+        return v
 
     @field_validator("code")
     @classmethod
@@ -1030,7 +1048,7 @@ class ContactIn(BaseModel):
     @field_validator("name", "relation")
     @classmethod
     def clean(cls, v):
-        v = " ".join(v.split())
+        v = cap_name(v)
         if not v:
             raise ValueError("Please fill this in")
         return v

@@ -554,3 +554,11 @@ def test_english_elder_gets_english_call():
     # switching language later
     assert c.patch("/api/elders/me", json=dict(language="hindi"), headers=E).json()["elder"]["language"] == "hindi"
     assert c.patch("/api/elders/me", json=dict(language="french"), headers=E).status_code == 422
+
+
+def test_names_start_with_a_capital():
+    assert main.cap_name("ramesh  sharma") == "Ramesh Sharma"
+    assert main.cap_name("McDonald") == "McDonald" and main.cap_name("रमेश") == "रमेश" and main.cap_name("mehra ji") == "Mehra ji"
+    r = c.post("/api/elders", json=dict(name="ramesh kumar", family_label="papa", phone="9876543219",
+                                        call_time="09:00", language="hinglish")).json()
+    assert r["elder"]["name"] == "Ramesh Kumar" and r["elder"]["first_name"] == "Ramesh" and r["elder"]["family_label"] == "Papa"
