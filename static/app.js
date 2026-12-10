@@ -1285,6 +1285,7 @@ window.addEventListener('appinstalled', () => { installEvent = null; toast('Saat
 
 async function notifyCard(L) {
   const card = $('#notifyCard'); if (!card) return;
+  if (navigator.userAgent.includes('SaathiApp')) return card.hidden = true;   // the iPhone app: no browser install or web push
   const elder = store.role === 'elder';
   const say = (k, en) => elder ? t(k) : en;
   $('#notifyTitle').textContent = say('notifyTitle', '🔔 Phone notifications');
