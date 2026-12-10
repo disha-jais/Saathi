@@ -102,8 +102,11 @@ const T = {
   textSize: ['Akshar ka size', 'अक्षर का आकार', "Text size"],
   sTitle: ['Bhasha aur akshar', 'भाषा और अक्षर', 'Language and text'],
   sLang: ['Bhasha', 'भाषा', 'Language'],
-  sBig: ['Bade akshar', 'बड़े अक्षर', 'Bigger text'],
-  sBigSub: ['Padhne mein aasaan', 'पढ़ने में आसान', 'Easier to read'],
+  sSize: ['Akshar ka size', 'अक्षर का आकार', 'Text size'],
+  sz0: ['Normal', 'सामान्य', 'Normal'],
+  sz1: ['Bada', 'बड़ा', 'Big'],
+  sz2: ['Aur bada', 'और बड़ा', 'Bigger'],
+  sz3: ['Sabse bada', 'सबसे बड़ा', 'Very big'],
   sDone: ['Ho gaya', 'हो गया', 'Done'],
   // ring
   ringTitle: ['Saathi call kar raha hai…', 'साथी कॉल कर रहा है…', "Saathi is calling…"],
@@ -217,12 +220,18 @@ const dayList = cd => [...cd].map(Number).map(callDayName).join(', ');
 const sayHHMM = hhmm => { const [h, m] = hhmm.split(':').map(Number); return sayTime(h, m); };
 const sayISO = iso => { const d = new Date(iso); return sayTime(d.getHours(), d.getMinutes()); };
 
-// Text size: normal or bigger (the "Bade akshar" switch). Elders start bigger. 2 is an older, biggest choice.
-const SIZES = [18, 21, 24];
-function applySize() {
-  const saved = localStorage.getItem('saathi.size');
-  const i = saved !== null ? +saved : (localStorage.getItem('saathi.role') === 'elder' ? 1 : 0);
-  document.documentElement.style.fontSize = SIZES[i] + 'px';
-  const big = document.getElementById('bigText'); if (big) big.checked = i > 0;
+// Text size: Normal, Big, Bigger, Very big. Kept apart for the elder's screens and the family dashboard,
+// so a big size picked on the elder's side doesn't make the dashboard big. The elder's side starts at Big.
+const SIZES = [18, 20, 23, 26];
+const sizeKey = () => 'saathi.size.' + (localStorage.getItem('saathi.role') || 'welcome');
+function textSize() {
+  const saved = localStorage.getItem(sizeKey());
+  return saved !== null && SIZES[+saved] ? +saved : (localStorage.getItem('saathi.role') === 'elder' ? 1 : 0);
 }
+function applySize() {
+  const i = textSize();
+  document.documentElement.style.fontSize = SIZES[i] + 'px';
+  document.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.size === i)));
+}
+function setSize(i) { localStorage.setItem(sizeKey(), String(i)); applySize(); }
 applySize();

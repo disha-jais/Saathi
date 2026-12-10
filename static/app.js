@@ -423,7 +423,7 @@ function closeSettings() {
 document.addEventListener('click', ev => { if (ev.target.closest('[data-settings]')) openSettings(); });
 SHEET.addEventListener('click', ev => { if (ev.target === SHEET) closeSettings(); });
 $('#sheetDone').onclick = closeSettings;
-$('#bigText').onchange = ev => { localStorage.setItem('saathi.size', ev.target.checked ? '1' : '0'); applySize(); };
+SHEET.addEventListener('click', ev => { const b = ev.target.closest('[data-size]'); if (b) setSize(+b.dataset.size); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !SHEET.hidden) closeSettings(); });
 
 // Language switch (in the "Aa" sheet): saved to the elder's profile, so calls and notifications follow it too

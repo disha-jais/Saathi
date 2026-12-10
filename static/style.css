@@ -392,5 +392,9 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .langpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
 .langpick button { padding: 12px 6px; font-weight: 700; }
 .langpick button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-.sheet .switch { border-top: 1px solid var(--line); }
-.sheet .switch small { color: var(--muted); }
+.sizepick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.sizepick button { display: grid; justify-items: center; align-content: end; gap: 4px; padding: 10px 4px; min-height: 76px; font-weight: 800; color: var(--ink); }
+.sizepick small { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.1; }   /* fixed px: the labels stay readable at every size */
+.sizepick .aa0 { font-size: 16px; } .sizepick .aa1 { font-size: 20px; } .sizepick .aa2 { font-size: 25px; } .sizepick .aa3 { font-size: 31px; line-height: 1; }
+.sizepick button[aria-checked=true] { background: var(--ink); border-color: var(--ink); }
+.sizepick button[aria-checked=true] span, .sizepick button[aria-checked=true] small { color: #fff; }
