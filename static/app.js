@@ -46,6 +46,12 @@ async function api(path, { method = 'GET', body, role = store.role, token } = {}
 function scrollToY(y) { const s = document.getElementById('screen'); if (s) s.scrollTop = y; window.scrollTo(0, y); }
 function scrolledY() { return document.getElementById('screen')?.scrollTop || window.scrollY; }
 
+// The Saathi name at the top: back to the start screen ("Saathi is for me / for my family"). Not during a call.
+document.addEventListener('click', ev => {
+  if (!ev.target.closest('[data-home]') || busy) return;
+  closeLive(); clearTimeout(ring.timer); famView = 'home'; store.role = null; route();
+});
+
 function show(id) {
   app.replaceChildren($('#' + id).content.cloneNode(true));
   applyT(app); applySize();

@@ -380,7 +380,8 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .aa { display: block; margin: 0 0 6px auto; width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%;
   font-weight: 800; font-size: 1.05rem; color: var(--ink); background: var(--card); }
 .topbar .aa { margin: 0 0 0 auto; }
-.brand { display: flex; align-items: center; gap: 8px; font-size: 1.2rem; font-weight: 800; color: var(--ink); }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 1.2rem; font-weight: 800; color: var(--ink);
+  border: 0; background: none; padding: 4px 8px 4px 0; min-height: 0; cursor: pointer; }
 .brand .mark { width: 38px; height: 38px; border-radius: 50%; background: #CFE7DF; display: grid; place-items: center; }
 .screen.center:has(> .aa) { position: relative; }
 .screen.center > .aa { position: absolute; top: 0; right: 0; margin: 0; }
