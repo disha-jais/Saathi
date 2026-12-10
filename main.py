@@ -709,6 +709,16 @@ async def start_call(body: CallIn, me=Depends(whoami)):
         return await begin_call(con, e, body.kind)
 
 
+def last_worry(con, e):
+    """What to follow up on: from the last check-in the elder talked in (up to 3 days back), if it had a worry."""
+    row = con.execute("SELECT state, started_at FROM calls WHERE elder_id = ? AND kind = 'checkin' "
+                      "AND status IN ('answered', 'ended_early') ORDER BY started_at DESC LIMIT 1", (e["id"],)).fetchone()
+    if not row:
+        return None
+    days_ago = (ist_now().date() - parse(row["started_at"]).astimezone(history.IST).date()).days
+    return call_engine.remember(json.loads(row["state"]), days_ago)
+
+
 async def begin_call(con, e, kind):
     """Start a call, from the app or a real phone call (phone.py)."""
     # one call at a time: an older unfinished call counts as ended early
@@ -718,7 +728,7 @@ async def begin_call(con, e, kind):
                     (json.dumps(st, ensure_ascii=False), st["status"], now(), old["id"]))
     if kind == "checkin":
         con.execute("UPDATE attempts SET outcome = 'answered' WHERE elder_id = ? AND outcome = 'ringing'", (e["id"],))
-    st, line = call_engine.start(kind, e["name"].split()[0], e["language"])
+    st, line = call_engine.start(kind, e["name"].split()[0], e["language"], last_worry(con, e) if kind == "checkin" else None)
     cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at) VALUES (?,?,?,?,?)",
                       (e["id"], kind, "in_progress", json.dumps(st, ensure_ascii=False), now()))
     return await save_turn(con, cur.lastrowid, e["id"], st, line)

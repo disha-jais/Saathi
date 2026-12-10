@@ -260,3 +260,31 @@ def test_goodbye_with_a_worry_keeps_the_worry():
 def test_message_without_goodbye_is_still_kept():
     st, _ = run('checkin', 'theek hoon', 'haan', 'nahi', 'आज सर में दर्द था और बस यही बोलना था कि okay था सब')
     assert not st['done']
+
+
+def test_memory_follows_up_on_last_worry():
+    st, _ = E.start('checkin', 'Sharma')
+    st, line = E.reply(st, 'Mera BP kal se thoda badha hua hai')
+    assert st['symptoms'] == ['Mera BP kal se thoda badha hua hai'] and st['level'] == 'attention' and 'kab se' in line['latin']
+    mem = E.remember(st, 1)
+    nxt, line = E.start('checkin', 'Sharma', memory=mem)
+    assert line['latin'] == 'Namaste Sharma ji! Kal aapne bataya tha ki aapka BP badha hua tha. Aaj BP kaisa hai?'
+    assert 'कल आपने बताया था कि आपका बीपी बढ़ा हुआ था' in line['deva'] and 'Yesterday you told me your BP was high' in line['en']
+    still, line = E.reply(dict(nxt), 'abhi bhi badha hua hai')        # still high: noted, no "since when?" again
+    assert still['symptoms'] == ['BP: abhi bhi badha hua hai'] and still['step'] == 'med'
+    better, _ = E.start('checkin', 'Sharma', memory=mem)
+    better, _ = E.reply(better, 'aaj theek hai')
+    assert better['feel'] == 'fine' and better['level'] == 'routine'
+
+
+def test_memory_picks_the_right_thing():
+    bp = dict(kind='checkin', symptoms=[], readings=[dict(type='bp', s=170, d=104, out_of_range=True)], med='taken')
+    assert '170 over 104 tha, jo zyada tha' in E.start('checkin', 'A', memory=E.remember(bp, 2))[1]['latin']
+    assert 'Pichhli baar' in E.start('checkin', 'A', memory=E.remember(bp, 2))[1]['latin']
+    head = dict(kind='checkin', symptoms=['सिर में दर्द है', 'Since: kal se'], readings=[])
+    assert E.remember(head, 1)['topic'] == 'head'
+    assert E.remember(dict(kind='checkin', symptoms=['kuch theek nahi lag raha'], readings=[]), 1)['topic'] == 'unwell'
+    assert E.remember(dict(kind='checkin', symptoms=[], readings=[], med='missed'), 1)['topic'] == 'med'
+    assert E.remember(dict(kind='checkin', symptoms=[], readings=[], med='taken'), 1) is None     # a good day: nothing to ask
+    assert E.remember(head, 4) is None                                                            # too long ago
+    assert E.start('checkin', 'A')[1]['latin'] == 'Namaste A ji! Main Saathi hoon. Aaj aap kaise hain?'

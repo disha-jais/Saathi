@@ -578,3 +578,15 @@ def test_calls_only_on_chosen_days(pair, monkeypatch):
     assert t["state"] == "rest" and t["next_at"] == main.iso(main.at_time(main.date(*DAY) + main.timedelta(days=2), "09:00"))
     c.patch("/api/elders/me", json=dict(call_days=str(monday)), headers=E)
     assert ticks(E, at(9, 0)) == ["ring"]
+
+
+def test_next_call_follows_up_on_yesterdays_worry(pair, monkeypatch):
+    E, _ = pair
+    monkeypatch.setattr(main, "now", lambda: main.iso(at(9, 5)))
+    talk(E, "checkin", "Mera BP kal se thoda badha hua hai", "do din se", "haan", "nahi", "nahi")
+    monkeypatch.setattr(main, "ist_now", lambda: at(9, 5) + main.timedelta(days=1))
+    monkeypatch.setattr(main, "now", lambda: main.iso(at(9, 5) + main.timedelta(days=1)))
+    r = c.post("/api/calls", json=dict(kind="checkin"), headers=E).json()
+    assert "कल आपने बताया था कि आपका बीपी बढ़ा हुआ था" in r["say"]["deva"]   # Sunita's language is Hindi
+    r = c.post(f"/api/calls/{r['id']}/reply", json=dict(text="aaj theek hai"), headers=E).json()
+    assert r["step"] == "med"

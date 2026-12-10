@@ -191,15 +191,88 @@ class Line:
         return dict(latin=' '.join(self.latin), deva=' '.join(self.deva), en=' '.join(self.en), parts=self.parts)
 
 
+# ---------- memory: follow up on what the elder said last time ----------
+# "Mera BP kal se badha hua hai" today -> tomorrow: "Kal aapne bataya tha ki aapka BP badha hua tha. Aaj BP kaisa hai?"
+# Each topic: (words in the elder's answer, what Saathi remembers, the follow-up question). (Hinglish, Devanagari, English)
+HIGH, LOW = r'badh|badha|zyada|jyada|high|बढ़|बढ|ज़्यादा|ज्यादा|हाई', r'\bkam\b|low|कम|लो\b'
+ASK_NOW = ('Ab kaisa lag raha hai?', 'अब कैसा लग रहा है?', 'How are you feeling now?')
+TOPICS = [
+    ('bp', r'\bbp\b|बीपी|बी पी|blood ?pressure|ब्लड प्रेशर|pressure|प्रेशर', None, ('Aaj BP kaisa hai?', 'आज बीपी कैसा है?', 'How is it today?')),
+    ('sugar', r'sugar|शुगर|शूगर|diabetes', None, ('Aaj sugar kaisi hai?', 'आज शुगर कैसी है?', 'How is it today?')),
+    ('fever', r'bukhar|बुखार|fever|temperature', ('aapko bukhar tha', 'आपको बुखार था', 'you had a fever'), ASK_NOW),
+    ('head', r'(sir|sar)\s*(mein|me|में)?\s*dard|सिर\s*(में)?\s*दर्द|सर\s*(में)?\s*दर्द|headache', ('aapke sir mein dard tha', 'आपके सिर में दर्द था', 'you had a headache'), ASK_NOW),
+    ('cough', r'khansi|khaansi|zukam|jukam|खांसी|खाँसी|ज़ुकाम|जुकाम|cough|cold', ('aapko khansi-zukam tha', 'आपको खाँसी-ज़ुकाम था', 'you had a cough and cold'), ASK_NOW),
+    ('dizzy', r'chakkar|चक्कर|dizz', ('aapko chakkar aa rahe the', 'आपको चक्कर आ रहे थे', 'you were feeling dizzy'), ASK_NOW),
+    ('weak', r'kamzori|kamjori|कमज़ोरी|कमजोरी|weak', ('aapko kamzori lag rahi thi', 'आपको कमज़ोरी लग रही थी', 'you were feeling weak'), ASK_NOW),
+    ('sleep', r'neend|नींद|sleep', ('aapko neend ki pareshani thi', 'आपको नींद की परेशानी थी', "you weren't sleeping well"), ASK_NOW),
+    ('pain', r'dard|दर्द|pain|ache', ('aapko dard tha', 'आपको दर्द था', 'you were in pain'), ASK_NOW),
+]
+TOPIC_WORDS = {tp: words for tp, words, _, _ in TOPICS}
+UNWELL_THEN = ('aap theek mehsoos nahi kar rahe the', 'आप ठीक महसूस नहीं कर रहे थे', "you weren't feeling well")
+WHEN = {0: ('Pichhli baat mein', 'पिछली बात में', 'Earlier today'), 1: ('Kal', 'कल', 'Yesterday')}
+LAST_TIME = ('Pichhli baar', 'पिछली बार', 'Last time')
+
+
+def _direction(text, topic):
+    """BP/sugar said in words: high, low, or just 'a problem'."""
+    t = text.lower()
+    up, down = re.search(HIGH, t), re.search(LOW, t)
+    name = ('BP', 'बीपी', 'BP') if topic == 'bp' else ('sugar', 'शुगर', 'sugar')
+    if up and not down:
+        return (f'aapka {name[0]} badha hua tha', f'आपका {name[1]} बढ़ा हुआ था', f'your {name[2]} was high')
+    if down and not up:
+        return (f'aapka {name[0]} kam tha', f'आपका {name[1]} कम था', f'your {name[2]} was low')
+    return (f'aapke {name[0]} mein pareshani thi', f'आपके {name[1]} में परेशानी थी', f'you had a problem with your {name[2]}')
+
+
+def remember(st, days_ago):
+    """From a finished check-in (its state), the one thing worth asking about next time, or None.
+    Out-of-limit readings first (exact numbers), then what the elder said was wrong, then a missed medicine."""
+    if not st or st.get('kind') != 'checkin' or days_ago > 3:
+        return None
+    for r in st.get('readings') or []:
+        if r.get('out_of_range'):
+            if r['type'] == 'bp':
+                high = r['s'] > LIMITS['sys_hi'] or r['d'] > LIMITS['dia_hi']
+                said = (f"aapka BP {r['s']} over {r['d']} tha, jo {'zyada' if high else 'kam'} tha",
+                        f"आपका बी पी {r['s']} ओवर {r['d']} था, जो {'ज़्यादा' if high else 'कम'} था",
+                        f"your BP was {r['s']} over {r['d']}, which was {'high' if high else 'low'}")
+                return dict(topic='bp', said=said, ask=TOPICS[0][3], days_ago=days_ago)
+            high = r['v'] > LIMITS['sugar_hi']
+            said = (f"aapki sugar {r['v']} thi, jo {'zyada' if high else 'kam'} thi",
+                    f"आपकी शुगर {r['v']} थी, जो {'ज़्यादा' if high else 'कम'} थी",
+                    f"your sugar was {r['v']}, which was {'high' if high else 'low'}")
+            return dict(topic='sugar', said=said, ask=TOPICS[1][3], days_ago=days_ago)
+    said_words = [x for x in st.get('symptoms') or [] if not x.startswith('Since: ')]
+    text = ' '.join(said_words)
+    if text:
+        for topic, words, said, ask in TOPICS:
+            if re.search(words, text, re.I):
+                return dict(topic=topic, said=said or _direction(text, topic), ask=ask, days_ago=days_ago)
+        return dict(topic='unwell', said=UNWELL_THEN, ask=ASK_NOW, days_ago=days_ago)
+    if st.get('med') == 'missed':
+        return dict(topic='med', said=('aapki dawai reh gayi thi', 'आपकी दवाई रह गई थी', 'you had missed your medicine'),
+                    ask=('Aaj aap kaise hain?', 'आज आप कैसे हैं?', 'How are you today?'), days_ago=days_ago)
+    return None
+
+
 # ---------- the call ----------
-def start(kind, first_name, lang='hinglish'):
+def start(kind, first_name, lang='hinglish', memory=None):
     """Begin a call. kind: 'checkin' (daily call) or 'help' (elder has a message for family)."""
     st = dict(kind=kind, step='feel' if kind == 'checkin' else 'help', level='routine',
               feel=None, symptoms=[], med=None, queue=[], cur=None, pending=None, readings=[],
               notes=[], fails=0, silence=0, clarified=False, extra=0, help_msg=None,
               first=first_name, transcript=[], done=False, status=None, lang=lang)
     line = Line()
-    if kind == 'checkin':
+    if kind == 'checkin' and memory:
+        # pick up where the last call left off, instead of the same question every day
+        st['followed_up'] = memory['topic']
+        w = WHEN.get(memory['days_ago'], LAST_TIME)
+        sd, ask = memory['said'], memory['ask']
+        line.raw(f'Namaste {first_name} ji!', f'नमस्ते {first_name} जी!', f'Namaste {first_name} ji!')
+        line.raw(f'{w[0]} aapne bataya tha ki {sd[0]}.', f'{w[1]} आपने बताया था कि {sd[1]}।', f'{w[2]} you told me {sd[2]}.')
+        line.raw(*ask)
+    elif kind == 'checkin':
         line.raw(f'Namaste {first_name} ji!', f'नमस्ते {first_name} जी!', f'Namaste {first_name} ji!').add('hello')
     else:
         line.raw(f'Boliye {first_name} ji,', f'बोलिए {first_name} जी,', f'{first_name} ji,').add('help_ask')
@@ -286,6 +359,17 @@ def reply(st, text):
         return say(st, line.add('ask_doctor').add('family_told').add(QUESTION_FOR[step]))
 
     if step == 'feel':
+        # "BP badha hua hai", "sugar kam hai", or, right after Saathi asked about the BP, "abhi bhi badha hua hai"
+        topic = next((tp for tp in ('bp', 'sugar') if re.search(TOPIC_WORDS[tp], t, re.I)), None) or (
+            st.get('followed_up') if st.get('followed_up') in ('bp', 'sugar') else None)
+        if topic and (re.search(HIGH, t) or re.search(LOW, t)):
+            said = raw if re.search(TOPIC_WORDS[topic], t, re.I) else f"{'BP' if topic == 'bp' else 'Sugar'}: {raw}"
+            st['feel'] = 'unwell'; st['symptoms'].append(said); raise_level(st, 'attention')
+            if st.get('followed_up') == topic:   # still there since last time: no need to ask "since when?"
+                st['step'] = 'med'
+                return say(st, line.add('noted').add('family_told').add('med'))
+            st['step'] = 'since'
+            return say(st, line.add('noted').add('since'))
         if UNWELL.search(t):
             st['feel'] = 'unwell'; st['symptoms'].append(raw); raise_level(st, 'attention')
             st['step'] = 'detail'
