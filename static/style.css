@@ -371,6 +371,10 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .phonecall { margin-top: 10px; font-weight: 700; }
 .chips.days button { min-width: 64px; justify-content: center; }
 .hi-inline { color: var(--muted); font-weight: 600; }
+.schedule { padding: 4px 0 12px 70px; }
+.schedtime { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.schedtime input { width: auto; }
+.schedule .chips.days button { min-width: 0; padding: 8px 12px; min-height: 44px; }
 
 /* "Aa": language and text size, in one sheet */
 .aa { display: block; margin: 0 0 6px auto; width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%;

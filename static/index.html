@@ -186,6 +186,11 @@
     <div class="card">
       <h2 data-t="choices"></h2>
       <label class="switch"><input type="checkbox" data-consent="calls"><span><b data-t="c_calls"></b></span></label>
+      <div class="schedule" id="schedule">
+        <label class="schedtime"><span data-t="sTime"></span><input type="time" id="schedTime"></label>
+        <span class="label" data-t="sDays"></span>
+        <div class="chips days" id="schedDays" role="group" aria-label="Call days"></div>
+      </div>
       <label class="switch"><input type="checkbox" data-consent="share"><span><b data-t="c_share"></b></span></label>
       <label class="switch"><input type="checkbox" data-consent="record"><span><b data-t="c_record"></b></span></label>
     </div>

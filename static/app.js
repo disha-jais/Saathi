@@ -64,6 +64,51 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // "Every day" or "Mon, Wed, Fri", for the family's (English) screens
 const callDaysEn = e => everyDay(e.call_days) ? 'every day' : [...e.call_days].map(i => DAY_NAMES[i][2]).join(', ');
 
+// The elder's home: when Saathi calls next, in the elder's words
+function nextCallText(e) {
+  const td = e.today || {};
+  return !e.consent.calls ? t('callsOff')
+    : td.state === 'waiting' ? t('waiting', { time: sayHHMM(e.call_time) })
+    : td.state === 'retrying' ? t('retrying', { time: sayISO(td.next_at) })
+    : td.state === 'missed' ? t('missed')
+    : td.state === 'rest' ? t('rest', { day: callDayName((new Date(td.next_at).getDay() + 6) % 7), time: sayHHMM(e.call_time) })
+    : everyDay(e.call_days) ? t('daily', { time: sayHHMM(e.call_time) })
+    : t('someDays', { days: dayList(e.call_days), time: sayHHMM(e.call_time) });
+}
+
+// In "Your choices": change the call time and days. Each change is saved at once.
+function scheduleEditor(e) {
+  const box = $('#schedule'), time = $('#schedTime'), wrap = $('#schedDays');
+  box.hidden = !e.consent.calls;
+  time.value = e.call_time;
+  let days = new Set([...(e.call_days || '0123456')].map(Number));
+  const save = async change => {
+    try {
+      await api('/api/elders/me', { method: 'PATCH', body: change });
+      const me = (await api('/api/me')).elder;
+      ME = me; $('#nextCall').textContent = nextCallText(me); toast(t('sSaved'));
+      return true;
+    } catch (ex) { toast(ex.message); return false; }
+  };
+  const draw = () => {
+    wrap.querySelector('[data-every]').setAttribute('aria-pressed', String(days.size === 7));
+    wrap.querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-pressed', String(days.has(+b.dataset.day))));
+  };
+  wrap.innerHTML = `<button type="button" data-every>${esc(t('sEvery'))}</button>`
+    + DAY_NAMES.map((d, i) => `<button type="button" data-day="${i}">${esc(callDayName(i))}</button>`).join('');
+  wrap.onclick = async ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const before = new Set(days);
+    if (b.dataset.every !== undefined) days = new Set([0, 1, 2, 3, 4, 5, 6]);
+    else { const i = +b.dataset.day; days.has(i) ? days.delete(i) : days.add(i); }
+    if (!days.size) { days = before; return toast(t('sOneDay')); }
+    draw();
+    if (!await save({ call_days: [...days].sort().join('') })) { days = before; draw(); }
+  };
+  time.onchange = async () => { if (time.value && !await save({ call_time: time.value })) time.value = ME.call_time; };
+  draw();
+}
+
 // ---------- router ----------
 async function route() {
   const role = store.role;
@@ -229,13 +274,8 @@ async function elderHome(e) {
       : t('unfinished');
     if (['answered', 'ok'].includes(today.status)) $('#startCall').textContent = t('talkAgain');
   }
-  $('#nextCall').textContent = !e.consent.calls ? t('callsOff')
-    : td.state === 'waiting' ? t('waiting', { time: sayHHMM(e.call_time) })
-    : td.state === 'retrying' ? t('retrying', { time: sayISO(td.next_at) })
-    : td.state === 'missed' ? t('missed')
-    : td.state === 'rest' ? t('rest', { day: callDayName((new Date(td.next_at).getDay() + 6) % 7), time: sayHHMM(e.call_time) })
-    : everyDay(e.call_days) ? t('daily', { time: sayHHMM(e.call_time) })
-    : t('someDays', { days: dayList(e.call_days), time: sayHHMM(e.call_time) });
+  $('#nextCall').textContent = nextCallText(e);
+  scheduleEditor(e);
   $('#imOk').hidden = !e.consent.calls || ['answered', 'ok'].includes(today?.status);
   $('#imOk').onclick = () => imOk($('#imOk'));
   $('#code').textContent = e.link_code.replace(/(...)(...)/, '$1 $2');
@@ -246,7 +286,7 @@ async function elderHome(e) {
     const k = box.dataset.consent; box.checked = e.consent[k];
     box.onchange = async () => {
       box.disabled = true;
-      try { await api('/api/elders/me', { method: 'PATCH', body: { ['consent_' + k]: box.checked } }); }
+      try { await api('/api/elders/me', { method: 'PATCH', body: { ['consent_' + k]: box.checked } }); if (k === 'calls') $('#schedule').hidden = !box.checked; }
       catch (ex) { box.checked = !box.checked; toast(ex.message); }
       box.disabled = false;
     };
