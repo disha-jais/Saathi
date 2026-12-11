@@ -682,7 +682,7 @@ def guide_strings():
     if not _GUIDE_TEXT:
         import ast
         for line in (ROOT / "static" / "i18n.js").read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\s+(g[we][1-6][tb]): (\[.*\]),\s*$", line)
+            m = re.match(r"\s+(g[we][1-6][tb]|tr\d{1,2}): (\[.*\]),\s*$", line)
             if m:
                 _GUIDE_TEXT[m.group(1)] = ast.literal_eval(m.group(2))
     return _GUIDE_TEXT
@@ -705,7 +705,8 @@ async def guide_voice(key: str, lang: str = "hindi", time: str = ""):
     """The male voice for one 'How it works' slide. Only the guide's own fixed texts can be asked for (never free text),
     so nobody can make the server speak other words on the ElevenLabs account."""
     words = guide_strings()
-    if not re.fullmatch(r"g[we][1-6]", key) or key + "t" not in words or lang not in ("hindi", "english"):
+    tour = re.fullmatch(r"tr\d{1,2}", key) and key in words   # a line of the demo tour
+    if not (tour or (re.fullmatch(r"g[we][1-6]", key) and key + "t" in words)) or lang not in ("hindi", "english"):
         raise HTTPException(404, "No such guide slide")
     if time and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time):
         raise HTTPException(400, "Time must be HH:MM")
@@ -713,8 +714,11 @@ async def guide_voice(key: str, lang: str = "hindi", time: str = ""):
         return {"audio": []}
     idx = 2 if lang == "english" else 1
     fill = lambda k: words[k][idx].replace("{time}", guide_time(lang, time))
-    title = re.sub(r"^\S+\s+", "", fill(key + "t")).rstrip("?.")
-    text = f"{title}{'.' if idx == 2 else '।'} {fill(key + 'b')}"
+    if tour:
+        text = fill(key)
+    else:
+        title = re.sub(r"^\S+\s+", "", fill(key + "t")).rstrip("?.")
+        text = f"{title}{'.' if idx == 2 else '।'} {fill(key + 'b')}"
     if idx == 1:
         text = re.sub(r"नहीं|नही(?!ं)", "न-हीं", text)
     with db() as con:

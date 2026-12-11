@@ -601,3 +601,9 @@ def test_guide_voice_only_speaks_the_guides_own_texts(monkeypatch):
     assert c.get("/api/guide-voice", params={"key": "gw9"}).status_code == 404
     assert c.get("/api/guide-voice", params={"key": "ge1", "time": "9am"}).status_code == 400
     assert c.get("/api/guide-voice", params={"key": "ge1", "lang": "tamil"}).status_code == 404
+
+
+def test_guide_voice_speaks_the_demo_tours_lines():
+    r = c.get("/api/guide-voice", params={"key": "tr3", "lang": "english"})
+    assert r.status_code == 200
+    assert c.get("/api/guide-voice", params={"key": "tr99"}).status_code == 404

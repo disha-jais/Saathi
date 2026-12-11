@@ -123,7 +123,7 @@ async function route() {
   if (!store.token(role)) return role === 'elder' ? setup() : linkScreen();
   try {
     const me = await api('/api/me');
-    if (!localStorage.getItem('saathi.guide.' + role)) {   // first time on this phone: how to use it
+    if (!localStorage.getItem('saathi.guide.' + role) && !me.elder?.demo) {   // first time on this phone: how to use it (the demo has its own tour)
       if (role === 'elder') ME = me.elder;
       openLive();
       return guide(role, me.elder, route);
@@ -151,8 +151,8 @@ function welcome() {
     try {
       const d = await api('/api/demo', { method: 'POST' });
       store.setToken('elder', d.elder_token); addFam(d.family_token, 'Mummy');
-      store.role = 'family'; route();
-      toast('Sample family ready. Use 🎬 Demo at the bottom to switch phones and try things.');
+      store.role = 'family'; await route();
+      startTour();   // the arrow and the voice show how to use it (tour.js)
     } catch (ex) { toast(ex.message); }
   };
 }
@@ -1368,6 +1368,7 @@ function demoBar(e) {
     b.setAttribute('aria-pressed', b.dataset.demoView === store.role);
     b.onclick = () => { if (store.role === b.dataset.demoView) return; closeLive(); clearTimeout(ring.timer); busy = false; famView = 'home'; store.role = b.dataset.demoView; route(); };
   });
+  bar.querySelector('[data-tour]').onclick = () => startTour();
   bar.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
     const what = b.dataset.demo;
     if (what === 'end') {

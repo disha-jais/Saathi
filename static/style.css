@@ -401,3 +401,22 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .sizepick .aa0 { font-size: 16px; } .sizepick .aa1 { font-size: 20px; } .sizepick .aa2 { font-size: 25px; } .sizepick .aa3 { font-size: 31px; line-height: 1; }
 .sizepick button[aria-checked=true] { background: var(--ink); border-color: var(--ink); }
 .sizepick button[aria-checked=true] span, .sizepick button[aria-checked=true] small { color: #fff; }
+
+/* ---- demo tour: shield, highlight, mouse arrow and caption (tour.js) ---- */
+#tourBox[hidden] { display: none; }
+#tourProbe { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#tourShield { position: fixed; inset: 0; z-index: 50; background: transparent; }
+#tourRing { position: fixed; left: 0; top: 0; z-index: 51; border: 3px solid #E08A1E; border-radius: 18px; box-shadow: 0 0 0 4px rgba(224,138,30,.25); pointer-events: none;
+  transition: transform .8s ease, width .8s ease, height .8s ease, opacity .3s; }
+#tourCursor { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; transition: transform .85s cubic-bezier(.45,.05,.2,1), opacity .3s; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+#tourCursor svg { display: block; transition: transform .15s; }
+#tourCursor i { position: absolute; left: -12px; top: -12px; width: 32px; height: 32px; border-radius: 50%; border: 3px solid #E08A1E; opacity: 0; }
+#tourCursor.press svg { transform: scale(.82); }
+#tourCursor.press i { animation: tourclick .5s ease-out; }
+@keyframes tourclick { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.8); } }
+#tourCaption { position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 55; display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  background: var(--ink); color: #fff; border-radius: 18px; padding: 14px 16px; font-size: 1rem; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); transition: opacity .3s; }
+#tourCaption.top { bottom: auto; top: 14px; }
+#tourText { align-self: stretch; }
+#tourSkip { min-height: 0; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { #tourCursor, #tourRing { transition: none; } }
