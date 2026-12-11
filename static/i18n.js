@@ -45,7 +45,7 @@ const T = {
   h3t: ['Parivaar juda rehta hai', 'परिवार जुड़ा रहता है', 'Family stays connected'],
   h3b: ['Humare apno ki ijaazat se, parivaar ko zaroori jaankari milti hai aur woh zaroorat padne par baat kar sakte hain.', 'हमारे अपनों की इजाज़त से, परिवार को ज़रूरी जानकारी मिलती है और वे ज़रूरत पड़ने पर बात कर सकते हैं।', "With the elder's permission, family members receive relevant updates and can follow up when needed."],
   wElder: ['👤 Mere liye Saathi', '👤 मेरे लिए साथी', '👤 Saathi for myself'],
-  wElderSub: ["Har din ek apnepan bhari call, jismein aap bata sakein ki aap kaise hain.", "हर दिन एक अपनापन भरी कॉल, जिसमें आप बता सकें कि आप कैसे हैं।", "A friendly daily call to talk about how I'm doing."],
+  wElderSub: ["Har din ek call, jismein aap bata sakein ki aap kaise hain.", "हर दिन एक कॉल, जिसमें आप बता सकें कि आप कैसे हैं।", "A friendly daily call to talk about how I'm doing."],
   wFamily: ['👨‍👩‍👧 Mere parivaar ke liye Saathi', '👨‍👩‍👧 मेरे परिवार के लिए साथी', '👨‍👩‍👧 Saathi for my family'],
   wFamilySub: ["Apne mata-pita ya ghar ke buzurgon ka haal har din jaanein.", "अपने माता-पिता या घर के बुज़ुर्गों का हाल हर दिन जानें।", "Receive daily updates on how your parents or elderly loved ones are doing."],
   wDemo: ['▶ Demo dekhiye', '▶ डेमो देखिए', '▶ Explore the demo'],
