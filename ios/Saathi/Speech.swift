@@ -6,7 +6,7 @@ import WebKit
 /// same shape as Chrome's (see `script`), backed by Apple's recognizer. The call code stays the same.
 final class Speech: NSObject, WKScriptMessageHandler {
     weak var web: WKWebView?
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?   // a new one each turn, made after the session can record
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var current: Int?   // the page's recognizer that is listening now
@@ -74,10 +74,13 @@ final class Speech: NSObject, WKScriptMessageHandler {
             request.shouldReportPartialResults = true
             self.request = request
 
+            // an engine that looked for the mic while the session was playback-only would keep an empty input
+            let engine = AVAudioEngine()
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { return fail(id, "audio-capture", "no microphone input") }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+            self.engine = engine
             engine.prepare()
             try engine.start()
 
@@ -99,8 +102,11 @@ final class Speech: NSObject, WKScriptMessageHandler {
 
     private func stop() {
         current = nil
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        if let engine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        engine = nil
         request?.endAudio()
         task?.cancel()
         request = nil
