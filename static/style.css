@@ -420,3 +420,16 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 #tourText { align-self: stretch; }
 #tourSkip { min-height: 0; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) { #tourCursor, #tourRing { transition: none; } }
+#tourCaption .tourbar { display: flex; justify-content: space-between; align-items: center; align-self: stretch; }
+#tourCount { opacity: .7; font-size: .85rem; }
+.seehow { margin: 18px 0 6px; display: flex; flex-direction: column; gap: 10px; }
+.seehow h2 { font-size: 1.1rem; margin: 0; text-align: center; }
+#tourCaption .tourbtns { display: flex; gap: 6px; }
+#tourPause:empty { display: none; }
+#tourBox.done #tourShield { display: none; }
+#tourBox.done #tourCaption { bottom: 70px; }
+#tourCursor i { left: -8px; top: -8px; width: 44px; height: 44px; }
+#tourRing { border-width: 4px; }
+#tourCaption button { min-height: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55); background: transparent; color: #fff; font-size: .9rem; }
+#tourCaption button, #tourCount { white-space: nowrap; }
+#tourCaption .tourbtns { flex-wrap: nowrap; }

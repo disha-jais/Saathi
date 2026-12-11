@@ -604,6 +604,6 @@ def test_guide_voice_only_speaks_the_guides_own_texts(monkeypatch):
 
 
 def test_guide_voice_speaks_the_demo_tours_lines():
-    r = c.get("/api/guide-voice", params={"key": "tr3", "lang": "english"})
+    r = c.get("/api/guide-voice", params={"key": "tr31", "lang": "hindi"})
     assert r.status_code == 200
     assert c.get("/api/guide-voice", params={"key": "tr99"}).status_code == 404

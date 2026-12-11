@@ -147,14 +147,16 @@ function welcome() {
     route();
   });
   $('#guideHow').onclick = () => guide('welcome', null, welcome);
-  $('#tryDemo').onclick = async () => {
+  const walk = role => async () => {   // a sample family is made for the walkthrough (nothing of the user's is touched)
     try {
       const d = await api('/api/demo', { method: 'POST' });
       store.setToken('elder', d.elder_token); addFam(d.family_token, 'Mummy');
       store.role = 'family'; await route();
-      startTour();   // the arrow and the voice show how to use it (tour.js)
+      startTour(role);   // the arrow, the subtitles and the voice (tour.js)
     } catch (ex) { toast(ex.message); }
   };
+  $('#seeElder').onclick = walk('elder');
+  $('#seeFamily').onclick = walk('family');
 }
 
 // ---------- elder setup ----------
@@ -1368,7 +1370,7 @@ function demoBar(e) {
     b.setAttribute('aria-pressed', b.dataset.demoView === store.role);
     b.onclick = () => { if (store.role === b.dataset.demoView) return; closeLive(); clearTimeout(ring.timer); busy = false; famView = 'home'; store.role = b.dataset.demoView; route(); };
   });
-  bar.querySelector('[data-tour]').onclick = () => startTour();
+  bar.querySelector('[data-tour]').onclick = () => startTour();   // for whichever phone is showing
   bar.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
     const what = b.dataset.demo;
     if (what === 'end') {
