@@ -1,7 +1,10 @@
 import SwiftUI
 import WebKit
 
-enum LoadState { case loading, ready, failed }
+enum LoadState: Equatable { case loading, ready, failed }
+
+/// Why the last load failed, for the connect screen.
+var lastLoadError = ""
 
 /// Saathi's screens, with the things a bare web view lacks: dialogs, phone links, sound without a tap, mic access.
 struct WebView: UIViewRepresentable {
@@ -42,8 +45,18 @@ struct WebView: UIViewRepresentable {
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { parent.state = .ready }
 
+        // the page loaded, but a file it needs did not
+        func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            NSLog("Saathi load failed late: %@", "\(error)")
+        }
+
         func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            if (error as NSError).code != NSURLErrorCancelled { parent.state = .failed }
+            let why = error as NSError
+            if why.code != NSURLErrorCancelled {
+                lastLoadError = "\(why.localizedDescription) (\(why.domain) \(why.code))"
+                NSLog("Saathi load failed: %@", lastLoadError)
+                parent.state = .failed
+            }
         }
 
         // 112 and the family's numbers open the Phone app

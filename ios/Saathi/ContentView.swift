@@ -57,6 +57,9 @@ struct ContentView: View {
                                   : "Type the address of the computer running Saathi.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
+            if state == .failed, !lastLoadError.isEmpty {
+                Text(lastLoadError).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+            }
             TextField("my-mac.local:8000", text: $typed)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
