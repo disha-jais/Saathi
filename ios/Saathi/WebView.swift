@@ -16,7 +16,13 @@ struct WebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []   // Saathi speaks as soon as the call starts
         config.applicationNameForUserAgent = "SaathiApp"       // the web page hides browser-only things
 
+        let speech = context.coordinator.speech
+        config.userContentController.add(speech, name: "speech")
+        config.userContentController.addUserScript(
+            WKUserScript(source: Speech.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
         let web = WKWebView(frame: .zero, configuration: config)
+        speech.web = web
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.isOpaque = false
@@ -31,6 +37,7 @@ struct WebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         private let parent: WebView
+        let speech = Speech()
         init(_ parent: WebView) { self.parent = parent }
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { parent.state = .ready }

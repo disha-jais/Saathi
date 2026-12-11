@@ -11,8 +11,8 @@ Mac; the iPhone reaches it over the same network.
 - [x] 0. Install Xcode (App Store), open it once and add the iOS platform. Sign in with your Apple ID.
 - [x] 1. App shell: icon, splash, full screen, connect screen, dialogs, phone links. (builds with Xcode 27.2)
 - [ ] 2. Install it on the iPhone (Developer Mode on). No simulator runtime is installed, so test on the phone.
-- [ ] 3. Voice: the iPhone web view has no built-in speech recognition. Use Apple's speech recognition (hi-IN,
-      en-IN) from Swift, and make the mic work (needs https to the Mac, or native recording).
+- [ ] 3. Voice: Apple speech recognition (hi-IN, en-IN) is built into the app; not yet tested on a phone.
+      Missing in the app: the elder's voice recording for the family (the web page has no mic over http).
 - [ ] 4. Polish: safe areas, keyboard, haptics on ring and keys, no browser-style behaviour.
 - [ ] 5. Rehearse on stage setup: HDMI adapter, iPhone hotspot, a full voice call.
 

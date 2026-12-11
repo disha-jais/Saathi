@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct SaathiApp: App {
+    init() { Speech.useSpeakerOutput() }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
