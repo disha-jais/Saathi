@@ -76,7 +76,7 @@ final class Speech: NSObject, WKScriptMessageHandler {
 
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { return fail(id, "audio-capture") }
+            guard format.sampleRate > 0, format.channelCount > 0 else { return fail(id, "audio-capture", "no microphone input") }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
             engine.prepare()
             try engine.start()
@@ -87,12 +87,13 @@ final class Speech: NSObject, WKScriptMessageHandler {
                     if let result {
                         self.send(id, "result", result.bestTranscription.formattedString, result.isFinal)
                     }
+                    if let error { NSLog("Saathi speech: recognizer: %@", "\(error)") }
                     // quiet or finished: the page starts a new recognizer if it is still the elder's turn
                     if error != nil || result?.isFinal == true { self.finish(id) }
                 }
             }
         } catch {
-            fail(id, "audio-capture")
+            fail(id, "audio-capture", "\(error)")
         }
     }
 
@@ -112,7 +113,8 @@ final class Speech: NSObject, WKScriptMessageHandler {
         send(id, "end")
     }
 
-    private func fail(_ id: Int, _ reason: String) {
+    private func fail(_ id: Int, _ reason: String, _ detail: String = "") {
+        NSLog("Saathi speech: failed: %@ %@", reason, detail)   // shows in Xcode's console
         send(id, "error", reason)
         finish(id)
     }
