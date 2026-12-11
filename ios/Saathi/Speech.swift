@@ -14,19 +14,47 @@ final class Speech: NSObject, WKScriptMessageHandler {
     static let script = """
     (() => {
       const all = {}; let n = 0;
+      let micClosing = Promise.resolve();   // Saathi must not start speaking while the mic is still closing
+      const wait = ms => new Promise(done => setTimeout(done, ms));
       const post = m => window.webkit.messageHandlers.speech.postMessage(m);
       class NativeRecognition {
         start() { this.id = ++n; all[this.id] = this; post({ cmd: 'start', id: this.id, lang: this.lang || 'hi-IN' }); }
-        stop() { post({ cmd: 'stop', id: this.id }); }
-        abort() { post({ cmd: 'abort', id: this.id }); }
+        stop() { this.close('stop'); }
+        abort() { this.close('abort'); }
+        close(cmd) {
+          if (all[this.id]) micClosing = Promise.race([new Promise(done => this.closed = done), wait(1500)]).then(() => wait(250));
+          post({ cmd, id: this.id });
+        }
       }
       window.__saathiSpeech = (id, type, text, final) => {
         const r = all[id]; if (!r) return;
         if (type === 'result') r.onresult?.({ results: [Object.assign([{ transcript: text }], { isFinal: final })] });
         else if (type === 'error') r.onerror?.({ error: text });
-        else { delete all[id]; r.onend?.(); }
+        else { delete all[id]; r.closed?.(); r.onend?.(); }
       };
       window.SpeechRecognition = window.webkitSpeechRecognition = NativeRecognition;
+      // The iPhone interrupts a clip that starts while it changes from recording to playing; the page would then fall
+      // back to the phone's own voice. So: wait for the mic to close, and try again if the clip is still cut off.
+      // `log` shows in Xcode's console which voice is speaking.
+      const log = text => post({ cmd: 'log', text });
+      const play = HTMLMediaElement.prototype.play, pause = HTMLMediaElement.prototype.pause;
+      HTMLMediaElement.prototype.pause = function () { this.pauses = (this.pauses || 0) + 1; return pause.call(this); };
+      HTMLMediaElement.prototype.play = async function () {
+        const src = this.src, pauses = this.pauses, clip = src.split('/').pop().slice(0, 8);
+        const wanted = () => this.src === src && this.pauses === pauses;   // the page hasn't stopped or replaced it
+        await micClosing;
+        for (let attempt = 1; ; attempt++) {
+          if (!wanted()) throw new DOMException('stopped', 'AbortError');
+          try { log('clip ' + clip + ' play ' + attempt); return await play.call(this); }
+          catch (e) {
+            log('clip ' + clip + ' REFUSED ' + e.name);
+            if (e.name !== 'AbortError' || attempt >= 4 || !wanted()) throw e;
+            await wait(300);
+          }
+        }
+      };
+      const say = window.speechSynthesis?.speak.bind(window.speechSynthesis);
+      if (say) window.speechSynthesis.speak = u => { log('PHONE VOICE: ' + u.text.slice(0, 40)); say(u); };
     })();
     """
 
@@ -38,6 +66,9 @@ final class Speech: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let body = message.body as? [String: Any], body["cmd"] as? String == "log" {
+            return NSLog("Saathi voice: %@", body["text"] as? String ?? "")
+        }
         guard let body = message.body as? [String: Any],
               let command = body["cmd"] as? String, let id = body["id"] as? Int else { return }
         if command == "start" {
