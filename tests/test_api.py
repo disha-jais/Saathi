@@ -590,3 +590,14 @@ def test_next_call_follows_up_on_yesterdays_worry(pair, monkeypatch):
     assert "कल आपने बताया था कि आपका बीपी बढ़ा हुआ था" in r["say"]["deva"]   # Sunita's language is Hindi
     r = c.post(f"/api/calls/{r['id']}/reply", json=dict(text="aaj theek hai"), headers=E).json()
     assert r["step"] == "med"
+
+
+def test_guide_voice_only_speaks_the_guides_own_texts(monkeypatch):
+    """The male guide voice can be asked for a guide slide, never for free text."""
+    import tts
+    monkeypatch.setattr(tts, "enabled", lambda: True)
+    ok = c.get("/api/guide-voice", params={"key": "ge1", "lang": "hindi", "time": "09:00"})
+    assert ok.status_code == 200 and ok.json()["audio"][0].startswith("/api/tts/")
+    assert c.get("/api/guide-voice", params={"key": "gw9"}).status_code == 404
+    assert c.get("/api/guide-voice", params={"key": "ge1", "time": "9am"}).status_code == 400
+    assert c.get("/api/guide-voice", params={"key": "ge1", "lang": "tamil"}).status_code == 404

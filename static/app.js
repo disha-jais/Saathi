@@ -360,11 +360,19 @@ function guide(kind, e, done) {
     ? FAMILY_GUIDE(L, !!e).map(([icon, title, body]) => ({ icon, title: cap(title), body: cap(body) }))
     : Array.from({ length: kind === 'elder' ? 6 : 3 }, (_, n) => {
         const k = `g${kind === 'elder' ? 'e' : 'w'}${n + 1}`, [icon, title] = split(t(k + 't'));
-        return { icon, title, body: t(k + 'b', { time: timeIn(li()) }),
+        return { key: k, icon, title, body: t(k + 'b', { time: timeIn(li()) }),
                  // what the voice reads, in all three forms, like Saathi's call lines
                  line: Object.fromEntries(['latin', 'deva', 'en'].map((f, i) => [f, `${split(fill(k + 't', i))[1].replace(/[?.]$/, '')}${i === 1 ? '।' : '.'} ${fill(k + 'b', i)}`])) };
       });
   const say = (k, en) => kind === 'family' ? en : t(k);
+  // the guide is read by the male ElevenLabs voice (the server speaks only the guide's own texts); the phone's voice is the fallback
+  const speakSlide = async sl => {
+    stopSpeaking();
+    const call_time = e?.call_time ? `&time=${e.call_time}` : '';
+    const audio = await api(`/api/guide-voice?key=${sl.key}&lang=${en() ? 'english' : 'hindi'}${call_time}`).then(r => r.audio, () => []);
+    if (!guiding || slides[i] !== sl) return;   // they moved on or closed the guide while the voice was being made
+    speak({ ...sl.line, audio });
+  };
   let i = 0;
   const finish = () => { guiding = false; stopSpeaking(); localStorage.setItem('saathi.guide.' + kind, '1'); done(); };
   const draw = (read = false) => {
@@ -376,8 +384,8 @@ function guide(kind, e, done) {
     $('#gNext').textContent = i === slides.length - 1 ? say('gDone', "Let's start ✓") : say('gNext', 'Next →');
     $('#gSkip').textContent = say('gSkip', 'Skip'); $('#gSkip').hidden = i === slides.length - 1;
     $('#gListen').hidden = !sl.line; $('#gListen').textContent = t('gListen');
-    $('#gListen').onclick = () => speak(sl.line);
-    if (read && sl.line) speak(sl.line); else stopSpeaking();
+    $('#gListen').onclick = () => speakSlide(sl);
+    if (read && sl.line) speakSlide(sl); else stopSpeaking();
     $('#gNext').focus({ preventScroll: true });
   };
   $('#gNext').onclick = () => { if (i === slides.length - 1) return finish(); i++; draw(true); };

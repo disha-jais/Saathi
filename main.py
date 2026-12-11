@@ -181,7 +181,8 @@ CREATE TABLE IF NOT EXISTS contacts (  -- people nearby the family can ask to ch
 CREATE TABLE IF NOT EXISTS tts_parts (  -- what each /api/tts/<id>.mp3 says, so it can be made when first played
   id TEXT PRIMARY KEY,
   text TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  voice TEXT
 );
 CREATE TABLE IF NOT EXISTS family (
   id INTEGER PRIMARY KEY,
@@ -209,6 +210,7 @@ def db():
 MIGRATIONS = [
     ("elders", "demo", "INTEGER NOT NULL DEFAULT 0"),   # sample family from "Try a demo"
     ("elders", "call_days", "TEXT NOT NULL DEFAULT '0123456'"),   # days Saathi calls: 0 Monday ... 6 Sunday
+    ("tts_parts", "voice", "TEXT"),   # a voice other than Saathi's own (the male guide voice); NULL = Saathi
 ]
 
 def _push_subs_per_elder(c):
@@ -643,9 +645,9 @@ def load_call(con, call_id, elder_id):
     return st
 
 
-def tts_register(con, text):
-    pid = tts.part_id(TTS_SECRET, text)
-    con.execute("INSERT OR IGNORE INTO tts_parts (id, text, created_at) VALUES (?,?,?)", (pid, text, now()))
+def tts_register(con, text, voice_id=None):
+    pid = tts.part_id(TTS_SECRET, text, voice_id)
+    con.execute("INSERT OR IGNORE INTO tts_parts (id, text, created_at, voice) VALUES (?,?,?,?)", (pid, text, now(), voice_id))
     return pid
 
 
@@ -663,13 +665,61 @@ async def tts_audio(pid: str):
     if not re.fullmatch(r"[0-9a-f]{32}", pid):
         raise HTTPException(404, "Not found")
     with db() as con:
-        row = con.execute("SELECT text FROM tts_parts WHERE id = ?", (pid,)).fetchone()
+        row = con.execute("SELECT text, voice FROM tts_parts WHERE id = ?", (pid,)).fetchone()
     if not row:
         raise HTTPException(404, "Not found")
-    path = await tts.make(pid, row["text"])
+    path = await tts.make(pid, row["text"], row["voice"])
     if not path:
         raise HTTPException(503, "Voice not available right now")
     return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+_GUIDE_TEXT: dict = {}
+
+
+def guide_strings():
+    """The guide's fixed words (gw1t..ge6b), read from the same i18n.js the screens use: [Hinglish, Hindi, English]."""
+    if not _GUIDE_TEXT:
+        import ast
+        for line in (ROOT / "static" / "i18n.js").read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s+(g[we][1-6][tb]): (\[.*\]),\s*$", line)
+            if m:
+                _GUIDE_TEXT[m.group(1)] = ast.literal_eval(m.group(2))
+    return _GUIDE_TEXT
+
+
+def guide_time(lang, hhmm):
+    """'subah 9:00' in the guide's language; without a time, 'at the time you choose'."""
+    idx = 2 if lang == "english" else 1
+    if not hhmm:
+        return ["aapke chune hue samay par", "आपके चुने हुए समय पर", "your chosen time"][idx]
+    h, m = (int(x) for x in hhmm.split(":"))
+    if idx == 2:
+        return f"{(h % 12) or 12}:{m:02d} {'AM' if h < 12 else 'PM'}"
+    part = "सुबह" if 4 <= h < 12 else "दोपहर" if 12 <= h < 16 else "शाम" if 16 <= h < 20 else "रात"
+    return f"{part} {(h % 12) or 12}:{m:02d}"
+
+
+@app.get("/api/guide-voice")
+async def guide_voice(key: str, lang: str = "hindi", time: str = ""):
+    """The male voice for one 'How it works' slide. Only the guide's own fixed texts can be asked for (never free text),
+    so nobody can make the server speak other words on the ElevenLabs account."""
+    words = guide_strings()
+    if not re.fullmatch(r"g[we][1-6]", key) or key + "t" not in words or lang not in ("hindi", "english"):
+        raise HTTPException(404, "No such guide slide")
+    if time and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time):
+        raise HTTPException(400, "Time must be HH:MM")
+    if not tts.enabled():
+        return {"audio": []}
+    idx = 2 if lang == "english" else 1
+    fill = lambda k: words[k][idx].replace("{time}", guide_time(lang, time))
+    title = re.sub(r"^\S+\s+", "", fill(key + "t")).rstrip("?.")
+    text = f"{title}{'.' if idx == 2 else '।'} {fill(key + 'b')}"
+    if idx == 1:
+        text = re.sub(r"नहीं|नही(?!ं)", "न-हीं", text)
+    with db() as con:
+        pid = tts_register(con, text, tts.guide_voice())
+    return {"audio": [f"/api/tts/{pid}.mp3"]}
 
 
 async def save_turn(con, call_id, elder_id, st, line):

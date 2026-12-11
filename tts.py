@@ -26,6 +26,7 @@ log = logging.getLogger("saathi.tts")
 CACHE = Path(__file__).resolve().parent / "tts_cache"
 MODEL = "eleven_multilingual_v2"          # the best Hindi of their models
 DEFAULT_VOICE = "OtEfb2LVzIE45wdYe54M"    # the voice chosen for Saathi in the ElevenLabs voice library
+DEFAULT_GUIDE_VOICE = "zT03pEAEi0VHKciJODfn"
 SETTINGS = {"stability": 0.55, "similarity_boost": 0.8, "style": 0.1, "use_speaker_boost": True, "speed": 0.9}
 _locks: dict[str, asyncio.Lock] = {}
 _rejected = False   # ElevenLabs refused the key: use the browser voice until the server restarts
@@ -39,20 +40,26 @@ def voice():
     return os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_VOICE)
 
 
+def guide_voice():
+    """The 'How it works' guide speaks with a male voice (Raju, a Hindi voice from the ElevenLabs library), so it is
+    clearly the guide and not Saathi on the call."""
+    return os.environ.get("ELEVENLABS_GUIDE_VOICE_ID", DEFAULT_GUIDE_VOICE)
+
+
 def enabled():
     return bool(key()) and not _rejected
 
 
-def part_id(secret: bytes, text: str):
+def part_id(secret: bytes, text: str, voice_id: str | None = None):
     """Same text + same voice = same file. Changing the voice gives new files."""
-    return hmac.new(secret, f"{voice()}|{MODEL}|{text}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(secret, f"{voice_id or voice()}|{MODEL}|{text}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def path_for(pid):
     return CACHE / f"{pid}.mp3"
 
 
-async def make(pid, text):
+async def make(pid, text, voice_id=None):
     """The mp3 for this part, from the cache or made now. None if ElevenLabs can't be reached."""
     p = path_for(pid)
     if p.exists():
@@ -64,7 +71,7 @@ async def make(pid, text):
             return p
         try:
             async with httpx.AsyncClient(timeout=30) as client:
-                r = await client.post(f"https://api.elevenlabs.io/v1/text-to-speech/{voice()}",
+                r = await client.post(f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id or voice()}",
                                       params={"output_format": "mp3_44100_128"},
                                       headers={"xi-api-key": key(), "Accept": "audio/mpeg"},
                                       json={"text": text, "model_id": MODEL, "voice_settings": SETTINGS})
