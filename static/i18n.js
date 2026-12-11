@@ -30,7 +30,7 @@ const T = {
   ge6t: ["🆘 Zaroorat ho to", "🆘 ज़रूरत हो तो", "🆘 If you need help"],
   ge6b: ["Saathi emergency seva nahi hai. Turant madad ke liye 112 ya padosi ka button dabaiye. Upar se aap bhasha aur akshar ka size badal sakte hain.", "साथी इमरजेंसी सेवा नहीं है। तुरंत मदद के लिए 112 या पड़ोसी का बटन दबाइए। ऊपर से आप भाषा और अक्षर का आकार बदल सकते हैं।", "Saathi is not an emergency service. For urgent help, tap 112 or your neighbour's button. At the top you can change the language and text size."],
   // welcome ("who are you?"), before anyone has set up: uses the language picked right there
-  wAbout: ['Humare apno aur unke parivaar ke liye, awaaz se chalne wala roz ka saathi.', 'हमारे अपनों और उनके परिवार के लिए, आवाज़ से चलने वाला रोज़ का साथी।', 'A voice-first daily wellbeing companion for elders and their families.'],
+  wAbout: ['Humare apno aur unke parivaron ke liye, awaaz ke zariye chalne wala aapka saathi.', 'हमारे अपनों और उनके परिवारों के लिए, आवाज़ के ज़रिए चलने वाला आपका साथी।', 'A voice-first daily wellbeing companion for elders and their families.'],
   wWho: ['Namaste! Aap Saathi kaise istemaal karna chahenge?', 'नमस्ते! आप साथी का इस्तेमाल कैसे करना चाहेंगे?', 'Namaste! How would you like to use Saathi?'],
   gGuide: ['📖 Saathi kaise kaam karta hai', '📖 साथी कैसे काम करता है', '📖 How it works'],
   pTitle: ['🔒 Aapki privacy zaroori hai', '🔒 आपकी प्राइवेसी ज़रूरी है', '🔒 Your privacy matters'],
