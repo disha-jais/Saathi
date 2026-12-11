@@ -26,7 +26,7 @@ log = logging.getLogger("saathi.tts")
 CACHE = Path(__file__).resolve().parent / "tts_cache"
 MODEL = "eleven_multilingual_v2"          # the best Hindi of their models
 DEFAULT_VOICE = "OtEfb2LVzIE45wdYe54M"    # the voice chosen for Saathi in the ElevenLabs voice library
-DEFAULT_GUIDE_VOICE = "zT03pEAEi0VHKciJODfn"
+DEFAULT_GUIDE_VOICE = "cjVigY5qzO86Huf0OWal"   # Eric, "smooth, trustworthy": the male voice of the demo video
 SETTINGS = {"stability": 0.55, "similarity_boost": 0.8, "style": 0.1, "use_speaker_boost": True, "speed": 0.9}
 _locks: dict[str, asyncio.Lock] = {}
 _rejected = False   # ElevenLabs refused the key: use the browser voice until the server restarts
@@ -41,8 +41,8 @@ def voice():
 
 
 def guide_voice():
-    """The 'How it works' guide speaks with a male voice (Raju, a Hindi voice from the ElevenLabs library), so it is
-    clearly the guide and not Saathi on the call."""
+    """The 'How it works' guide speaks with a male voice (Eric, as in the demo video), so it is clearly the guide
+    and not Saathi on the call."""
     return os.environ.get("ELEVENLABS_GUIDE_VOICE_ID", DEFAULT_GUIDE_VOICE)
 
 
