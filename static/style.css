@@ -304,6 +304,8 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .rolecard { grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; transition: border-color .15s, transform .15s; }
 .rolecard > span:first-child, .rolecard small { grid-column: 1; }
 .rolecard .go { grid-column: 2; grid-row: 1 / span 2; font-size: 1.6rem; color: var(--ink); transition: transform .15s; }
+.rolecard { background: #CFE7DF; border-color: #A9D2C5; }   /* the same light green as the Saathi icon */
+.rolecard small { color: var(--text); }
 .rolecard:hover, .rolecard:focus-visible { border-color: var(--ink); }
 .rolecard:hover .go, .rolecard:focus-visible .go { transform: translateX(4px); }
 /* welcome: how Saathi works, three numbered steps */
