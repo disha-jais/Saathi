@@ -155,6 +155,10 @@
       <button class="brand" data-home aria-label="Saathi: go to the start screen"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</button>
       <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
     </div>
+    <div data-tab="home settings" class="card off" id="delAsk" hidden>
+      <h2 id="delAskText"></h2>
+      <div class="actions"><button id="delYes" class="danger" data-t="delYes"></button><button id="delNo" data-t="delNo"></button></div>
+    </div>
     <h1 class="hello" data-tab="home" id="hello"></h1>
     <p data-tab="home" class="lead" id="nextCall"></p>
     <div data-tab="home" class="card today-card" id="todayElder" hidden></div>
@@ -205,6 +209,13 @@
       <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
     </div>
     <p data-tab="home" class="note" data-t="note112"></p>
+    <div data-tab="settings" class="card">
+      <h2 data-t="dataTitle"></h2>
+      <button class="ghost wide" data-reset data-t="resetBtn"></button>
+      <button class="danger wide" id="delHistory" data-t="delHistory"></button>
+      <button class="danger wide" id="delAccount" data-t="delAccount"></button>
+      <p class="hint" data-t="dataHint"></p>
+    </div>
     <button data-tab="settings" class="link" id="guideElder" data-t="gHelp"></button>
     <button data-tab="settings" class="link" data-switch data-t="switchRole"></button>
   </section>
@@ -380,6 +391,14 @@
     <div class="card" data-tab="settings">
       <h2>Details</h2>
       <dl class="facts" id="facts"></dl>
+    </div>
+    <div data-tab="settings" class="card">
+      <h2>Privacy and data</h2>
+      <button class="ghost wide" data-reset>▶ Show the welcome steps again</button>
+      <p class="hint" id="delPending" hidden></p>
+      <button class="danger wide" id="delHistory">Delete history</button>
+      <button class="danger wide" id="delAccount">Remove from Saathi</button>
+      <p class="hint" id="delHint"></p>
     </div>
     <button data-tab="settings" class="ghost wide" id="addElder">➕ Follow another elder (e.g. Nani)</button>
     <button data-tab="settings" class="link" id="guideFamily">❓ How to use Saathi</button>

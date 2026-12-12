@@ -468,3 +468,8 @@ body:has(.tabs) .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
 .badge.warn, .weekrows li.warn { background: var(--alert); color: var(--ink); }
 .tabs button[aria-current] { color: #fff; background: rgba(255,255,255,.12); }
 .tabs button[aria-current] svg { color: var(--terra); }
+
+/* ---- deleting data ---- */
+button.danger { background: var(--card); border-color: var(--red); color: var(--red); font-weight: 700; border-radius: 999px; }
+button.danger:hover { background: #FBEAE7 !important; border-color: var(--red) !important; }
+.actions button.danger:first-child { background: var(--red); border-color: var(--red); color: #fff; }

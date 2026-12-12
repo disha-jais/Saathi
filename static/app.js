@@ -154,6 +154,50 @@ function tabs(role) {
   paintTab(role);
 }
 
+// ---------- reset the welcome steps, and delete data ----------
+// Reset shows the welcome screen and the how-to guide again; nothing is deleted and this phone stays signed in.
+document.addEventListener('click', ev => {
+  if (!ev.target.closest('[data-reset]') || busy) return;
+  ['elder', 'family'].forEach(r => localStorage.removeItem('saathi.guide.' + r));
+  closeLive(); famView = 'home'; store.role = null; route();
+});
+async function deleteData(what) {
+  try { return await api('/api/data/delete', { method: 'POST', body: { what } }); }
+  catch (ex) { toast(ex.message); }
+}
+function elderGone() {   // this elder's account no longer exists
+  closeLive(); store.setToken('elder', null); localStorage.removeItem('saathi.guide.elder'); ME = null; store.role = null; route();
+}
+function elderData(e) {
+  const ask = e.delete_request;
+  $('#delAsk').hidden = !ask;
+  if (ask) $('#delAskText').textContent = t(ask.what === 'account' ? 'delAskAccount' : 'delAskHistory', { name: ask.by });
+  const answer = async yes => {
+    if (yes && !confirm(t(ask.what === 'account' ? 'sureAccount' : 'sureHistory'))) return;
+    try {
+      const r = await api('/api/data/answer', { method: 'POST', body: { yes } });
+      if (r.deleted === 'account') return elderGone();
+      toast(t(yes ? 'deleted' : 'kept')); route();
+    } catch (ex) { toast(ex.message); }
+  };
+  $('#delYes').onclick = () => answer(true);
+  $('#delNo').onclick = () => answer(false);
+  $('#delHistory').onclick = async () => { if (confirm(t('sureHistory')) && await deleteData('history')) { toast(t('deleted')); route(); } };
+  $('#delAccount').onclick = async () => { if (confirm(t('sureAccount')) && await deleteData('account')) elderGone(); };
+}
+function familyData(e) {
+  const L = e.family_label, ask = e.delete_request;
+  $('#delAccount').textContent = `Remove ${L} from Saathi`;
+  $('#delHint').textContent = `${L} must agree on their own phone. Nothing is deleted until then.`;
+  $('#delPending').hidden = !ask;
+  if (ask) $('#delPending').textContent = `⏳ Waiting for ${L} to agree to ${ask.what === 'account' ? 'being removed' : 'deleting the history'} (asked by ${ask.by}).`;
+  const request = async (what, question) => {
+    if (confirm(question) && await deleteData(what)) { toast(`Asked ${L}. Nothing is deleted until they agree.`); familyRefresh(); }
+  };
+  $('#delHistory').onclick = () => request('history', `Ask ${L} to delete all check-ins, recordings and notes? This cannot be undone once they agree.`);
+  $('#delAccount').onclick = () => request('account', `Ask ${L} to remove their account and everything in it? This cannot be undone once they agree.`);
+}
+
 // ---------- router ----------
 async function route() {
   const role = store.role;
@@ -353,6 +397,7 @@ async function elderHome(e) {
   });
   renderReminders(reminders, e.family_label, () => route());
   notifyCard();
+  elderData(e);
   tabs('elder');
   $('#sosList').innerHTML = (e.contacts || []).map(c =>
       `<a class="sosbtn" href="tel:${esc(c.phone)}">📞 ${esc(c.name)} <small>${esc(c.relation)}</small></a>`).join('')
@@ -736,6 +781,7 @@ async function familyHome(e, myName) {
     ['Family linked', e.family.map(f => f.name).join(', ')],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   $('#noAlerts').hidden = !!($('#helpCards').children.length || $('#trendCards').children.length || open.length);
+  familyData(e);
   if (tab === 'history') tab = 'home';
   tabs('family');
   if (y) scrollToY(y);
@@ -1434,12 +1480,15 @@ function openOthers() {
 function openLive() {
   closeLive();
   openOthers();
-  const role = store.role, t = store.token(role);
-  if (!t) return;
-  const ws = new WebSocket(wsURL(t));
+  const role = store.role, token = store.token(role);
+  if (!token) return;
+  const ws = new WebSocket(wsURL(token));
   live = ws;
   ws.onmessage = async m => {
     const ev = JSON.parse(m.data);
+    if (ev.type === 'removed') { if (role === 'elder') return elderGone(); toast('This account was removed'); return route(); }
+    if (ev.type === 'data_deleted') toast(role === 'elder' ? t('deleted') : 'The history was deleted');
+    if (ev.type === 'delete_refused' && role === 'family') toast(`${FAM?.e?.family_label || 'Your elder'} chose to keep the data`);
     if (ev.type === 'family_linked' && role === 'elder') toast(t('justLinked', { name: ev.name }));
     if (ev.type === 'elder_updated' && role === 'family') toast('Settings were updated');
     if (ev.type === 'reviewed' && role === 'family' && ev.by !== FAM?.myName) toast(`${ev.by} marked it ${ev.action}`);

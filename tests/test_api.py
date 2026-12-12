@@ -607,3 +607,41 @@ def test_guide_voice_speaks_the_demo_tours_lines():
     r = c.get("/api/guide-voice", params={"key": "tr31", "lang": "hindi"})
     assert r.status_code == 200
     assert c.get("/api/guide-voice", params={"key": "tr99"}).status_code == 404
+
+
+def test_family_can_only_ask_to_delete(pair):
+    E, F = pair
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    assert c.post("/api/data/delete", json=dict(what="history"), headers=F).json() == dict(pending="history")
+    assert c.get("/api/calls", headers=E).json()["calls"]   # still there
+    assert c.get("/api/me", headers=E).json()["elder"]["delete_request"]["by"] == "Priya"
+    assert c.post("/api/data/answer", json=dict(yes=True), headers=F).status_code == 403
+    c.post("/api/data/answer", json=dict(yes=False), headers=E)
+    assert c.get("/api/me", headers=E).json()["elder"]["delete_request"] is None
+    assert c.get("/api/calls", headers=E).json()["calls"]
+
+
+def test_elder_agrees_and_history_goes(pair):
+    E, F = pair
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    c.post("/api/notes", json=dict(text="Spoke to her"), headers=F)
+    c.post("/api/data/delete", json=dict(what="history"), headers=F)
+    assert c.post("/api/data/answer", json=dict(yes=True), headers=E).json() == dict(deleted="history")
+    assert c.get("/api/calls", headers=E).json()["calls"] == []
+    assert c.get("/api/notes", headers=F).json()["notes"] == []
+    assert c.get("/api/me", headers=F).json()["elder"]["name"] == "Sunita Sharma"
+
+
+def test_elder_deletes_account(pair):
+    E, F = pair
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    assert c.post("/api/data/delete", json=dict(what="account"), headers=E).json() == dict(deleted="account")
+    assert c.get("/api/me", headers=E).status_code == 401
+    assert c.get("/api/me", headers=F).status_code == 401
+
+
+def test_no_ring_again_after_deleting_today(pair):
+    E, _ = pair
+    c.patch("/api/elders/me", json=dict(call_time="00:00"), headers=E)
+    c.post("/api/data/delete", json=dict(what="history"), headers=E)
+    assert c.get("/api/me", headers=E).json()["elder"]["today"]["state"] == "done"

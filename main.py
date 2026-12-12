@@ -14,6 +14,7 @@ import re
 import secrets
 import sqlite3
 import sys
+from typing import Literal
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -210,6 +211,8 @@ def db():
 MIGRATIONS = [
     ("elders", "demo", "INTEGER NOT NULL DEFAULT 0"),   # sample family from "Try a demo"
     ("elders", "call_days", "TEXT NOT NULL DEFAULT '0123456'"),   # days Saathi calls: 0 Monday ... 6 Sunday
+    ("elders", "delete_request", "TEXT"),   # a family member asked to delete; waits for the elder's yes
+    ("elders", "quiet_day", "TEXT"),        # history was deleted this day, so don't ring again for it
     ("tts_parts", "voice", "TEXT"),   # a voice other than Saathi's own (the male guide voice); NULL = Saathi
 ]
 
@@ -267,6 +270,7 @@ def elder_out(row, con, for_family=False):
         phone=row["phone"], call_time=row["call_time"], call_days=row["call_days"], language=row["language"],
         consent=dict(calls=bool(row["consent_calls"]), share=bool(row["consent_share"]), record=bool(row["consent_record"])),
         family=family, demo=bool(row["demo"]), contacts=contacts_out(con, row["id"]),
+        delete_request=json.loads(row["delete_request"]) if row["delete_request"] else None,
     )
     if not for_family:
         out["link_code"] = row["link_code"]
@@ -921,6 +925,8 @@ def today_status(con, e, at=None):
     last = tries[-1] if tries else None
     if row:
         state = "missed" if row["status"] == "missed" else "done"
+    elif e["quiet_day"] == day.isoformat():
+        state = "done"
     elif not e["consent_calls"]:
         state = "off"
     elif not is_call_day(e, day) and not tries:
@@ -1405,6 +1411,73 @@ def list_notes(limit: int = 20, me=Depends(whoami)):
         rows = con.execute("SELECT * FROM notes WHERE elder_id = ? ORDER BY id DESC LIMIT ?",
                            (me["elder_id"], min(max(limit, 1), 100))).fetchall()
     return dict(notes=[dict(id=r["id"], call_id=r["call_id"], author=r["author"], text=r["text"], created_at=r["created_at"]) for r in rows])
+
+
+# ---------- deleting data ----------
+# The elder can delete at once. A family member can only ask; nothing is deleted until the elder says yes.
+class DeleteIn(BaseModel):
+    what: Literal["history", "account"]
+
+
+class AnswerIn(BaseModel):
+    yes: bool
+
+
+def erase(con, e, what):
+    """history: calls, recordings, notes, medicine log and ring attempts; the profile and settings stay.
+    account: everything about this elder, including the family links."""
+    con.execute("PRAGMA secure_delete = ON")   # overwrite on disk, don't just unlink
+    if what == "account":
+        con.execute("DELETE FROM doses WHERE elder_id = ?", (e["id"],))
+        con.execute("DELETE FROM elders WHERE id = ?", (e["id"],))   # the rest goes with it (ON DELETE CASCADE)
+        return
+    at = ist_now()
+    today = at.astimezone(history.IST).date()
+    # if today's call time has passed, don't ring again just because the record of it is gone
+    quiet = today.isoformat() if at >= at_time(today, e["call_time"]) else None
+    for table in ("notes", "calls", "doses", "attempts"):   # recordings and reviews go with their calls
+        con.execute(f"DELETE FROM {table} WHERE elder_id = ?", (e["id"],))
+    con.execute("UPDATE elders SET delete_request = NULL, quiet_day = ? WHERE id = ?", (quiet, e["id"]))
+
+
+async def tell_deleted(elder_id, what):
+    await hub.send(elder_id, dict(type="removed" if what == "account" else "data_deleted"))
+
+
+@app.post("/api/data/delete")
+async def delete_data(body: DeleteIn, me=Depends(whoami)):
+    with db() as con:
+        e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        if me["role"] == "elder":
+            erase(con, e, body.what)
+        else:
+            ask = dict(what=body.what, by=me["name"], at=now())
+            con.execute("UPDATE elders SET delete_request = ? WHERE id = ?", (json.dumps(ask, ensure_ascii=False), e["id"]))
+    if me["role"] == "elder":
+        await tell_deleted(me["elder_id"], body.what)
+        return dict(deleted=body.what)
+    await hub.send(me["elder_id"], dict(type="delete_request", by=me["name"]))
+    return dict(pending=body.what)
+
+
+@app.post("/api/data/answer")
+async def answer_delete(body: AnswerIn, me=Depends(whoami)):
+    if me["role"] != "elder":
+        raise HTTPException(403, "Only the elder can answer this")
+    with db() as con:
+        e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        if not e["delete_request"]:
+            raise HTTPException(404, "There is nothing to answer")
+        what = json.loads(e["delete_request"])["what"]
+        if body.yes:
+            erase(con, e, what)
+        else:
+            con.execute("UPDATE elders SET delete_request = NULL WHERE id = ?", (e["id"],))
+    if body.yes:
+        await tell_deleted(me["elder_id"], what)
+        return dict(deleted=what)
+    await hub.send(me["elder_id"], dict(type="delete_refused"))
+    return dict(deleted=None)
 
 
 # ---------- demo mode (sample family; its own file) ----------
