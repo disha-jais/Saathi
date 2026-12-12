@@ -387,6 +387,7 @@ function welcome() {
   $('#whoBack').onclick = () => { heroSeen = false; heroStay = true; route(); };
   const begin = () => { clearTimeout(heroTimer); heroSeen = true; const hero = $('#hero'); if (hero) hero.hidden = true; scrollToY(0); };
   $('#getStarted').onclick = begin;
+  $('#watchHow').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=5`);
   heroWait = () => { clearTimeout(heroTimer); if (!heroSeen && !heroStay) heroTimer = setTimeout(begin, HERO_MS); };
   heroWait();
   // the parent goes straight to their code; a son or daughter sees the video and then sets everything up

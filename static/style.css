@@ -788,3 +788,19 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .hero .tagline p:first-child { font-size: min(1.2rem, 4.7vw); font-weight: 700; color: #fff; }
 .hero { justify-content: center; }
 .hero .artbox { flex: none; margin-bottom: 20px; }
+
+/* choose who you are: the walkthrough video, between the two cards and the emergency line */
+.who .watchhow { flex: none; align-self: center; margin-top: 18px; padding: 10px 22px; min-height: 48px; border: 2px solid rgba(36, 91, 85, .35); border-radius: 999px; background: transparent; color: #245B55; font-weight: 700; font-size: 1.02rem; box-shadow: none !important; }
+/* everything on this screen has to fit without scrolling, so the cards give up height for the video button */
+.who .halves { gap: 12px; }
+.who .half { min-height: 126px; padding-top: 14px; padding-bottom: 14px; }
+.who .watchhow { margin-top: 14px; }
+@media (max-height: 700px) {
+  .who .half { min-height: 0; padding-top: 10px; padding-bottom: 10px; }
+  .who .half .pic { width: 44px; height: 44px; font-size: 1.35rem; }
+  .who .half small { font-size: .9rem; }
+  .who .watchhow { margin-top: 8px; min-height: 42px; padding: 6px 18px; }
+  .screen.who .foot p:first-child { padding: 6px 0; }
+}
+/* very small screens or very large text: let it scroll, so nothing is ever cut off */
+html:has(body[data-screen="t-welcome"] .screen.who) { overflow-y: auto; }
