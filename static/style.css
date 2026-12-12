@@ -775,3 +775,9 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .screen.who .foot { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; margin: -14px 0 0; padding: 0; border: 0; }
 .screen.who .foot p:first-child { margin: auto 0; padding: 14px 0; }
 .screen.who .foot .pills { margin: 0; }
+/* swiping between pages */
+.slide-next { animation: slide-next .22s ease-out; }
+.slide-back { animation: slide-back .22s ease-out; }
+@keyframes slide-next { from { transform: translateX(40px); opacity: .3; } }
+@keyframes slide-back { from { transform: translateX(-40px); opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .slide-next, .slide-back { animation: none; } }

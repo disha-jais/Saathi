@@ -2030,3 +2030,58 @@ document.addEventListener('visibilitychange', async () => {
   const me = await api('/api/me').catch(() => null);
   if (me && !busy && store.role === 'elder') elderHome(me.elder);
 });
+
+// ---------- swiping between pages ----------
+// Swipe right to go back, left to go on. A swipe only presses a button that is already on the screen, and never one
+// that starts a call, gives consent or creates an account.
+const SWIPE_SCREENS = ['t-welcome', 't-elderlogin', 't-start', 't-setup', 't-link', 't-onboard', 't-guide', 't-elder', 't-family', 't-history'];
+const onScreen = sel => [...document.querySelectorAll(sel)].find(el => el.getClientRects().length);
+const BACK_BUTTONS = '.pagenav .back, #gBack, #obBack, #obArrow, #back, #whoBack, #startBack, #linkBack, #app [data-switch].link';
+
+// forward = true for a swipe to the left. Returns true when it moved.
+function swipePage(forward) {
+  if (!SHEET.hidden || !$('#langMenu').hidden || $('#videoBox')) return false;
+  const press = el => { el.click(); return true; };
+  const opening = onScreen('#splash button, #getStarted');
+  if (opening) return forward && press(opening);
+  if (!SWIPE_SCREENS.includes(document.body.dataset.screen)) return false;
+  // the last setup step's button creates the account, so that one has to be tapped
+  const onward = forward && onScreen(onScreen('#setup fieldset[data-step="3"]') ? '#gNext, #obNext' : '#gNext, #obNext, #next');
+  if (onward) return press(onward);
+  const back = !forward && onScreen(BACK_BUTTONS);
+  if (back) return press(back);
+  if (onScreen('.pagenav .back')) return false;   // inside one part of a tab: only back
+  const tabButtons = [...document.querySelectorAll('.tabs button')];
+  const next = tabButtons[tabButtons.findIndex(b => b.hasAttribute('aria-current')) + (forward ? 1 : -1)];
+  return next && tabButtons.some(b => b.hasAttribute('aria-current')) ? press(next) : false;
+}
+
+// things that are themselves dragged sideways
+const dragsSideways = el => {
+  // a text box only while they are typing in it: an empty box is a large thing to start a swipe on
+  if (el.closest('input[type=range], select, video[controls], .sheetback, .chart') || (el === document.activeElement && el.matches('input, textarea'))) return true;
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+  }
+  return false;
+};
+let swipeFrom = null;
+document.addEventListener('touchstart', ev => {
+  const p = ev.touches[0];
+  swipeFrom = ev.touches.length === 1 && !dragsSideways(ev.target) ? { x: p.clientX, y: p.clientY, at: Date.now() } : null;
+}, { passive: true });
+document.addEventListener('touchend', ev => {
+  const from = swipeFrom; swipeFrom = null;
+  if (!from) return;
+  const p = ev.changedTouches[0], dx = p.clientX - from.x, dy = p.clientY - from.y;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - from.at > 800) return;   // a scroll or a tap
+  const forward = dx < 0;
+  if (!swipePage(forward)) return;
+  setTimeout(() => {   // the new page slides in from the side it came from
+    const page = app.querySelector('.screen'); if (!page) return;
+    const cls = forward ? 'slide-next' : 'slide-back';
+    page.classList.remove('slide-next', 'slide-back'); void page.offsetWidth;
+    page.classList.add(cls);
+    page.addEventListener('animationend', () => page.classList.remove(cls), { once: true });
+  }, 30);
+}, { passive: true });
