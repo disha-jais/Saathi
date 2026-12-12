@@ -155,7 +155,7 @@ function welcome() {
       startTour(role);   // the arrow, the subtitles and the voice (tour.js)
     } catch (ex) { toast(ex.message); }
   };
-  $('#seeElder').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=4`);   // the elder's video (video/make_elder_video.py)
+  $('#seeElder').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=5`);   // the elder's video (video/make_elder_video.py)
   $('#seeFamily').onclick = walk('family');
 }
 

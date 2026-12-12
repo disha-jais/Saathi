@@ -37,7 +37,7 @@ import tts  # noqa: E402  (the app's own voice settings)
 
 VOICES = {'narrator': tts.DEFAULT_GUIDE_VOICE,          # Amit
           'saathi': tts.voice(),                        # the voice Saathi really calls with
-          'sharma': 'zT03pEAEi0VHKciJODfn'}             # Raju
+          'sharma': 'LuN0fbpldemhhWn9yLaT'}             # Dr. Sahni, an elderly Indian man
 
 
 def speech(who, text):
