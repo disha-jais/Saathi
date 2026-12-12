@@ -584,25 +584,22 @@ body.kp .dial .space { display: none; }
 .hero .bigname { margin: 0; color: #fff; font-size: 4.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
 
 /* ---- who is using this phone: two big halves ---- */
-.who { display: flex; flex-direction: column; min-height: calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.who { display: flex; flex-direction: column; }
 .who h1 { margin: 6px 0 14px; font-size: 2.1rem; }
-.who .halves { flex: 1; display: flex; flex-direction: column; gap: 14px; }
-.who .half { flex: 1; position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; width: 100%; min-height: 190px; margin: 0; padding: 20px; border: 0; border-radius: 28px; text-align: left; }
-.who .half.me, .who .half.me:hover { background: #fff !important; color: var(--ink); }
+.who .halves { display: flex; flex-direction: column; gap: 14px; }
+.who .half { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 128px; margin: 0; padding: 20px 16px; border-radius: 24px; border: 2px solid transparent; text-align: left; }
+.who .half.me, .who .half.me:hover { background: #fff !important; color: var(--ink); border-color: #e7e2d8; }
 .who .half.kin, .who .half.kin:hover { background: #245B55 !important; color: #fff; }
-.who .half .pic { position: absolute; top: 18px; left: 20px; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: #245B55; }
+.who .half .pic { flex: none; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: #245B55; }
 .who .half.kin .pic { background: #DDAA83; color: #2A2F2D; }
-.who .half b { font-size: 1.7rem; line-height: 1.15; }
-.who .half small { font-size: 1rem; opacity: .85; padding-right: 56px; }
-.who .half .arrow { position: absolute; right: 18px; bottom: 18px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #245B55; color: #fff; font-size: 1.4rem; }
-.who .half.kin .arrow { background: #F7F4EC; color: #245B55; }
+.who .half .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.who .half b { font-size: 1.3rem; line-height: 1.2; }
+.who .half small { font-size: .95rem; line-height: 1.35; opacity: .85; }
+.who .half .arrow { flex: none; font-size: 2rem; line-height: 1; opacity: .8; }
 .who .half:active { transform: scale(.98); }
 .who .legal { margin: 14px 0 4px; text-align: center; }
 .who .note { text-align: center; }
 /* ---- fit on small phones and at the bigger text sizes ---- */
-.who .half { justify-content: flex-start; min-height: 0; }
-.who .half .pic { position: static; flex: none; margin-bottom: auto; }
-.who .half b { margin-top: 12px; }
 .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tile { font-size: min(.85rem, 3.7vw) !important; }
@@ -635,3 +632,15 @@ body.kp .dial .space { display: none; }
 #famCall .face { width: 80px; height: 80px; }
 #famCall .face svg { width: 34px; height: 34px; }
 .pagenav.menu button { min-height: 54px; }
+
+/* ---- code screen, and the video with its thumbnail and language gear ---- */
+.codeaa { align-self: flex-end; margin-bottom: 12px; }
+#codeForm { width: 100%; }
+.agree { text-align: center; }
+.vidwrap { position: relative; width: fit-content; max-width: 100%; margin: 12px auto 0; }
+.onboard .vidwrap video { height: 48vh; margin: 0; background: #245B55; object-fit: cover; }
+.vidplay { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); width: 72px; height: 72px; min-height: 0; padding: 0 0 0 6px; border-radius: 50%; border: 0; background: #F7F4EC !important; color: #245B55; font-size: 1.8rem; }
+.vidplay[hidden], .vidmenu[hidden] { display: none; }
+.vidgear { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgba(255,255,255,.92) !important; color: #245B55; font-size: 1.3rem; }
+.vidmenu.langpick { position: absolute; top: 60px; right: 10px; left: 10px; grid-template-columns: 1fr; margin: 0; padding: 8px; background: #fff; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.codeaa { position: static !important; display: block; margin-left: auto; }

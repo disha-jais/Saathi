@@ -150,7 +150,8 @@ const T = {
   // the elder signs in with the family's code, then agrees
   codeTitle: ['Code likhiye', 'कोड लिखिए', 'Enter your code'],
   codeText: ['Aapke parivaar ne jo 6 number diye hain, woh yahan likhiye', 'आपके परिवार ने जो 6 नंबर दिए हैं, वह यहाँ लिखिए', 'Type the 6 numbers your family gave you'],
-  codeGo: ['Andar aayein', 'अंदर आएँ', 'Sign in'],
+  codeGo: ['Haan, andar aayein', 'हाँ, अंदर आएँ', 'Agree and sign in'],
+  codeAgree: ['Saathi aapko roz call karega, parivaar ko aapka haal batayega aur aapki awaaz record karega. Settings mein kabhi bhi band kar sakte hain.', 'साथी आपको रोज़ कॉल करेगा, परिवार को आपका हाल बताएगा और आपकी आवाज़ रिकॉर्ड करेगा। सेटिंग में कभी भी बंद कर सकते हैं।', 'Saathi will call you daily, tell your family how you are, and record your voice. You can turn any of these off in Settings.'],
   codeShort: ['Code mein 6 number hote hain', 'कोड में 6 नंबर होते हैं', 'The code has 6 numbers'],
   codeWrong: ['Code sahi nahi hai. Parivaar se naya code maangiye.', 'कोड सही नहीं है। परिवार से नया कोड माँगिए।', "That code didn't match. Ask your family for a new one."],
   accTitle: ['{name} ne aapke liye Saathi lagaya hai', '{name} ने आपके लिए साथी लगाया है', '{name} set up Saathi for you'],
@@ -159,11 +160,11 @@ const T = {
   accYes: ['Haan, shuru karein', 'हाँ, शुरू करें', 'Yes, start'],
   accNo: ['Abhi nahi', 'अभी नहीं', 'Not now'],
   // who is using this phone
-  whoTitle: ['Aap kaun hain?', 'आप कौन हैं?', 'Who are you?'],
-  meTitle: ['Apne liye', 'अपने लिए', 'For myself'],
-  meSub: ['Saathi mujhe roz call karega', 'साथी मुझे रोज़ कॉल करेगा', 'Saathi will call me every day'],
-  kinTitle: ['Parivaar ke liye', 'परिवार के लिए', 'For my family'],
-  kinSub: ['Apnon ka roz haal jaaniye', 'अपनों का रोज़ हाल जानिए', 'See how your loved one is each day'],
+  whoTitle: ['Yeh phone kiska hai?', 'यह फ़ोन किसका है?', 'Who is using this phone?'],
+  meTitle: ['Main maa ya papa hoon', 'मैं माँ या पापा हूँ', 'I am the parent'],
+  meSub: ['Bete ya beti ka diya code likhiye', 'बेटे या बेटी का दिया कोड लिखिए', 'I have a code from my child'],
+  kinTitle: ['Main beta ya beti hoon', 'मैं बेटा या बेटी हूँ', 'I am their son or daughter'],
+  kinSub: ['Maa-papa ke liye Saathi lagaiye', 'माँ-पापा के लिए साथी लगाइए', 'Set up Saathi for Mum or Dad'],
   // health patterns over months
   patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
   patAsk: ['{name} chahte hain ki Saathi aapki baaton mein baar-baar hone wali cheezein dekhe. Theek hai?', '{name} चाहते हैं कि साथी आपकी बातों में बार-बार होने वाली चीज़ें देखे। ठीक है?', '{name} would like Saathi to look for things that keep coming back in your check-ins. Is that okay?'],
@@ -174,7 +175,7 @@ const T = {
   patOff: ['Band karein', 'बंद करें', 'Turn off'],
   // onboarding, and Saathi's voice
   ob_video: ['Pehle yeh dekhiye', 'पहले यह देखिए', 'Watch this first'],
-  ob_video_sub: ['Bhasha chuniye, phir video chalaiye', 'भाषा चुनिए, फिर वीडियो चलाइए', 'Choose your language, then play the video'],
+  ob_video_sub: ['Video chalaiye. Bhasha badalne ke liye ⚙ dabaiye.', 'वीडियो चलाइए। भाषा बदलने के लिए ⚙ दबाइए।', 'Play the video. Tap ⚙ to change its language.'],
   ob_size: ['Akshar kitne bade?', 'अक्षर कितने बड़े?', 'How big should the words be?'],
   ob_size_sub: ['Jo aaram se padh sakein, woh chuniye', 'जो आराम से पढ़ सकें, वह चुनिए', 'Pick the one that is easy to read'],
   ob_voice: ['Saathi ki awaaz', 'साथी की आवाज़', "Saathi's voice"],

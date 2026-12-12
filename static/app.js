@@ -339,8 +339,7 @@ async function route() {
       role === 'family' ? dropFam(store.token('family')) : store.setToken(role, null);
       store.role = null; return route();
     }
-    if (!localStorage.getItem('saathi.guide.' + role)) {   // first time on this phone: how to use it
-      if (role === 'elder') ME = me.elder;
+    if (role === 'family' && !localStorage.getItem('saathi.guide.family')) {   // first time on this phone: how to use it
       openLive();
       return onboard(role, me.elder, route);
     }
@@ -359,11 +358,10 @@ function welcome() {
   show('t-welcome');
   $('#hero').hidden = heroSeen;
   $('#getStarted').onclick = () => { heroSeen = true; $('#hero').hidden = true; scrollToY(0); };
-  $('#heroWatch').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=5`);
-  // right after "who are you?": how Saathi works for that person, then setup (elder) or the link code (family)
+  // the parent goes straight to their code; a son or daughter sees the video and then sets everything up
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const role = b.dataset.role; store.role = role;
-    if (!localStorage.getItem('saathi.guide.' + role) && !store.token(role)) return onboard(role, null, route);
+    if (role === 'family' && !localStorage.getItem('saathi.guide.family') && !store.token(role)) return onboard(role, null, route);
     route();
   });
 }
@@ -403,8 +401,12 @@ function elderLogin() {
     if (code.length !== 6) { err.textContent = t('codeShort'); err.hidden = false; return form.code.focus(); }
     try {
       const res = await api('/api/elder-login', { method: 'POST', role: null, body: { code } });
+      closeLive();
       localStorage.setItem('saathi.lang', res.elder.language);
-      store.setToken('elder', res.token); route();
+      store.setToken('elder', res.token);
+      // signing in is their yes, as written above the button; each part can be turned off in Settings
+      if (!res.elder.accepted) await api('/api/elders/me/accept', { method: 'POST', body: { consent_calls: true, consent_share: true, consent_record: true } });
+      route();
     } catch (ex) { err.textContent = ex.status === 404 ? t('codeWrong') : ex.message; err.hidden = false; }
   };
 }
@@ -818,7 +820,17 @@ function onboard(role, e, done) {
   const steps = role === 'elder' ? ['video', 'size', 'voice'] : ['video', 'size'];
   if (role === 'elder') $('#obVoice').append($('#t-voice').content.cloneNode(true));
   const video = $('#obVideo');
-  const load = () => { video.src = `/static/video/saathi-${role}-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=${role === 'elder' ? 5 : 4}`; };
+  const play = $('#obPlay'), gear = $('#obGear'), langs = $('#obLangs');
+  const openLangs = on => { langs.hidden = !on; gear.setAttribute('aria-expanded', String(on)); };
+  const load = () => {
+    const l = ['hinglish', 'hindi', 'en'][tl()];
+    video.controls = false; play.hidden = false; openLangs(false);
+    video.poster = `/static/video/poster-${l}.jpg`;
+    video.src = `/static/video/saathi-${role}-${l}.mp4?v=${role === 'elder' ? 5 : 4}`;
+  };
+  play.onclick = () => { openLangs(false); video.play().catch(() => {}); };
+  video.onplay = () => { video.controls = true; play.hidden = true; };
+  gear.onclick = () => { video.pause(); openLangs(langs.hidden); };
   let i = 0;
   const draw = () => {
     const step = steps[i];
