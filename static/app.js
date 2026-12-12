@@ -51,7 +51,7 @@ function scrolledY() { return document.getElementById('screen')?.scrollTop || wi
 // they log out, so picking their side again goes straight back.
 document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-home]') || busy) return;
-  closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; heroSeen = true; store.role = null;
+  closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; elderMine = false; heroSeen = true; store.role = null;
   route();
 });
 
@@ -72,7 +72,7 @@ document.addEventListener('click', async ev => {
     FAM = null;
   }
   if (role === 'elder') phoneReminder(null);   // logged out: no more call notifications
-  closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; heroSeen = true; store.role = null; route();
+  closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; elderMine = false; heroSeen = true; store.role = null; route();
 });
 
 // Language button on every screen. The family's screens are translated by flang.js.
@@ -169,10 +169,9 @@ const TABS = {
   family: [['home', 'Home'], ['history', 'History'], ['alerts', 'Alerts'], ['settings', 'Settings']],
 };
 let tab = 'home';
+let elderMine = false;   // the parent has one screen (calling); this is their permissions and data, behind a small link
 // Long tabs are split: the tab shows a short list, and each row opens one part on its own page.
 const PAGES = {
-  'elder settings': [['call', '📞', 'choices', '.card:has([data-consent])'], ['bell', '🔔', 'pgNotify', '#notifyCard'],
-    ['data', '🔒', 'dataTitle', '#patOnCard, .card:has(#delAccount), #guideElder']],
   'family home': [['today', '💬', "Today's check-in", '#today'], ['week', '🗓️', 'This week', '#weekCard'], ['notes', '📝', 'Family notes', '.card:has(#noteForm)']],
   'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)'],
     ['people', '🆘', 'People nearby', '#contactsCard'], ['bell', '🔔', 'Notifications', '#notifyCard'],
@@ -634,7 +633,12 @@ async function elderHome(e) {
   notifyCard();
   elderData(e);
   elderPatterns(e);
-  tabs('elder');
+  // no bar for the parent: everything else is looked after by the family
+  const open = (mine) => { elderMine = mine; tab = mine ? 'settings' : 'home'; scrollToY(0); paintTab('elder'); };
+  $('#elderMine').onclick = () => open(true);
+  $('#elderBack').onclick = () => open(false);
+  tab = elderMine ? 'settings' : 'home';
+  paintTab('elder');
   quickTiles(e);
   $('#sosList').innerHTML = (e.contacts || []).map(c =>
       `<a class="sosbtn" href="tel:${esc(c.phone)}">📞 ${esc(c.name)} <small>${esc(c.relation)}</small></a>`).join('')
@@ -670,15 +674,12 @@ const TILE = {
 };
 const tileIcon = k => `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TILE[k]}</svg>`;
 function quickTiles(e) {
-  const near = e.contacts?.[0];
   $('#quickTiles').innerHTML =
-    (near ? `<a class="tile" href="tel:${esc(near.phone)}">${tileIcon('call')}<span>${esc(t('qCall', { name: near.name }))}</span></a>`
-      : `<button type="button" class="tile" data-go-family>${tileIcon('call')}<span>${esc(t('tabFamily'))}</span></button>`)
+    (e.contacts || []).map(c => `<a class="tile" href="tel:${esc(c.phone)}">${tileIcon('call')}<span>${esc(t('qCall', { name: c.name }))}</span></a>`).join('')
     + `<button type="button" class="tile" data-msg>${tileIcon('mic')}<span>${esc(t('qMsg'))}</span></button>`
     + `<a class="tile sos112" href="tel:112">${tileIcon('warn')}<span>${esc(t('qSos'))}</span></a>`;
+  $('#quickTiles').classList.toggle('two', !e.contacts?.length);
   $('#quickTiles [data-msg]').onclick = () => startCall('help');
-  const fam = $('#quickTiles [data-go-family]');
-  if (fam) fam.onclick = () => $('.tabs [data-go=family]').click();
 }
 
 // Home, family: what needs a look, and today's medicine and BP at a glance
@@ -1812,6 +1813,7 @@ async function notifyCard(L) {
   const card = $('#notifyCard'); if (!card) return;
   if (navigator.userAgent.includes('SaathiApp')) return card.hidden = true;   // the iPhone app: no browser install or web push
   const elder = store.role === 'elder';
+  if (!elder) card.hidden = false;
   const say = (k, en) => elder ? t(k) : en;
   $('#notifyTitle').textContent = say('notifyTitle', '🔔 Phone notifications');
   const text = $('#notifyText'), btn = $('#notifyBtn'), inst = $('#installBtn');
@@ -1826,11 +1828,12 @@ async function notifyCard(L) {
   };
   if (!pushOK()) {
     text.textContent = say('notifyNo', "This browser can't show Saathi notifications here. Open Saathi on localhost or an https address.");
-    btn.hidden = true; return;
+    btn.hidden = true; if (elder) card.hidden = true; return;
   }
   const reg = await swReady;
   const sub = reg && await reg.pushManager.getSubscription();
   const on = !!sub && localStorage.getItem('saathi.push.' + store.role) === sub.endpoint;
+  if (elder) card.hidden = on || Notification.permission === 'denied';
   if (Notification.permission === 'denied') {
     text.textContent = say('notifyBlocked', 'Notifications are blocked for this site. Allow them in the browser settings.'); btn.hidden = true; return;
   }

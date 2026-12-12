@@ -159,7 +159,7 @@
     </div>
     <h1 data-tab="meds" data-t="tabMeds"></h1>
     <h1 data-tab="family" data-t="tabFamily"></h1>
-    <h1 data-tab="settings" data-t="tabSettings"></h1>
+    <button data-tab="settings" type="button" class="link back" id="elderBack" data-t="obBack"></button>
     <div data-tab="family" class="card help-card">
       <h2 data-t="helpTitle"></h2>
       <button class="big-help" id="helpCall" data-t="helpBtn"></button>
@@ -178,7 +178,7 @@
       </form>
       <p class="hint" id="remHint"></p>
     </div>
-    <div data-tab="family" class="card code-card">
+    <div data-tab="settings" class="card code-card">
       <h2 data-t="linkTitle"></h2>
       <p data-t="linkText"></p>
       <p class="code" id="code" aria-label="Link code"></p>
@@ -195,12 +195,13 @@
       <label class="switch"><input type="checkbox" data-consent="share"><span><b data-t="c_share"></b></span></label>
       <label class="switch"><input type="checkbox" data-consent="record"><span><b data-t="c_record"></b></span></label>
     </div>
-    <div data-tab="settings" class="card notify-card" id="notifyCard">
+    <div data-tab="home" class="card notify-card" id="notifyCard" hidden>
       <h2 id="notifyTitle"></h2>
       <p id="notifyText"></p>
       <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
     </div>
     <p data-tab="home" class="note" data-t="note112"></p>
+    <button data-tab="home" type="button" class="link" id="elderMine" data-t="myChoices"></button>
     <div data-tab="settings" class="card" id="patOnCard" hidden>
       <h2 data-t="patTitle"></h2>
       <p class="hint" data-t="patOnHint"></p>

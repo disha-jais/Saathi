@@ -211,6 +211,7 @@ const T = {
   tabFamily: ['Parivaar', 'परिवार', 'Family'],
   tabSettings: ['Settings', 'सेटिंग', 'Settings'],
   switchRole: ['Role badlein', 'भूमिका बदलें', "Switch role"],
+  myChoices: ['Meri permission aur privacy', 'मेरी अनुमति और प्राइवेसी', 'My permissions and privacy'],
   logout: ['Log out karein', 'लॉग आउट करें', 'Log out'],
   sureLogout: ['Log out karein? Aapka account is phone par mehfooz rahega; "Apne liye" dabakar wapas aa sakte hain.', 'लॉग आउट करें? आपका अकाउंट इस फ़ोन पर सुरक्षित रहेगा; "अपने लिए" दबाकर वापस आ सकते हैं।', 'Log out? Your account stays saved on this phone; tap "For myself" to come back.'],
   textSize: ['Akshar ka size', 'अक्षर का आकार', "Text size"],
