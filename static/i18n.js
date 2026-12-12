@@ -146,6 +146,7 @@ const T = {
   heroSub: ['Do minute ki call, aapki bhasha mein', 'दो मिनट की कॉल, आपकी भाषा में', 'A two minute call, in your language'],
   heroStart: ['Shuru karein', 'शुरू करें', 'Get started'],
   heroWatch: ['▷ Dekhiye kaise kaam karta hai', '▷ देखिए कैसे काम करता है', '▷ Watch how it works'],
+  pgNotify: ['Suchna', 'सूचना', 'Notifications'],
   // the elder signs in with the family's code, then agrees
   codeTitle: ['Code likhiye', 'कोड लिखिए', 'Enter your code'],
   codeText: ['Aapke parivaar ne jo 6 number diye hain, woh yahan likhiye', 'आपके परिवार ने जो 6 नंबर दिए हैं, वह यहाँ लिखिए', 'Type the 6 numbers your family gave you'],

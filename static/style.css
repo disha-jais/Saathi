@@ -621,3 +621,17 @@ body.kp .dial .space { display: none; }
 #codeForm .codein { text-align: center; font-size: 2rem; letter-spacing: .3em; }
 #pendingCode, #elderCode { text-align: center; }
 #pendingCode, #elderCode { font-size: 2rem; font-weight: 800; letter-spacing: .12em; margin: 8px 0; }
+
+/* ---- long tabs split into pages ---- */
+.offpage { display: none !important; }
+.pagenav.menu { display: flex; flex-direction: column; gap: 10px; }
+.pagenav.menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left;
+  background: #fff; border: 1px solid #e7e2d8; border-radius: 18px; color: #343B38; font: inherit; font-weight: 700; }
+.pagenav.menu i { font-style: normal; font-size: 1.3rem; }
+.pagenav.menu span { flex: 1; min-width: 0; }
+.pagenav.menu b { font-size: 1.5rem; color: #245B55; }
+.pagenav .back { padding: 6px 0; }
+#famCall .halo { width: 104px; height: 104px; }
+#famCall .face { width: 80px; height: 80px; }
+#famCall .face svg { width: 34px; height: 34px; }
+.pagenav.menu button { min-height: 54px; }

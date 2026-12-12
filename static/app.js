@@ -149,12 +149,56 @@ const TABS = {
   family: [['home', 'Home'], ['history', 'History'], ['alerts', 'Alerts'], ['settings', 'Settings']],
 };
 let tab = 'home';
+// Long tabs are split: the tab shows a short list, and each row opens one part on its own page.
+const PAGES = {
+  'elder settings': [['call', '📞', 'choices', '.card:has([data-consent])'], ['bell', '🔔', 'pgNotify', '#notifyCard'],
+    ['data', '🔒', 'dataTitle', '#patOnCard, .card:has(#delAccount), #guideElder']],
+  'family home': [['today', '💬', "Today's check-in", '#today'], ['week', '🗓️', 'This week', '#weekCard'], ['notes', '📝', 'Family notes', '.card:has(#noteForm)']],
+  'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)'],
+    ['people', '🆘', 'People nearby', '#contactsCard'], ['bell', '🔔', 'Notifications', '#notifyCard'],
+    ['patterns', '📈', 'Health patterns', '.card:has(#patToggle)'], ['data', '🔒', 'Privacy and data', '.card:has(#delAccount)']],
+  'family history': [['charts', '❤️', 'Blood pressure and sugar', '#bpCard, #sugarCard'], ['doctor', '🩺', 'Summary for the doctor', '#doctorCard'],
+    ['timeline', '🕘', 'Timeline', '.card:has(#timeline)']],
+};
+let page = '';   // "elder settings call": which part is open, if any
+function openPage(role, id) {
+  page = id ? `${role} ${tab} ${id}` : ''; scrollToY(0);
+  role === 'family' && tab === 'history' ? historyScreen(FAM.e) : paintTab(role);
+}
+function paintPages(role) {
+  app.querySelectorAll('.pagenav').forEach(n => n.remove());
+  app.querySelectorAll('.offpage').forEach(n => n.classList.remove('offpage'));
+  const root = app.querySelector('.screen'), list = PAGES[`${role} ${tab}`];
+  if (!root || !list) return;
+  const parts = list.map(([id, icon, label, sel]) => ({ id, icon, label: role === 'elder' ? t(label) : label,
+    els: [...root.querySelectorAll(sel)].filter(el => !el.classList.contains('offtab')) })).filter(p => p.els.length);
+  const open = parts.find(p => page === `${role} ${tab} ${p.id}`);
+  const nav = document.createElement('div');
+  if (open) {
+    // only this part, under a way back
+    [...root.children].forEach(el => { if (!el.matches('.topbar, .elders') && !open.els.includes(el)) el.classList.add('offpage'); });
+    nav.className = 'pagenav';
+    nav.innerHTML = `<button type="button" class="link back">← ${esc(role === 'elder' ? t('obBack') : 'Back').replace(/^← ?/, '')}</button>`;
+    nav.onclick = () => openPage(role, '');
+    root.insertBefore(nav, open.els[0]);
+    return;
+  }
+  // history rows are always offered: its cards are filled after this runs
+  const rows = parts.filter(p => tab === 'history' || p.els.some(el => !el.hidden && !el.classList.contains('gone')));
+  parts.forEach(p => p.els.forEach(el => el.classList.add('offpage')));
+  if (!rows.length) return;
+  nav.className = 'pagenav menu';
+  nav.innerHTML = rows.map(p => `<button type="button" data-page="${p.id}"><i aria-hidden="true">${p.icon}</i><span>${esc(p.label)}</span><b aria-hidden="true">›</b></button>`).join('');
+  nav.onclick = ev => { const b = ev.target.closest('[data-page]'); if (b) openPage(role, b.dataset.page); };
+  root.insertBefore(nav, parts[0].els[0]);
+}
 function paintTab(role) {
   app.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('offtab', !el.dataset.tab.split(' ').includes(tab)));
   app.querySelectorAll('.tabs button').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (role === 'family' && tab !== 'history' && FAM) {
     $('#famTitle').textContent = tab === 'home' ? `${FAM.e.family_label} today` : tab === 'alerts' ? 'Alerts' : 'Settings';
   }
+  paintPages(role);
 }
 function tabs(role) {
   const bar = document.createElement('nav');
@@ -165,7 +209,7 @@ function tabs(role) {
   app.append(bar);
   bar.onclick = ev => {
     const b = ev.target.closest('[data-go]'); if (!b) return;
-    const was = tab; tab = b.dataset.go; scrollToY(0);
+    const was = tab; tab = b.dataset.go; page = ''; scrollToY(0);
     if (role === 'family' && tab === 'history') return historyScreen(FAM.e);
     if (role === 'family' && was === 'history') return goHome();
     paintTab(role);
@@ -1025,7 +1069,7 @@ async function familyHome(e, myName) {
   });
   app.querySelectorAll('[data-note-for]').forEach(b => b.onclick = () => {
     setNoteTarget(b.dataset.noteFor);
-    $('#noteText').focus(); $('#noteForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (tab === 'home') openPage('family', 'notes'); $('#noteText').focus(); $('#noteForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
   $('#openHistory').onclick = () => historyScreen(e);
