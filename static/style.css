@@ -781,3 +781,9 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 @keyframes slide-next { from { transform: translateX(40px); opacity: .3; } }
 @keyframes slide-back { from { transform: translateX(-40px); opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .slide-next, .slide-back { animation: none; } }
+
+/* opening screen: two short lines under the name, smaller than it */
+.hero .tagline { display: flex; flex-direction: column; gap: 6px; max-width: 320px; text-align: center; text-wrap: balance; }
+.hero .tagline p { font-size: 1.05rem; line-height: 1.45; font-weight: 500; color: #D5E2D2; }
+.hero .tagline p:first-child { font-size: 1.2rem; font-weight: 700; color: #fff; }
+.hero .artbox { margin-bottom: 24px; }
