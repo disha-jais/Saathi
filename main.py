@@ -1502,6 +1502,17 @@ def list_notes(limit: int = 20, me=Depends(whoami)):
     return dict(notes=[dict(id=r["id"], call_id=r["call_id"], author=r["author"], text=r["text"], created_at=r["created_at"]) for r in rows])
 
 
+@app.post("/api/logout")
+async def logout(me=Depends(whoami)):
+    """A family member signs out: their link ends, and they need the elder's code again.
+    The elder's sign-in is not ended here: it is the only way back into their account."""
+    if me["role"] == "family":
+        with db() as con:
+            con.execute("DELETE FROM family WHERE id = ?", (me["family_id"],))
+        await hub.send(me["elder_id"], dict(type="elder_updated"))
+    return dict(ok=True)
+
+
 # ---------- deleting data ----------
 # The elder can delete at once. A family member can only ask; nothing is deleted until the elder says yes.
 class DeleteIn(BaseModel):

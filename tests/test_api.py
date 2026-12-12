@@ -692,3 +692,12 @@ def test_ai_never_sees_real_calls(pair, monkeypatch):
     r = c.post("/api/patterns/ai", headers=F).json()
     assert r["concerns"] and sent and "REAL-WORDS" not in str(sent) and "Sunita" not in str(sent)
     assert any("Pain" in x["title"] for x in c.get("/api/patterns", headers=F).json()["concerns"])
+
+
+def test_family_logout_ends_the_link_elder_logout_does_not(pair):
+    E, F = pair
+    assert c.post("/api/logout", headers=E).status_code == 200
+    assert c.get("/api/me", headers=E).status_code == 200
+    assert c.post("/api/logout", headers=F).status_code == 200
+    assert c.get("/api/me", headers=F).status_code == 401
+    assert c.get("/api/me", headers=E).json()["elder"]["family"] == []

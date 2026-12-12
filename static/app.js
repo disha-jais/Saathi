@@ -47,10 +47,28 @@ async function api(path, { method = 'GET', body, role = store.role, token } = {}
 function scrollToY(y) { const s = document.getElementById('screen'); if (s) s.scrollTop = y; window.scrollTo(0, y); }
 function scrolledY() { return document.getElementById('screen')?.scrollTop || window.scrollY; }
 
-// The Saathi name at the top: back to the start screen ("Saathi is for me / for my family"). Not during a call.
+// The Saathi name at the top: back to the Home tab. Someone signed in stays signed in until they log out.
 document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-home]') || busy) return;
-  closeLive(); clearTimeout(ring.timer); famView = 'home'; store.role = null; route();
+  clearTimeout(ring.timer); famView = 'home'; tab = 'home';
+  if (!store.token(store.role)) { closeLive(); store.role = null; }
+  route();
+});
+
+// Log out: back to "Who are you?". Family links end (the code is needed again). The elder's sign-in stays on this
+// phone, because without it their account could never be opened again; "Delete my account" removes it for good.
+document.addEventListener('click', async ev => {
+  if (!ev.target.closest('[data-logout]') || busy) return;
+  const role = store.role;
+  if (!confirm(role === 'family' ? 'Log out? You will need the code from your elder\'s phone to sign in again.' : t('sureLogout'))) return;
+  if (role === 'family') {
+    closeLive();   // first, so this phone doesn't hear about its own leaving
+    for (const f of famList()) await api('/api/logout', { method: 'POST', token: f.token }).catch(() => {});
+    store.saveFams([]); store.setToken('family', null);
+    localStorage.removeItem('saathi.push.family');
+    FAM = null;
+  }
+  closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; heroSeen = true; store.role = null; route();
 });
 
 function show(id) {
