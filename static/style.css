@@ -695,3 +695,5 @@ body.kp .dial .space { display: none; }
 .vidcard[hidden] { display: none; }
 .vidcard b { display: block; font-size: 1.15rem; }
 .vidcard small { color: #5F6763; }
+/* the opening screen is green right up behind the clock */
+body:has(.hero:not([hidden]))::before { display: none; }
