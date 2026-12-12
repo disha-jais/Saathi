@@ -543,3 +543,40 @@ body.kp .dial .space { display: none; }
 .plist { list-style: none; padding: 0; margin: 8px 0; }
 .plist li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; margin-bottom: 8px; border-radius: 14px; background: var(--soft); }
 .plist li.empty { background: none; padding: 0; color: var(--muted); }
+
+/* ---- home screens, laid out as in the approved mockup ---- */
+.home [hidden] { display: none !important; }
+.greet { text-align: center; }
+.greet p { margin: 0 0 2px; font-weight: 700; }
+.greet h1 { font-size: 1.9rem; line-height: 1.15; margin: 0 0 12px; }
+.home .bigcall { margin-bottom: 4px; }
+.undercall { text-align: center; color: var(--muted); margin: 0 0 14px; font-size: .95rem; }
+.med { display: flex; align-items: center; gap: 12px; margin: 0; }
+.ico { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--brand); }
+.ico svg { width: 24px; height: 24px; }
+.took { width: 100%; margin-top: 12px; border: 0; border-radius: 999px; background: var(--soft); color: var(--ink); font-weight: 700; }
+.took:hover { background: var(--sage) !important; }
+.quick h2 { font-size: 1.1rem; margin: 14px 0 8px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.tiles.two { grid-template-columns: 1fr 1fr; }
+.tile, .tile:hover { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; margin: 0; padding: 14px 3px; border: 0; border-radius: 18px; background: var(--card) !important; color: var(--ink); font-weight: 700; font-size: .85rem; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: break-word; }
+.tile svg { color: var(--brand); }
+.tile.sos112 svg { color: var(--red); }
+.tile:active { background: var(--soft) !important; }
+.famsub { margin: -6px 0 12px; color: var(--muted); }
+.stat { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 18px; background: var(--card); }
+.stat small { color: var(--muted); }
+.stat b { font-size: 1.35rem; }
+.peek, .peek:hover { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; margin: 0 0 14px; padding: 14px 16px; border: 0; border-radius: 18px; background: var(--card) !important; color: var(--ink); text-align: left; font-weight: 400; }
+.peek.attn, .peek.attn:hover { background: var(--alert) !important; }
+.peek small { color: var(--muted); }
+
+.hero { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 12px; max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); background: #245B55; color: #fff; text-align: left; overflow-y: auto; }
+.hero[hidden] { display: none; }
+.hero .aa { position: static; align-self: flex-end; flex: none; }
+.hero .artbox { flex: 1; min-height: 160px; }
+.hero .art { width: 100%; height: 100%; display: block; }
+.hero h1 { margin: 0; color: #fff; font-size: 2.2rem; line-height: 1.12; }
+.hero p { margin: 0; color: #F3D69B; font-weight: 700; }
+.hero .start, .hero .start:hover { flex: none; width: 100%; border: 0; border-radius: 999px; background: #F7F4EC !important; color: #245B55; font-weight: 700; font-size: 1.2rem; }
+.hero .watch, .hero .watch:hover { flex: none; width: 100%; border: 0; background: none !important; box-shadow: none !important; color: #E5ECE3; font-weight: 700; }

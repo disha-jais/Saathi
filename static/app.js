@@ -56,7 +56,7 @@ document.addEventListener('click', ev => {
 function show(id) {
   app.replaceChildren($('#' + id).content.cloneNode(true));
   applyT(app); applySize();
-  app.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { closeLive(); clearTimeout(ring.timer); famView = 'home'; store.role = null; route(); });
+  app.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { closeLive(); clearTimeout(ring.timer); famView = 'home'; heroSeen = true; store.role = null; route(); });
   scrollToY(0);
 }
 
@@ -135,7 +135,7 @@ function paintTab(role) {
   app.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('offtab', !el.dataset.tab.split(' ').includes(tab)));
   app.querySelectorAll('.tabs button').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (role === 'family' && tab !== 'history' && FAM) {
-    $('#famTitle').textContent = tab === 'home' ? `${FAM.e.family_label}'s daily check-in` : tab === 'alerts' ? 'Alerts' : 'Settings';
+    $('#famTitle').textContent = tab === 'home' ? `${FAM.e.family_label} today` : tab === 'alerts' ? 'Alerts' : 'Settings';
   }
 }
 function tabs(role) {
@@ -160,7 +160,7 @@ function tabs(role) {
 document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-reset]') || busy) return;
   ['elder', 'family'].forEach(r => localStorage.removeItem('saathi.guide.' + r));
-  closeLive(); famView = 'home'; store.role = null; route();
+  closeLive(); famView = 'home'; heroSeen = false; store.role = null; route();
 });
 async function deleteData(what) {
   try { return await api('/api/data/delete', { method: 'POST', body: { what } }); }
@@ -226,6 +226,7 @@ async function familyPatterns(e) {
   try { data = await api('/api/patterns'); } catch { card.hidden = true; return; }
   if (!card.isConnected) return;
   card.hidden = false; $('#noAlerts').hidden = true;
+  if (data.concerns[0]) patPeek(data.concerns[0]);
   $('#patList').innerHTML = concernItems(data.concerns) || '<li class="empty">Nothing has kept coming back.</li>';
   $('#patNote').textContent = 'Counted from what was said in check-ins. Not a diagnosis.'
     + (data.ai_ready ? ' The AI (Google Gemini) only reads made-up sample check-ins, never real ones.' : ' AI is not set up on the server.');
@@ -266,9 +267,13 @@ async function route() {
   }
 }
 
+let heroSeen = false;   // the opening picture shows once; "Switch role" goes straight to the two choices
 function welcome() {
   tab = 'home';
   show('t-welcome');
+  $('#hero').hidden = heroSeen;
+  $('#getStarted').onclick = () => { heroSeen = true; $('#hero').hidden = true; scrollToY(0); };
+  $('#heroWatch').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=5`);
   // right after "who are you?": how Saathi works for that person, then setup (elder) or the link code (family)
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const role = b.dataset.role; store.role = role;
@@ -397,7 +402,8 @@ async function elderHome(e) {
   if (store.role !== 'elder' || busy) return;
   if (kp()) return e.today?.state === 'ringing' ? ring(e.today) : kpIdle(e);
   show('t-elder');
-  $('#hello').innerHTML = `<span class="wave" aria-hidden="true">🙏</span><span>${esc(t('hello', { first: e.first_name }))}</span>`;
+  $('#hello').textContent = t('hello', { first: e.first_name }).replace('\n', ' ');
+  medCard(reminders);
   const callWords = key => { $('#startLabel').textContent = t(key).replace(/^📞\s*/u, ''); };
   callWords('startCall');
   $('#startCall').onclick = () => startCall('checkin');
@@ -444,6 +450,7 @@ async function elderHome(e) {
   elderData(e);
   elderPatterns(e);
   tabs('elder');
+  quickTiles(e);
   $('#sosList').innerHTML = (e.contacts || []).map(c =>
       `<a class="sosbtn" href="tel:${esc(c.phone)}">📞 ${esc(c.name)} <small>${esc(c.relation)}</small></a>`).join('')
     + (e.contacts?.length ? '' : `<p class="hint">${esc(t('sosEmpty'))}</p>`)
@@ -452,6 +459,69 @@ async function elderHome(e) {
   if (td.state === 'ringing') return ring(td);
   const due = reminders.find(r => r.today?.status === 'due');
   if (due) reminderScreen(due.today.id, due.label);
+}
+
+const medIcon = () => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON.meds}"/></svg>`;
+// Home, elder: the medicine that matters now, and three big shortcuts
+function medCard(list) {
+  const box = $('#medCard'), now = new Date().toTimeString().slice(0, 5);
+  const due = list.find(r => ['due', 'snoozed', 'missed'].includes(r.today?.status));
+  const r = due || list.filter(x => !x.today && x.time >= now).sort((a, b) => a.time.localeCompare(b.time))[0];
+  box.hidden = !r;
+  if (!r) return;
+  box.innerHTML = `<p class="med"><span class="ico">${medIcon()}</span><b>${esc(r.label)} · ${esc(sayHHMM(r.time))}</b></p>`
+    + (due ? `<button type="button" class="took">${esc(t('took'))}</button>` : '');
+  const b = box.querySelector('.took');
+  if (b) b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/doses/${r.today.id}`, { method: 'POST', body: { action: 'taken' } }); toast(t('remTakenToast')); route(); }
+    catch (ex) { toast(ex.message); b.disabled = false; }
+  };
+}
+const TILE = {
+  call: '<path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+  mic: '<path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z M5 11a7 7 0 0 0 14 0 M12 18v3"/>',
+  warn: '<path d="M12 4l9 16H3z M12 10v4 M12 17v.5"/>',
+};
+const tileIcon = k => `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TILE[k]}</svg>`;
+function quickTiles(e) {
+  const near = e.contacts?.[0];
+  $('#quickTiles').innerHTML =
+    (near ? `<a class="tile" href="tel:${esc(near.phone)}">${tileIcon('call')}<span>${esc(t('qCall', { name: near.name }))}</span></a>`
+      : `<button type="button" class="tile" data-go-family>${tileIcon('call')}<span>${esc(t('tabFamily'))}</span></button>`)
+    + `<button type="button" class="tile" data-msg>${tileIcon('mic')}<span>${esc(t('qMsg'))}</span></button>`
+    + `<a class="tile sos112" href="tel:112">${tileIcon('warn')}<span>${esc(t('qSos'))}</span></a>`;
+  $('#quickTiles [data-msg]').onclick = () => startCall('help');
+  const fam = $('#quickTiles [data-go-family]');
+  if (fam) fam.onclick = () => $('.tabs [data-go=family]').click();
+}
+
+// Home, family: what needs a look, and today's medicine and BP at a glance
+function familyGlance(e, calls, reminders) {
+  const attn = $('#attnCard'), tiles = $('#famTiles');
+  const open = e.consent.share && calls.find(c => c.concern && !c.review && c.kind === 'checkin');
+  attn.hidden = !open;
+  if (open) attn.innerHTML = `<b>⚠️ Needs attention</b><span>${plainReasons(open).map(esc).join(' · ')}</span>
+    <small>${new Date(open.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${clock(open.started_at)} · self-reported</small>`;
+  attn.onclick = () => $('.tabs [data-go=alerts]').click();
+  tiles.hidden = !e.consent.share;
+  const checkins = calls.filter(c => c.kind === 'checkin');
+  const today = checkins.find(c => isToday(c.started_at));
+  const doses = reminders.map(r => r.today?.status).filter(Boolean);
+  const med = doses.includes('missed') || today?.summary.med === 'missed' ? 'Missed'
+    : doses.some(s => s === 'due' || s === 'snoozed') ? 'Due now'
+    : doses.includes('taken') || today?.summary.med === 'taken' ? 'Taken' : 'Not yet';
+  const withBp = checkins.find(c => c.summary.readings.some(r => r.type === 'bp'));
+  const bp = withBp?.summary.readings.find(r => r.type === 'bp');
+  const day = withBp && (isToday(withBp.started_at) ? clock(withBp.started_at) : new Date(withBp.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
+  tiles.innerHTML = `<div class="stat"><span class="ico">${medIcon()}</span><small>Medicine today</small><b>${med}</b></div>
+    <div class="stat"><span class="ico">❤️</span><small>BP${day ? `, ${day}` : ''}</small><b>${bp ? `${bp.s}/${bp.d}` : 'No reading'}</b></div>`;
+}
+function patPeek(concern) {
+  const box = $('#patPeek'); if (!box) return;
+  box.hidden = !concern;
+  if (concern) box.innerHTML = `<b>✨ Pattern noticed</b><span>${esc(concern.title)}. ${esc(concern.detail)}</span><small>Worth telling the doctor. This is not a diagnosis.</small>`;
+  box.onclick = () => $('.tabs [data-go=alerts]').click();
 }
 
 // Elder switcher (family phone following several elders), with a count of things waiting for review
@@ -736,11 +806,11 @@ async function familyHome(e, myName) {
   show('t-family');
   const L = e.family_label; // "Mummy", "Dadi"... never a hardcoded "Papa" or "he"
   FAM = { e, calls, myName };
-  $('#famHi').textContent = `Hi ${myName}`;
+  $('#famHi').textContent = `Hi ${myName} · Family`;
   renderSwitch();
   $('#addElder').onclick = () => { closeLive(); linkScreen(true); };
   $('#guideFamily').onclick = () => guide('family', e, route);
-  $('#famTitle').textContent = `${L}'s daily check-in`;
+  $('#famTitle').textContent = `${L} today`;
   $('#famCall').href = 'tel:' + e.phone;
   $('#famCallLabel').textContent = `Call ${L}`;
   $('#sharingOff').hidden = e.consent.share;
@@ -879,6 +949,8 @@ async function familyHome(e, myName) {
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   $('#noAlerts').hidden = !!($('#helpCards').children.length || $('#trendCards').children.length || open.length);
   familyData(e);
+  familyGlance(e, calls, reminders);
+  patPeek(e.consent.share ? trends[0] : null);
   familyPatterns(e);
   if (tab === 'history') tab = 'home';
   tabs('family');

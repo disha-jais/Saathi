@@ -57,6 +57,14 @@
 <!-- ===== Welcome ===== -->
 <template id="t-welcome">
   <section class="screen center">
+    <div class="hero" id="hero">
+      <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
+      <div class="artbox"><svg viewBox="0 0 320 280" class="art" aria-hidden="true"><circle cx="160" cy="140" r="128" fill="#2F6E66"/><path d="M62 150c-14-52 34-96 92-88 62 8 118 26 106 84-10 50-60 78-112 70-46-7-76-28-86-66z" fill="#E5ECE3"/><rect x="118" y="58" width="88" height="164" rx="20" fill="#fff"/><rect x="144" y="68" width="36" height="7" rx="3.5" fill="#245B55"/><circle cx="162" cy="128" r="30" fill="#245B55"/><path d="M150 123v10 M156 117v22 M162 111v34 M168 119v18 M174 124v8" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><rect x="136" y="178" width="52" height="8" rx="4" fill="#A8BDA5"/><rect x="146" y="194" width="32" height="8" rx="4" fill="#A8BDA5"/><path d="M40 74h70a14 14 0 0 1 14 14v14a14 14 0 0 1-14 14H72l-18 14 3-14H40a14 14 0 0 1-14-14V88a14 14 0 0 1 14-14z" fill="#DDAA83"/><path d="M48 90h54 M48 102h36" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M218 170h62a14 14 0 0 1 14 14v12a14 14 0 0 1-14 14h-12l3 14-18-14h-35a14 14 0 0 1-14-14v-12a14 14 0 0 1 14-14z" fill="#F3D69B"/><circle cx="232" cy="190" r="4" fill="#245B55"/><circle cx="248" cy="190" r="4" fill="#245B55"/><circle cx="264" cy="190" r="4" fill="#245B55"/></svg></div>
+      <h1 data-t="heroTitle"></h1>
+      <p data-t="heroSub"></p>
+      <button type="button" class="start" id="getStarted" data-t="heroStart"></button>
+      <button type="button" class="watch" id="heroWatch" data-t="heroWatch"></button>
+    </div>
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><g stroke="#245B55" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
     <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
     <h1>Saathi</h1>
@@ -151,7 +159,7 @@
 <!-- ===== Elder home ===== -->
 <!-- Words come from static/i18n.js (data-t), in the elder's language. -->
 <template id="t-elder">
-  <section class="screen">
+  <section class="screen home">
     <div class="topbar">
       <button class="brand" data-home aria-label="Saathi: go to the start screen"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</button>
       <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
@@ -165,12 +173,20 @@
       <p class="hint" data-t="patAskHint"></p>
       <div class="actions"><button class="primary" id="patYes" data-t="patYes"></button><button class="ghost" id="patNo" data-t="patNo"></button></div>
     </div>
-    <h1 class="hello" data-tab="home" id="hello"></h1>
-    <p data-tab="home" class="lead" id="nextCall"></p>
-    <div data-tab="home" class="card today-card" id="todayElder" hidden></div>
+    <div data-tab="home" class="greet">
+      <p id="hello"></p>
+      <h1 data-t="howFeel"></h1>
+    </div>
     <button data-tab="home" class="bigcall" id="startCall"><span class="halo" aria-hidden="true"><span class="face"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span></span><b id="startLabel"></b></button>
+    <p data-tab="home" class="undercall" id="nextCall"></p>
+    <div data-tab="home" class="card today-card" id="todayElder" hidden></div>
     <button data-tab="home" class="wide phonecall" id="callMyPhone" data-t="phoneBtn" hidden></button>
     <button data-tab="home" class="okbtn" id="imOk" hidden><span data-t="imOk"></span><small data-t="imOkHint"></small></button>
+    <div data-tab="home" class="card medcard" id="medCard" hidden></div>
+    <div data-tab="home" class="quick">
+      <h2 data-t="quick"></h2>
+      <div class="tiles" id="quickTiles"></div>
+    </div>
     <h1 data-tab="meds" data-t="tabMeds"></h1>
     <h1 data-tab="family" data-t="tabFamily"></h1>
     <h1 data-tab="settings" data-t="tabSettings"></h1>
@@ -178,7 +194,7 @@
       <h2 data-t="helpTitle"></h2>
       <button class="big-help" id="helpCall" data-t="helpBtn"></button>
     </div>
-    <div data-tab="home" class="card sos-card">
+    <div data-tab="family" class="card sos-card">
       <h2 data-t="sosTitle"></h2>
       <div class="sos" id="sosList"></div>
     </div>
@@ -384,13 +400,16 @@
 
 <!-- ===== Family home ===== -->
 <template id="t-family">
-  <section class="screen">
+  <section class="screen home">
     <div class="topbar"><button class="brand" data-home aria-label="Saathi: go to the start screen"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</button><button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button></div>
     <nav class="elders" id="elderSwitch" aria-label="Whose dashboard" hidden></nav>
-    <p class="eyebrow" id="famHi"></p>
     <h1 id="famTitle"></h1>
+    <p class="famsub" id="famHi"></p>
     <a data-tab="home" class="bigcall" id="famCall" href="tel:"><span class="halo" aria-hidden="true"><span class="face"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span></span><b id="famCallLabel"></b></a>
     <div data-tab="home alerts" id="helpCards"></div>
+    <button type="button" data-tab="home" class="peek attn" id="attnCard" hidden></button>
+    <div data-tab="home" class="tiles two" id="famTiles" hidden></div>
+    <button type="button" data-tab="home" class="peek" id="patPeek" hidden></button>
     <div data-tab="alerts" class="card" id="patCard" hidden>
       <h2>Health patterns · last 3 months</h2>
       <ul class="plist" id="patList"></ul>
@@ -400,7 +419,7 @@
     </div>
     <div class="card" data-tab="alerts" id="noAlerts" hidden><p>Nothing needs your attention right now.</p></div>
     <div data-tab="home" class="card week" id="weekCard" hidden></div>
-    <div data-tab="home alerts" id="trendCards"></div>
+    <div data-tab="alerts" id="trendCards"></div>
     <div data-tab="home" class="card off" id="sharingOff" hidden>
       <h2>Sharing is off</h2>
       <p id="sharingOffText"></p>
