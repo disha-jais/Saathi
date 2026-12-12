@@ -359,6 +359,7 @@ async function route() {
 
 let heroSeen = false;   // the opening picture shows once; "Switch role" goes straight to the two choices
 function welcome() {
+  phoneReminder(null);   // logged out or account deleted: no more call notifications
   tab = 'home';
   show('t-welcome');
   $('#hero').hidden = heroSeen;
@@ -536,7 +537,18 @@ let ME = null;           // the elder profile, for the elder's own screens
 let busy = false;        // true while a call or its result is on screen: live updates must not replace it
 
 // ---------- elder home ----------
+// In the iPhone app, the phone itself shows a notification at the call time, even with Saathi closed
+function phoneReminder(e) {
+  const native = window.webkit?.messageHandlers?.callTime;
+  if (!native) return;
+  native.postMessage(e && e.consent.calls ? { on: true, time: e.call_time, days: e.call_days || '0123456',
+    body: e.language === 'english' ? 'It is time for your Saathi call. Tap to talk.'
+      : e.language === 'hinglish' ? 'Saathi ki call ka samay ho gaya. Baat karne ke liye dabaiye.'
+      : 'साथी की कॉल का समय हो गया। बात करने के लिए दबाइए।' } : { on: false });
+}
+
 async function elderHome(e) {
+  phoneReminder(e);
   ME = e; busy = false;
   const [{ calls }, { reminders }] = await Promise.all([
     api('/api/calls?limit=10').catch(() => ({ calls: [] })),
@@ -1945,3 +1957,10 @@ window.addEventListener('keydown', ev => {
 });
 
 route();
+
+// Back in the app (for example from the call notification): show what is due now, such as a ringing call
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || store.role !== 'elder' || !live || busy || guiding) return;
+  const me = await api('/api/me').catch(() => null);
+  if (me && !busy && store.role === 'elder') elderHome(me.elder);
+});

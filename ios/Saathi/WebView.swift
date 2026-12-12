@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import WebKit
 
 enum LoadState: Equatable { case loading, ready, failed }
@@ -21,6 +22,7 @@ struct WebView: UIViewRepresentable {
 
         let speech = context.coordinator.speech
         config.userContentController.add(speech, name: "speech")
+        config.userContentController.add(CallReminder(), name: "callTime")
         config.userContentController.addUserScript(
             WKUserScript(source: Speech.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
@@ -98,6 +100,40 @@ struct WebView: UIViewRepresentable {
                 .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
             while let next = top?.presentedViewController { top = next }
             return top
+        }
+    }
+}
+
+/// The daily call time, shown as an iPhone notification so it is seen when Saathi is closed.
+/// The page sends {on, time: "09:00", days: "0123456" (Monday is 0), body}; on = false removes it.
+final class CallReminder: NSObject, WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let center = UNUserNotificationCenter.current()
+        let ids = (0..<7).map { "saathi.call.\($0)" }
+        guard let info = message.body as? [String: Any], info["on"] as? Bool == true,
+              let time = info["time"] as? String, let days = info["days"] as? String,
+              let body = info["body"] as? String else {
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+            return
+        }
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return }
+        center.requestAuthorization(options: [.alert, .sound]) { allowed, _ in
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+            guard allowed else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Saathi"
+            content.body = body
+            content.sound = .default
+            for day in days.compactMap({ $0.wholeNumberValue }) where day < 7 {
+                var when = DateComponents()
+                when.timeZone = TimeZone(identifier: "Asia/Kolkata")   // call times are India time
+                when.weekday = (day + 1) % 7 + 1                       // iOS counts from Sunday = 1
+                when.hour = parts[0]
+                when.minute = parts[1]
+                center.add(UNNotificationRequest(identifier: ids[day], content: content,
+                                                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: true)))
+            }
         }
     }
 }
