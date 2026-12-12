@@ -372,13 +372,20 @@ async function route() {
 }
 
 let heroSeen = false;   // the opening picture shows once; "Switch role" goes straight to the two choices
+// The opening screen moves on by itself after a few seconds; the button skips the wait.
+const HERO_MS = 3000;
+let heroTimer = null, heroWait = () => {}, heroStay = false;   // heroStay: they came back to it with the arrow, so let them look
 function welcome() {
+  clearTimeout(heroTimer);
   phoneReminder(null);   // logged out or account deleted: no more call notifications
   tab = 'home';
   show('t-welcome');
   $('#hero').hidden = heroSeen;
-  $('#whoBack').onclick = () => { heroSeen = false; route(); };
-  $('#getStarted').onclick = () => { heroSeen = true; $('#hero').hidden = true; scrollToY(0); };
+  $('#whoBack').onclick = () => { heroSeen = false; heroStay = true; route(); };
+  const begin = () => { clearTimeout(heroTimer); heroSeen = true; const hero = $('#hero'); if (hero) hero.hidden = true; scrollToY(0); };
+  $('#getStarted').onclick = begin;
+  heroWait = () => { clearTimeout(heroTimer); if (!heroSeen && !heroStay) heroTimer = setTimeout(begin, HERO_MS); };
+  heroWait();
   // the parent goes straight to their code; a son or daughter sees the video and then sets everything up
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const role = b.dataset.role; store.role = role;
@@ -909,8 +916,12 @@ function onboard(role, e, done, start = 0) {
 
 // Language switch (in the "Aa" sheet): saved to the elder's profile, so calls and notifications follow it too
 document.addEventListener('click', async ev => {
-  if (ev.target.closest('#langBtn')) return langMenu($('#langMenu').hidden);
+  if (ev.target.closest('#langBtn')) {
+    clearTimeout(heroTimer);   // the opening screen waits while they pick a language
+    return langMenu($('#langMenu').hidden);
+  }
   langMenu(false);
+  heroWait();   // the list is closed again: carry on
   const b = ev.target.closest('[data-lang]'); if (!b) return;
   if (store.role === 'family') localStorage.setItem('saathi.lang.family', b.dataset.lang);   // only the family member's screens
   else {
