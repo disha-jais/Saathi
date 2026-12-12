@@ -281,8 +281,8 @@ def storyboard(shots, lines, rects):
           'हाँ, दवाई ले ली है।', 'Yes, I have taken it.', 'He simply speaks')
     convo(3, 'q3', 'a3', 'ठीक है, मैंने नोट कर लिया। आज बीपी या शुगर चेक किया?', 'Noted. Did you check your BP or sugar today?',
           'नहीं।', 'No.', 'Health check-in')
-    summary = (mobile(shots, 'family-fine', 120, "Priya's phone (family)")
-               + '<div class="card" style="left:700px;top:230px;width:1100px"><h2>Today\'s check-in</h2>'
+    summary = (mobile(shots, 'family-fine', 340, "Priya's phone (family)")
+               + '<div class="card" style="left:850px;top:230px;width:990px"><h2>Today\'s check-in</h2>'
                  '<div class="row"><span>Medicine</span><b>Reported taken</b></div><div class="row"><span>Wellbeing</span><b>No concerns reported</b></div>'
                  '<div class="row"><span>Check-in</span><b>Completed</b></div>'
                  '<div class="note">These are Sharma ji\'s own answers. Saathi does not check or verify them.</div></div>')
