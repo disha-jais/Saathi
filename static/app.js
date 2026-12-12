@@ -47,11 +47,11 @@ async function api(path, { method = 'GET', body, role = store.role, token } = {}
 function scrollToY(y) { const s = document.getElementById('screen'); if (s) s.scrollTop = y; window.scrollTo(0, y); }
 function scrolledY() { return document.getElementById('screen')?.scrollTop || window.scrollY; }
 
-// The Saathi name at the top: back to the Home tab. Someone signed in stays signed in until they log out.
+// The Saathi name at the top: back to "How would you like to use Saathi?". Someone signed in stays signed in until
+// they log out, so picking their side again goes straight back.
 document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-home]') || busy) return;
-  clearTimeout(ring.timer); famView = 'home'; tab = 'home';
-  if (!store.token(store.role)) { closeLive(); store.role = null; }
+  closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; heroSeen = true; store.role = null;
   route();
 });
 
@@ -71,6 +71,7 @@ document.addEventListener('click', async ev => {
     localStorage.removeItem('saathi.push.family');
     FAM = null;
   }
+  if (role === 'elder') phoneReminder(null);   // logged out: no more call notifications
   closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; heroSeen = true; store.role = null; route();
 });
 
@@ -380,7 +381,7 @@ let heroTimer = null, heroWait = () => {}, heroStay = false;   // heroStay: they
 function welcome() {
   endSplash();   // this screen has its own opening picture
   clearTimeout(heroTimer);
-  phoneReminder(null);   // logged out or account deleted: no more call notifications
+  if (!store.token('elder')) phoneReminder(null);   // account deleted or signed out: no more call notifications
   tab = 'home';
   show('t-welcome');
   $('#hero').hidden = heroSeen;
@@ -392,7 +393,7 @@ function welcome() {
   // the parent goes straight to their code; a son or daughter sees the video and then sets everything up
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const role = b.dataset.role; store.role = role;
-    if (role === 'family') localStorage.setItem('saathi.lang.family', localStorage.getItem('saathi.lang') || 'english');
+    if (role === 'family' && !store.token('family')) localStorage.setItem('saathi.lang.family', localStorage.getItem('saathi.lang') || 'english');
     if (role === 'family' && !localStorage.getItem('saathi.guide.family') && !store.token(role)) return onboard(role, null, route);
     route();
   });
