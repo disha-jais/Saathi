@@ -201,6 +201,10 @@ const F = [
   ["Get a notification on this phone when {x} sends a message, when a check-in needs attention, or when Saathi can't reach {x}, even when the app is closed.", '{x} sandesh bhejein, check-in dhyan wali ho, ya Saathi ki {x} se baat na ho, to is phone par notification paayein, app band ho tab bhi.', '{x} संदेश भेजें, चेक-इन ध्यान वाली हो, या साथी की {x} से बात न हो, तो इस फ़ोन पर सूचना पाएँ, ऐप बंद हो तब भी।'],
   ['🔔 Turn on', '🔔 Chalu karein', '🔔 चालू करें'],
 
+  ['Asked to speak to the family: please call', 'Parivaar se baat karni hai: call karein', 'परिवार से बात करनी है: कॉल करें'],
+  ['Not sure what they meant: {x}', 'Matlab samajh nahi aaya: {x}', 'मतलब समझ नहीं आया: {x}'],
+  ['Will take the medicine later', 'Dawai baad mein lenge', 'दवाई बाद में लेंगे'], ['Not sure about the medicine', 'Dawai ka pakka nahi', 'दवाई का पक्का नहीं'],
+
   // days and small words
   ['Today', 'Aaj', 'आज'], ['today', 'aaj', 'आज'], ['message', 'sandesh', 'संदेश'], ['check-in', 'check-in', 'चेक-इन'],
   ['Mon', 'Som', 'सोम'], ['Tue', 'Mangal', 'मंगल'], ['Wed', 'Budh', 'बुध'], ['Thu', 'Guru', 'गुरु'], ['Fri', 'Shukra', 'शुक्र'], ['Sat', 'Shani', 'शनि'], ['Sun', 'Ravi', 'रवि'],

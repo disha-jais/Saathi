@@ -14,11 +14,40 @@ LIMITS = dict(sys_hi=160, dia_hi=100, sys_lo=90, dia_lo=60, sugar_hi=250, sugar_
 
 URGENT = ['chest', 'seene', 'seena', 'sine', 'saans', 'breath', 'behosh', 'gir gaya', 'gir gayi', 'fell', 'सीने', 'सांस', 'साँस', 'बेहोश', 'गिर गय']
 ATTN = ['chakkar', 'dard', 'kamzori', 'ulti', 'bukhar', 'dizzy', 'pain', 'weak', 'चक्कर', 'दर्द', 'कमज़ोरी', 'कमजोरी', 'बुखार', 'उल्टी']
-UNWELL = re.compile(r'(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन')
+# More ways of naming a complaint: aches, tiredness, sleep, appetite, swelling, restlessness
+ATTN += ['takleef', 'taklif', 'dikkat', 'soojan', 'sujan', 'swelling', 'ghabra', 'sir ghoom', 'sar ghoom', 'matha ghoom', 'sir bahut ghoom', 'thaka', 'thaki', 'thakan', 'tired',
+         'jalan', 'akdan', 'khansi', 'khaansi', 'cough', 'zukam', 'jukam', 'nausea', 'headache', "can't sleep", "couldn't sleep",
+         'तकलीफ', 'दिक्कत', 'सूजन', 'घबरा', 'सिर घूम', 'सर घूम', 'माथा घूम', 'थका', 'थकी', 'थकान', 'जलन', 'अकड़न', 'खांसी', 'खाँसी', 'जुकाम', 'ज़ुकाम']
+# Here the "no" is the complaint itself: no sleep, no appetite
+ATTN_LACK = re.compile(r'(neend|bhookh|bhook)\s+(\S+\s+)?(nahi|nahin|nhi)|(नींद|भूख)\s+(\S+\s+)?(नहीं|नही)')
+
+# "I have no pain" is not a complaint. A symptom counts as denied only when the "no" follows it directly, and is not
+# followed by a word that turns it round ("dard nahi ja raha": the pain is not going). Breathing and fainting are never
+# treated as denied: "saans nahi aa rahi" is the emergency.
+_SYM = (r'(?:dard|pain|chakkar|chakar|bukhar|bukhaar|ulti|kamzori|takleef|taklif|dikkat|soojan|sujan|khansi|jalan|ghabrahat|'
+        r'दर्द|चक्कर|बुखार|बुख़ार|उल्टी|कमज़ोरी|कमजोरी|तकलीफ़|तकलीफ|दिक्कत|सूजन|खांसी|खाँसी|जलन|घबराहट)')
+_WHERE = r'(?:(?:seene|seena|sine|chest|pet|sir|sar|ghutne|ghutno|kamar|सीने|सीना|पेट|सिर|सर|घुटने|घुटनों|कमर)\s+(?:mein|me|main|में|का|ka|ki|की)\s+)?'
+DENIED = re.compile(
+    rf'{_WHERE}(?:(?:koi|कोई)\s+)?{_SYM}\s+(?:(?:bhi|to|toh|भी|तो|वगैरह)\s+)?(?:nahi|nahin|nhi|nai|नहीं|नही)(?![a-zऀ-ॣ])'
+    r'(?!\s+(?:kam|band|utar|utr|mit|chhod|chod|कम|बंद|उतर|मिट|छोड़|ja|jaa|jata|ruk|gaya|gayi|sah|seh|sehen|bardasht|jhel|जा|रुक|गया|गई|सह|सहा|सहन|बर्दाश्त|झेल))'
+    r'|\b(?:no|not any|without|don\'t have any)\s+(?:chest\s+)?(?:pain|fever|dizziness|weakness|vomiting|cough|swelling)\b')
+
+UNWELL = re.compile(r'(theek|thik|achha|accha)\s+(nahi|nahin|nai|nhi)|kharab|bimar|beemar|bemaar|unwell|\bsick\b|not\s+(feeling\s+)?(well|good|fine)|pareshan|bechain|ghabra|घबरा|ठीक\s+नहीं|ठीक\s+नही|खराब|बीमार|परेशान|अच्छा\s+नहीं|घबराहट|बेचैन')
 FINE = re.compile(r'\b(theek|thik|achha|accha|badhiya|mast|fine|good|ok|okay|alright)\b|ठीक|अच्छा|बढ़िया|(?<![ऀ-ॿ])मस्त(?![ऀ-ॿ])')   # not the मस्त inside नमस्ते
 YES = re.compile(r'\b(haan|han|haa|ha|yes|yeah|yep|ok|okay|sahi|theek|thik|ji|li|liya|le li|bhej|bhejo|send|right|correct|sure|took|taken|did)\b|हाँ|हां|ले ली|ली है|लिया|सही|ठीक|जी|भेज')
 NO = re.compile(r'\b(nahi|nahin|nai|nhi|no|nope|bhool|bhul|not|none|neither|forgot|didn\'t|didnt|wrong)\b|नहीं|नही|नहि|भूल')
 CLOSE = re.compile(r'\b(band|bas|khatam|end|bye|nahi|nahin|nhi|no|nope|nothing|enough|done|that\'s all|thats all)\b|नहीं|नही|बंद|बस|खत्म')
+TOOK = re.compile(r'kha\s*(li|liya|chuk)|le\s*(liya|chuk)|\bho\s*(gaya|gayi|gai)\b|\bbilkul\b|of course|\b(had|have had) (it|them|my)\b|'
+                  r'खा\s*(ली|लिया|चुक)|ले\s*(ली|लिया|चुक)|हो\s*(गया|गई)|बिल्कुल|बिलकुल')
+DONE = re.compile(r'\b(li|liya|khayi|khaya|took|taken)\b|(?<![ऀ-ॿ])(ली|लिया|खाई|खाया)(?![ऀ-ॿ])')
+FORGOT = re.compile(r'yaad\s+nahi\s+rah|याद\s+नहीं\s+रह|bhool|bhul|भूल|forgot')
+UNSURE = re.compile(r'(pata|yaad)\s+(nahi|nahin|nhi)|(पता|याद)\s+(नहीं|नही)|(don\'?t|do not)\s+(know|remember)|not sure')
+LATER = re.compile(r'baad\s+m(e|ein|ain)\b|thodi\s+der|\b(loong|lung|lenge|khaung|khaaung)|khane\s+ke\s+baad|\blater\b|'
+                   r'बाद\s+में|थोड़ी\s+देर|लूंग|लूँग|लेंगे|खाऊंग|खाऊँग|खाने\s+के\s+बाद')
+WHO = re.compile(r'(aap|tum|tu)\s+kaun|kaun\s+(ho|hai|bol)|who\s+(are\s+you|is\s+this)|(आप|तुम)\s+कौन|कौन\s+(हो|हैं|है|बोल)')
+_KIN = r'(beta|beti|bete|bachch|ghar\s*wal|gharwal|parivar|parivaar|family|\bson\b|daughter|बेटा|बेटे|बेटी|बच्च|घर\s*वाल|परिवार)'
+_RING = r'((phone|call|फोन|फ़ोन|कॉल)\s*(lagao|laga\s*d|karo|kar\s*d|karw|milao|करो|कर\s*द|लगा|मिला|करवा)|baat\s+kar(ni|na|wa)|बात\s+कर(नी|ना|वा))'
+ASK_FAMILY = re.compile(rf'{_KIN}.*{_RING}|{_RING}.*{_KIN}|\b(call|phone)\s+my\s+(son|daughter|family)')
 DOSE_Q = re.compile(r'\b(doctor|dose|kitni goli|do goli|extra|zyada)\b|डॉक्टर|कितनी गोली|ज़्यादा')
 BOTH = re.compile(r'\b(dono|both)\b|दोनों|दोनो')
 BP_W = re.compile(r'\b(bp|b p|pressure|blood pressure)\b|बीपी|बी पी|प्रेशर')
@@ -67,6 +96,11 @@ DEVA_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 
 # Saathi's fixed sentences: key -> (Hinglish, Devanagari, English)
 P = {
+    'who': ('Main Saathi hoon, aapka haal poochhne wala saathi. Ek computer, koi insaan nahi.',
+            'मैं साथी हूँ, आपका हाल पूछने वाला साथी। एक कंप्यूटर, कोई इंसान नहीं।', "I'm Saathi, here to ask how you are. I'm a computer, not a person."),
+    'ask_family': ('Ghar walon ko bata diya jayega ki aap baat karna chahte hain.', 'घर वालों को बता दिया जाएगा कि आप बात करना चाहते हैं।',
+                   "Your family will be told that you want to talk."),
+    'later': ('Theek hai, le lijiyega.', 'ठीक है, ले लीजिएगा।', "Alright, please do take it."),
     'hello': ('Main Saathi hoon. Aaj aap kaise hain?', 'मैं साथी हूँ। आज आप कैसे हैं?', "I'm Saathi. How are you today?"),
     'noted': ('Theek hai, maine note kar liya.', 'ठीक है, मैंने नोट कर लिया।', "Okay, I've noted that."),
     'noted_ok': ('Achha, maine note kar liya.', 'अच्छा, मैंने नोट कर लिया।', "Alright, I've noted that."),
@@ -119,6 +153,15 @@ def words(t):
 
 def has_any(t, keys):
     return any(k in t for k in keys)
+
+
+def heard(t):
+    """The answer without the symptoms they said they do NOT have."""
+    return ' '.join(DENIED.sub(' ', t).split())
+
+
+def is_complaint(t):
+    return has_any(t, ATTN) or bool(ATTN_LACK.search(t))
 
 
 def parse_reading(t, expect=None):
@@ -334,7 +377,8 @@ def reply(st, text):
     st['silence'] = 0
     line = Line()
     step = st['step']
-    urgent = has_any(t, URGENT)
+    h = heard(t)
+    urgent = has_any(h, URGENT)
 
     # ----- help message (elder-initiated) -----
     if step == 'help':
@@ -350,7 +394,7 @@ def reply(st, text):
             return say(st, line.add('help_again'))
         if not YES.search(t):
             return say(st, line.add('send_it').add('yes_or_no'))
-        raise_level(st, 'urgent' if has_any(norm(st['help_msg']), URGENT) else 'attention')
+        raise_level(st, 'urgent' if has_any(heard(norm(st['help_msg'])), URGENT) else 'attention')
         if st['level'] == 'urgent':  # 112 advice first, said once
             line.add('help_sent').add('advice').raw('Ye emergency seva nahi hai.', 'ये इमरजेंसी सेवा नहीं है।', "This isn't an emergency service.")
         else:
@@ -379,6 +423,17 @@ def reply(st, text):
             return say(st, line.add('more_again'))
         return say(st, line.add(QUESTION_FOR.get(step, 'listening')))
 
+    # ----- two things people ask that need a straight answer -----
+    if WHO.search(t):
+        return say(st, line.add('who').add('listening' if step in ('feel', 'detail', 'since', 'more_say') else QUESTION_FOR.get(step, 'listening')))
+    if ASK_FAMILY.search(t):   # Saathi cannot dial for them, so the family is told, and it shows as needing attention
+        st['asked_family'] = True
+        raise_level(st, 'attention')
+        if step in ('more', 'more_say'):
+            st['step'] = 'more'
+            return say(st, line.add('ask_family').add('more_again'))
+        return say(st, line.add('ask_family').add('listening' if step in ('feel', 'detail', 'since') else QUESTION_FOR.get(step, 'listening')))
+
     # ----- a medicine/dose question is never answered by Saathi -----
     if DOSE_Q.search(t) and step in ('feel', 'med', 'which'):
         st['notes'].append(f'Asked a medicine question: "{raw}"')
@@ -388,6 +443,7 @@ def reply(st, text):
         # "BP badha hua hai", "sugar kam hai", or, right after Saathi asked about the BP, "abhi bhi badha hua hai"
         topic = next((tp for tp in ('bp', 'sugar') if re.search(TOPIC_WORDS[tp], t, re.I)), None) or (
             st.get('followed_up') if st.get('followed_up') in ('bp', 'sugar') else None)
+        denied = h != t
         if topic and (re.search(HIGH, t) or re.search(LOW, t)):
             said = raw if re.search(TOPIC_WORDS[topic], t, re.I) else f"{'BP' if topic == 'bp' else 'Sugar'}: {raw}"
             st['feel'] = 'unwell'; st['symptoms'].append(said); raise_level(st, 'attention')
@@ -396,21 +452,24 @@ def reply(st, text):
                 return say(st, line.add('noted').add('family_told').add('med'))
             st['step'] = 'since'
             return say(st, line.add('noted').add('since'))
-        if UNWELL.search(t):
+        if UNWELL.search(h):
             st['feel'] = 'unwell'; st['symptoms'].append(raw); raise_level(st, 'attention')
             st['step'] = 'detail'
             return say(st, line.add('worried'))
-        if has_any(t, ATTN):
+        if is_complaint(h):
             st['feel'] = 'unwell'; st['symptoms'].append(raw); raise_level(st, 'attention')
             st['step'] = 'since'
             return say(st, line.add('noted').add('since'))
-        if FINE.search(t):
+        if FINE.search(h) or denied:
             st['feel'] = 'fine'; st['step'] = 'med'
             return say(st, line.add('noted_ok').add('med'))
         if not st['clarified']:
             st['clarified'] = True
+            st['unplaced'] = raw
             return say(st, line.add('clarify'))
-        st['feel'] = 'unclear'; st['notes'].append(f'Unclear answer about how they feel: "{raw}"'); st['step'] = 'med'
+        first = st.get('unplaced')
+        said = f'{first} / {raw}' if first and first != raw else raw   # keep their own words for the family
+        st['feel'] = 'unclear'; st['notes'].append(f'Unclear answer about how they feel: "{said}"'); st['step'] = 'med'
         return say(st, line.add('noted').add('med'))
 
     if step == 'detail':
@@ -422,9 +481,16 @@ def reply(st, text):
         return say(st, line.add('noted').add('family_told').add('med'))
 
     if step == 'med':
-        if NO.search(t):
+        had = bool(TOOK.search(t) or DONE.search(t)) and not NO.search(t)   # "khane ke baad le li" is taken, not later
+        if not FORGOT.search(t) and (UNSURE.search(t) or (LATER.search(t) and not had)):
+            # not the same as missed: record that it is not known, and move on
+            later = bool(LATER.search(t))
+            st['notes'] += ['Will take the medicine later' if later else 'Not sure about the medicine', 'unclear']
+            st['fails'] = 0; st['step'] = 'which'
+            return say(st, line.add('later' if later else 'noted').add('which'))
+        if FORGOT.search(t) or NO.search(t):
             st['med'] = 'missed'
-        elif YES.search(t):
+        elif YES.search(t) or had:
             st['med'] = 'taken'
         else:
             return fail(st, line)
@@ -492,7 +558,7 @@ def reply(st, text):
 
     if step in ('more', 'more_say'):
         # 'more': "anything else, or shall I end the call?"  'more_say': they said yes, now the message itself
-        concern = urgent or bool(UNWELL.search(t)) or has_any(t, ATTN)
+        concern = urgent or bool(UNWELL.search(h)) or is_complaint(h)
         if END.search(t):   # "call band kar do": always end (a worry said with it is still kept)
             if concern:
                 st['symptoms'].append(raw); raise_level(st, 'attention')
@@ -580,6 +646,11 @@ def summary(st):
     for r in st['readings']:
         if r.get('out_of_range'):
             reasons.append(f'{fmt(r)} is outside the set limits')
+    if st.get('asked_family'):
+        reasons.append('Asked to speak to the family: please call')
+    unplaced = [n.split(': ', 1)[1] for n in st['notes'] if n.startswith('Unclear answer about how they feel: ')]
+    reasons += [f'Not sure what they meant: {u}' for u in unplaced]
+    reasons += [n for n in st['notes'] if n in ('Will take the medicine later', 'Not sure about the medicine')]
     if 'unclear' in st['notes'] or st['feel'] == 'unclear':
         reasons.append('Some answers were unclear')
     if st['status'] == 'ended_early':

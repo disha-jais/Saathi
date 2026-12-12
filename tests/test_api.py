@@ -744,6 +744,25 @@ def test_wrong_codes_are_limited():
     main.BAD_CODES.clear()
 
 
+def test_one_persons_wrong_codes_do_not_lock_out_others():
+    main.BAD_CODES.clear()
+    _, code = family_sets_up()
+    guesser = TestClient(main.app, client=("10.0.0.9", 1))
+    for _ in range(11):
+        guesser.post("/api/elder-login", json=dict(code="abc"))
+    assert guesser.post("/api/elder-login", json=dict(code="abc")).status_code == 429
+    assert c.post("/api/elder-login", json=dict(code=code)).status_code == 200
+    main.BAD_CODES.clear()
+
+
+def test_guessing_from_many_devices_is_still_stopped():
+    main.BAD_CODES.clear()
+    for n in range(100):
+        TestClient(main.app, client=(f"10.0.1.{n}", 1)).post("/api/elder-login", json=dict(code="abc"))
+    assert c.post("/api/elder-login", json=dict(code="abc")).status_code == 429
+    main.BAD_CODES.clear()
+
+
 def test_ai_answer_is_found_in_whatever_wraps_it():
     import patterns
     one = [{"title": "t", "detail": "d"}]

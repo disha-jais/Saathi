@@ -1523,7 +1523,9 @@ async def logout(me=Depends(whoami)):
 
 # ---------- the family sets Saathi up; the elder signs in with a code ----------
 CODE_DAYS = 7
-BAD_CODES: list[float] = []   # when wrong codes were typed: a 6-digit code must not be guessable
+# when wrong codes were typed, and from where: a 6-digit code must not be guessable. Counted per device, so one person
+# typing wrong codes cannot stop everyone else signing in; the higher total still stops guessing from many devices.
+BAD_CODES: list[tuple[float, str]] = []
 
 
 class FamilySetupIn(ElderIn):
@@ -1600,16 +1602,17 @@ async def family_edit(body: ElderPatch, me=Depends(whoami)):
 
 
 @app.post("/api/elder-login")
-async def elder_login(body: ElderCodeIn):
+async def elder_login(body: ElderCodeIn, request: Request):
+    who = request.client.host if request.client else ''
     code = re.sub(r"\D", "", body.code)
     t = datetime.now(timezone.utc).timestamp()
-    BAD_CODES[:] = [x for x in BAD_CODES if t - x < 600]
-    if len(BAD_CODES) >= 10:
+    BAD_CODES[:] = [x for x in BAD_CODES if t - x[0] < 600]
+    if len(BAD_CODES) >= 100 or sum(w == who for _, w in BAD_CODES) >= 10:
         raise HTTPException(429, "Too many wrong codes. Please wait 10 minutes.")
     with db() as con:
         e = con.execute("SELECT * FROM elders WHERE elder_code = ? AND elder_code_until > ?", (code, now())).fetchone()
         if not e:
-            BAD_CODES.append(t)
+            BAD_CODES.append((t, who))
             raise HTTPException(404, "That code didn't match. Ask your family for a new one.")
         # a new sign-in ends the previous one, and the code works once
         token = secrets.token_urlsafe(24)
