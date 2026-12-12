@@ -448,3 +448,11 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .tabs button:hover { background: rgba(255,255,255,.08) !important; box-shadow: none !important; }
 main:has(> .tabs) { padding-bottom: 120px; }
 body:has(.tabs) .toast { bottom: 108px; }
+
+/* ---- a full-screen phone: keep words clear of the clock and the home bar ---- */
+main { padding-top: calc(28px + env(safe-area-inset-top)); padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+main:has(> .tabs) { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 19; pointer-events: none; }
+.sheet { padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+.toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
+body:has(.tabs) .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }

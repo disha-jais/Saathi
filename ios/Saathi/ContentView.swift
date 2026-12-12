@@ -22,6 +22,7 @@ struct ContentView: View {
             if let url = URL(string: server), url.host != nil, state != .failed {
                 WebView(url: url, state: $state)
                     .id("\(server)#\(attempt)")
+                    .ignoresSafeArea(.container)   // the page paints behind the clock and the home bar, so no strips of another colour
             }
             if server.isEmpty || state == .failed {
                 connect

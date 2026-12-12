@@ -31,6 +31,7 @@ struct WebView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
+        web.scrollView.contentInsetAdjustmentBehavior = .never   // the page leaves room itself (safe-area-inset in style.css)
         web.allowsLinkPreview = false
         web.load(URLRequest(url: url, timeoutInterval: 10))
         return web
