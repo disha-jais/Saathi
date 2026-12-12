@@ -135,6 +135,12 @@ const T = {
   sureAccount: ['Aapka account aur saara data mit jayega, parivaar ka link bhi. Wapas nahi aayega. Pakka?', 'आपका अकाउंट और सारा डेटा मिट जाएगा, परिवार का लिंक भी। वापस नहीं आएगा। पक्का?', 'Your account, all data and the family link will be deleted. This cannot be undone. Are you sure?'],
   deleted: ['Mita diya gaya', 'मिटा दिया गया', 'Deleted'],
   kept: ['Theek hai, sab rehne diya', 'ठीक है, सब रहने दिया', 'Okay, everything is kept'],
+  // round buttons on the ringing and call screens
+  bNotNow: ['Abhi nahi', 'अभी नहीं', 'Not now'],
+  bAnswer: ['Uthaiye', 'उठाइए', 'Answer'],
+  bSpeak: ['Boliye', 'बोलिए', 'Speak'],
+  bType: ['Likhiye', 'लिखिए', 'Type'],
+  bEnd: ['Band karein', 'बंद करें', 'End'],
   // bottom tabs
   tabHome: ['Home', 'होम', 'Home'],
   tabMeds: ['Dawai', 'दवाई', 'Medicine'],

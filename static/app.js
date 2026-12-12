@@ -355,7 +355,8 @@ async function elderHome(e) {
   if (kp()) return e.today?.state === 'ringing' ? ring(e.today) : kpIdle(e);
   show('t-elder');
   $('#hello').innerHTML = `<span class="wave" aria-hidden="true">🙏</span><span>${esc(t('hello', { first: e.first_name }))}</span>`;
-  $('#startCall').textContent = t('startCall');
+  const callWords = key => { $('#startLabel').textContent = t(key).replace(/^📞\s*/u, ''); };
+  callWords('startCall');
   $('#startCall').onclick = () => startCall('checkin');
   $('#helpCall').onclick = () => startCall('help');
   $('#guideElder').onclick = () => guide('elder', e, route);
@@ -376,7 +377,7 @@ async function elderHome(e) {
     box.innerHTML = today.status === 'answered' ? t('doneToday', { time: sayISO(today.started_at) })
       : today.status === 'ok' ? t('okToday', { time: sayISO(today.started_at) })
       : t('unfinished');
-    if (['answered', 'ok'].includes(today.status)) $('#startCall').textContent = t('talkAgain');
+    if (['answered', 'ok'].includes(today.status)) callWords('talkAgain');
   }
   $('#nextCall').textContent = nextCallText(e);
   scheduleEditor(e);
@@ -646,6 +647,8 @@ async function familyHome(e, myName) {
   $('#addElder').onclick = () => { closeLive(); linkScreen(true); };
   $('#guideFamily').onclick = () => guide('family', e, route);
   $('#famTitle').textContent = `${L}'s daily check-in`;
+  $('#famCall').href = 'tel:' + e.phone;
+  $('#famCallLabel').textContent = `Call ${L}`;
   $('#sharingOff').hidden = e.consent.share;
   $('#sharingOffText').textContent = `${L} has turned off sharing, so you'll only see messages ${L} chooses to send you.`;
   $('#today').hidden = !e.consent.share;
@@ -1254,6 +1257,7 @@ async function startCall(kind) {
   // the mic button: interrupt Saathi, or try the mic again
   $('#speak').onclick = () => { call.seq++; stopSpeaking(); call.srBlocked = false; listen(call.lang || 'hi-IN'); };
   $('#speak').hidden = !SR;
+  $('#typeBtn').onclick = () => { $('.call').classList.toggle('typing'); if ($('.call.typing')) $('#typedText').focus(); };
   $('#typedText').oninput = () => { clearTimeout(call.silence); clearTimeout(call.pause); }; // typing is an answer in progress
   $('#typed').onsubmit = ev => { ev.preventDefault(); const v = $('#typedText').value; $('#typedText').value = ''; send(v); };
   $('#endCall').onclick = async () => {

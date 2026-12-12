@@ -473,3 +473,58 @@ body:has(.tabs) .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
 button.danger { background: var(--card); border-color: var(--red); color: var(--red); font-weight: 700; border-radius: 999px; }
 button.danger:hover { background: #FBEAE7 !important; border-color: var(--red) !important; }
 .actions button.danger:first-child { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* ---- big round call button, and the ringing and call screens laid out like a phone's dialer ---- */
+.halo { position: relative; flex: none; align-self: center; width: 188px; height: 188px; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: rgba(36,91,85,.07); }
+.halo::before { content: ''; position: absolute; inset: 14px; border-radius: 50%; background: rgba(36,91,85,.10); }
+.face { position: relative; z-index: 1; width: 132px; height: 132px; margin: 0; border-radius: 50%; background: #fff; color: var(--brand); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(52,59,56,.14); }
+.face.logo { width: 132px; height: 132px; }
+.bigcall, .bigcall:hover { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin: 4px 0 14px; padding: 0; min-height: 0; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--ink); text-decoration: none; }
+.bigcall[hidden] { display: none; }
+.bigcall b { font-size: 1.35rem; text-align: center; }
+.bigcall:active .face { background: var(--brand); color: #fff; }
+
+.dial { display: flex; flex-direction: column; min-height: calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); text-align: center; }
+.dial h1 { font-size: 2.4rem; margin: 0; }
+.dial .lead { margin: 4px 0 0; }
+.dial .space { flex: 1; min-height: 10px; }
+.dial .callhead { display: block; margin-bottom: 14px; }
+.dial .said { text-align: center; }
+.dial .said.saathi { margin-top: 18px; }
+.dial .okbtn { width: auto; align-self: center; margin: 0 auto; }
+.dial .dialrow { display: flex; justify-content: space-around; align-items: flex-start; gap: 8px; margin-top: 18px; }
+.dial .dialrow button { flex: 1; width: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 20px !important; color: var(--ink) !important; font-weight: 700; font-size: 1.05rem; }
+.dial .dialrow button[hidden] { display: none; }
+.dial .dialrow small { font-weight: 500; font-size: .85rem; color: var(--muted); }
+.round { width: 80px; height: 80px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--brand); display: grid; place-items: center; font-style: normal; }
+.round.red { background: var(--red); border-color: var(--red); color: #fff; }
+.round.go { background: var(--brand); border-color: var(--brand); color: #fff; }
+.dialrow button:active .round { filter: brightness(.9); }
+.dial .typed { display: none; margin: 10px 0 0; }
+.dial.typing .typed, .dial:has(#speak[hidden]) .typed { display: flex; }
+
+/* ringing, Saathi speaking, and listening: rings spread out from the circle */
+.halo.ringing::after, .halo:has(.speaking)::after, .dial:has(.mic.on) .halo::after { content: ''; position: absolute; inset: 24px; border-radius: 50%; border: 3px solid var(--brand); animation: spread 1.8s ease-out infinite; }
+@keyframes spread { from { transform: scale(1); opacity: .55; } to { transform: scale(1.55); opacity: 0; } }
+.shake svg { animation: shake 1.2s ease-in-out infinite; }
+@keyframes shake { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+.logo.speaking.face { box-shadow: 0 0 0 6px rgba(36,91,85,.25); }
+.voicewave { display: flex; justify-content: center; align-items: center; gap: 6px; height: 48px; visibility: hidden; }
+.voicewave i { width: 7px; border-radius: 9px; background: var(--terra); animation: talk .9s ease-in-out infinite alternate; }
+@keyframes talk { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+.dial:has(.mic.on) .voicewave { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .halo::after, .shake svg, .voicewave i { animation: none !important; } }
+@media (min-width: 600px) and (min-height: 600px) {
+  .dial { min-height: calc(min(860px, 100vh - 100px) - 140px); }
+  body.kp .dial { min-height: 0; }
+  body.kp #typeBtn, body.kp .dialrow, body.kp .voicewave { display: none !important; }
+}
+/* keep the three call buttons on screen, also while typing */
+.call.dial .halo { width: 164px; height: 164px; }
+.call.dial .face { width: 116px; height: 116px; }
+.call.dial .voicewave { height: 40px; }
+.call.dial.typing .halo, .call.dial.typing .voicewave { display: none; }
+/* keypad preview: its little screen needs the room for the key instructions */
+body.kp .call.dial .halo { display: none; }
+body.kp .dial .space { display: none; }
