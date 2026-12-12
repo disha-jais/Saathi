@@ -107,24 +107,10 @@ async def capture():
 
 
 # ---------- the pictures ----------
-# Priya at home in another city, looking at her phone (a drawing: there is no photo of her)
-PRIYA = '''<svg viewBox="0 0 800 800" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-<rect width="800" height="800" fill="#e9eef0"/>
-<rect x="70" y="70" width="660" height="330" rx="16" fill="#fff"/><rect x="88" y="88" width="624" height="294" fill="#bcd8ea"/>
-<g fill="#7d9bb0"><rect x="110" y="230" width="70" height="152"/><rect x="195" y="170" width="86" height="212"/><rect x="300" y="260" width="60" height="122"/><rect x="520" y="200" width="80" height="182"/><rect x="618" y="140" width="72" height="242"/></g>
-<g fill="#eaf4fb"><rect x="212" y="192" width="16" height="20"/><rect x="246" y="192" width="16" height="20"/><rect x="212" y="232" width="16" height="20"/><rect x="636" y="166" width="14" height="20"/><rect x="662" y="206" width="14" height="20"/><rect x="540" y="226" width="16" height="20"/></g>
-<path d="M400 88V382" stroke="#fff" stroke-width="14"/><rect y="640" width="800" height="160" fill="#c9a27c"/>
-<path d="M290 330 Q250 450 300 560 L520 560 Q560 440 505 320 Z" fill="#2b2320"/>
-<path d="M230 700 Q240 520 340 480 H460 Q560 520 575 700 Z" fill="#c8674a"/>
-<rect x="376" y="430" width="48" height="68" fill="#b97f57"/>
-<ellipse cx="400" cy="360" rx="80" ry="94" fill="#cd936b"/>
-<path d="M318 350 Q312 248 405 250 Q495 252 482 356 Q455 300 420 285 Q375 325 318 350 Z" fill="#2b2320"/>
-<path d="M352 352 q16 8 32 0 M416 352 q16 8 32 0" stroke="#3a2c25" stroke-width="6" fill="none" stroke-linecap="round"/>
-<path d="M372 405 Q400 422 428 405" stroke="#8d4a36" stroke-width="7" fill="none" stroke-linecap="round"/>
-<path d="M270 560 Q250 660 380 640" stroke="#b75a40" stroke-width="54" fill="none" stroke-linecap="round"/><path d="M535 560 Q560 660 440 645" stroke="#b75a40" stroke-width="54" fill="none" stroke-linecap="round"/>
-<g transform="rotate(-6 410 600)"><rect x="366" y="535" width="90" height="142" rx="16" fill="#1f2b29"/><rect x="374" y="546" width="74" height="112" rx="8" fill="#dff1ea"/></g>
-<circle cx="372" cy="636" r="24" fill="#cd936b"/><circle cx="450" cy="640" r="24" fill="#cd936b"/>
-</svg>'''
+# Priya at home in another city, looking at her phone
+PRIYA = f'<img src="{m.uri(m.ROOT / "video" / "priya.jpg")}">'
+# the same photo brought closer to her face, for the small round picture above the app screens
+PRIYA_FACE = PRIYA.replace('<img ', '<img style="transform:scale(1.8);transform-origin:52% 30%" ')
 
 
 def storyboard(shots, rects):
@@ -135,7 +121,7 @@ def storyboard(shots, rects):
         out.append((scene, m.page_html(body, sub or text, badge), ('narrator', text), after))
 
     def screen(title, small, name):
-        head = (f'<div class="head"><div class="face">{PRIYA}</div><div><b>{title}</b><small>{small}</small></div></div>')
+        head = (f'<div class="head"><div class="face">{PRIYA_FACE}</div><div><b>{title}</b><small>{small}</small></div></div>')
         return head + m.mobile(shots, name, marks=rects[name])
 
     hello = (f'<div class="art" style="left:60px;top:130px;width:960px;height:960px">{PRIYA}</div>'
