@@ -74,9 +74,23 @@ document.addEventListener('click', async ev => {
   closeLive(); clearTimeout(ring.timer); famView = 'home'; tab = 'home'; heroSeen = true; store.role = null; route();
 });
 
+// Language button on every screen. The family's screens are translated by flang.js.
+// A call or ringing screen is left alone so that changing language never drops the call.
+const LANG_SCREENS = ['t-welcome', 't-elderlogin', 't-accept', 't-onboard', 't-guide', 't-elder', 't-done', 't-voice',
+  't-start', 't-setup', 't-link', 't-family', 't-history'];
+let onLang = null;   // how the open screen redraws itself in a new language, when it needs more than applyT
+function paintLang() {
+  $('#langBtn').textContent = `${['Hinglish', 'हिन्दी', 'English'][li()]} ▾`;
+  $('#langMenu').querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === LANGS[li()]));
+}
+function langMenu(open) { $('#langMenu').hidden = !open; $('#langBtn').setAttribute('aria-expanded', open); }
 function show(id) {
   app.replaceChildren($('#' + id).content.cloneNode(true));
   applyT(app); applySize();
+  onLang = null; langMenu(false);
+  $('#langSwitch').hidden = !LANG_SCREENS.includes(id);
+  document.body.dataset.screen = id;
+  paintLang();
   app.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { closeLive(); clearTimeout(ring.timer); famView = 'home'; heroSeen = true; store.role = null; route(); });
   scrollToY(0);
 }
@@ -368,6 +382,7 @@ function welcome() {
   // the parent goes straight to their code; a son or daughter sees the video and then sets everything up
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const role = b.dataset.role; store.role = role;
+    if (role === 'family') localStorage.setItem('saathi.lang.family', localStorage.getItem('saathi.lang') || 'english');
     if (role === 'family' && !localStorage.getItem('saathi.guide.family') && !store.token(role)) return onboard(role, null, route);
     route();
   });
@@ -409,8 +424,12 @@ function elderLogin() {
     try {
       const res = await api('/api/elder-login', { method: 'POST', role: null, body: { code } });
       closeLive();
-      localStorage.setItem('saathi.lang', res.elder.language);
+      // a language they picked on this phone before signing in wins over the one the family filled in
+      const picked = localStorage.getItem('saathi.lang.picked') && localStorage.getItem('saathi.lang');
+      if (!picked) localStorage.setItem('saathi.lang', res.elder.language);
       store.setToken('elder', res.token);
+      if (picked && picked !== res.elder.language) await api('/api/elders/me', { method: 'PATCH', body: { language: picked } }).catch(() => {});
+      localStorage.removeItem('saathi.lang.picked');
       // signing in is their yes, as written above the button; each part can be turned off in Settings
       if (!res.elder.accepted) await api('/api/elders/me/accept', { method: 'POST', body: { consent_calls: true, consent_share: true, consent_record: true } });
       route();
@@ -730,7 +749,7 @@ function guide(kind, e, done, auto, back) {   // auto: start reading aloud strai
   };
   const fill = (k, i) => (T[k]?.[i] ?? '').replace('{time}', timeIn(i));
   const split = x => { const m = x.match(/^(\S+)\s+(.*)$/s); return m ? [m[1], m[2]] : ['', x]; };
-  const slides = kind === 'family'
+  const makeSlides = () => kind === 'family'
     ? FAMILY_GUIDE(L, !!e).map(([icon, title, body]) => ({ icon, title: cap(title), body: cap(body) }))
     : Array.from({ length: kind === 'elder' ? 6 : 3 }, (_, n) => {
         const k = `g${kind === 'elder' ? 'e' : 'w'}${n + 1}`, [icon, title] = split(t(k + 't'));
@@ -738,6 +757,7 @@ function guide(kind, e, done, auto, back) {   // auto: start reading aloud strai
                  // what the voice reads, in all three forms, like Saathi's call lines
                  line: Object.fromEntries(['latin', 'deva', 'en'].map((f, i) => [f, `${split(fill(k + 't', i))[1].replace(/[?.]$/, '')}${i === 1 ? '।' : '.'} ${fill(k + 'b', i)}`])) };
       });
+  let slides = makeSlides();
   const say = (k, en) => kind === 'family' ? en : t(k);
   // the guide is read by the male ElevenLabs voice (the server speaks only the guide's own texts); the phone's voice is the fallback
   const speakSlide = async sl => {
@@ -762,6 +782,7 @@ function guide(kind, e, done, auto, back) {   // auto: start reading aloud strai
     if (read && sl.line) speakSlide(sl); else stopSpeaking();
     $('#gNext').focus({ preventScroll: true });
   };
+  onLang = () => { slides = makeSlides(); draw(); };
   $('#gNext').onclick = () => { if (i === slides.length - 1) return finish(); i++; draw(true); };
   $('#gBack').onclick = () => { if (i) { i--; return draw(true); } stopSpeaking(); back(); };
   $('#gSkip').onclick = finish;
@@ -878,19 +899,26 @@ function onboard(role, e, done, start = 0) {
   $('#obSkip').onclick = next;
   // a new language: the words and the video follow (the document-wide handler saves it first)
   app.querySelectorAll('[data-ob] [data-lang]').forEach(b => b.addEventListener('click', () => setTimeout(() => { load(); draw(); })));
+  onLang = () => { load(); draw(); };
   load(); draw();
 }
 
 // Language switch (in the "Aa" sheet): saved to the elder's profile, so calls and notifications follow it too
 document.addEventListener('click', async ev => {
+  if (ev.target.closest('#langBtn')) return langMenu($('#langMenu').hidden);
+  langMenu(false);
   const b = ev.target.closest('[data-lang]'); if (!b) return;
-  localStorage.setItem('saathi.lang', b.dataset.lang);   // also the starting choice for this phone's setup
-  const redraw = () => { applyT(app); applyT(SHEET); };
+  if (store.role === 'family') localStorage.setItem('saathi.lang.family', b.dataset.lang);   // only the family member's screens
+  else {
+    localStorage.setItem('saathi.lang', b.dataset.lang);
+    if (!store.token('elder')) localStorage.setItem('saathi.lang.picked', '1');   // chosen before signing in: keep it after
+  }
+  const redraw = () => { applyT(app); applyT(SHEET); paintLang(); onLang?.(); fRefresh(); };
   if (store.role !== 'elder' || !ME) return redraw();  // welcome screen: just re-draw
   const language = b.dataset.lang; if (language === ME.language) return;
   const before = ME.language;
   ME.language = language; redraw();   // show it at once
-  try { await api('/api/elders/me', { method: 'PATCH', body: { language } }); if (SHEET.hidden) route(); }
+  try { await api('/api/elders/me', { method: 'PATCH', body: { language } }); if (SHEET.hidden && !onLang) route(); }
   catch (ex) { ME.language = before; redraw(); toast(ex.message); }
 });
 

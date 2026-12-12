@@ -707,3 +707,14 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
 .tabs button { min-height: 54px; justify-content: flex-end; }
 main:has(> .tabs) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 body:has(.tabs) .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+/* language button, top right */
+.langswitch { position: absolute; z-index: 31; top: calc(env(safe-area-inset-top) + 10px); right: 14px; text-align: right; }
+.langswitch[hidden], #langMenu[hidden] { display: none; }
+#langBtn { min-height: 40px; padding: 0 14px; border: 2px solid var(--line, #E7E1D4); border-radius: 22px; background: #fff; color: #245B55; font: 700 16px inherit; font-family: inherit; }
+#langMenu { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding: 6px; background: #fff; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
+#langMenu button { min-height: 48px; min-width: 140px; border: 0; border-radius: 12px; background: transparent; color: #2F3833; font: 600 18px inherit; font-family: inherit; }
+#langMenu button[aria-pressed="true"] { background: #245B55; color: #fff; }
+body[data-screen="t-elder"] .langswitch { top: calc(env(safe-area-inset-top) + 32px); right: 82px; }
+body[data-screen="t-family"] .langswitch { top: calc(env(safe-area-inset-top) + 32px); right: 82px; }
+/* room for the language button above screens that start with a heading */
+body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-screen="t-link"] main { padding-top: calc(62px + env(safe-area-inset-top)); }

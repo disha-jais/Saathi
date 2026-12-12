@@ -34,6 +34,10 @@
   </div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
+<div id="langSwitch" class="langswitch" hidden>
+  <button type="button" id="langBtn" aria-haspopup="true" aria-expanded="false" aria-label="Language / भाषा"></button>
+  <div id="langMenu" role="group" aria-label="Language / भाषा" hidden><button type="button" data-lang="english">English</button><button type="button" data-lang="hindi" lang="hi">हिन्दी</button><button type="button" data-lang="hinglish">Hinglish</button></div>
+</div>
 <div class="sheetback" id="settingsSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle" data-t="sTitle"></h2>
@@ -565,6 +569,7 @@
 </template>
 
 <script src="/static/i18n.js"></script>
+<script src="/static/flang.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/tour.js"></script>
 </body>

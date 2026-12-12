@@ -300,7 +300,8 @@ const LANGS = ['hinglish', 'hindi', 'english'];
 // Before setup (welcome screen) there is no elder yet: use the language picked on that screen, English at first.
 const li = () => {
   const me = typeof ME !== 'undefined' && store.role === 'elder' ? ME?.language : null;
-  const i = LANGS.indexOf(me || localStorage.getItem('saathi.lang') || 'english');
+  const own = store.role === 'family' ? localStorage.getItem('saathi.lang.family') : null;
+  const i = LANGS.indexOf(me || own || localStorage.getItem('saathi.lang') || 'english');
   return Math.max(0, i);
 };
 const hi = () => li() === 1 ? 1 : 0;   // Devanagari or not
