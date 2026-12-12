@@ -142,7 +142,7 @@ const T = {
   qCall: ['{name} ko call', '{name} को कॉल', 'Call {name}'],
   qMsg: ['Sandesh bhejein', 'संदेश भेजें', 'Send a message'],
   qSos: ['Emergency 112', 'इमरजेंसी 112', 'Emergency 112'],
-  heroTitle: ['Har din ka saathi, sunne ke liye hamesha tayyar', 'हर दिन का साथी, सुनने के लिए हमेशा तैयार', 'Your everyday companion, always there to listen'],
+  heroTitle: ['Aapka apna saathi, har din aapki baat sunne ke liye.', 'आपका अपना साथी, हर दिन आपकी बात सुनने के लिए।', 'Your everyday companion, always there to listen'],
   heroSub: ['Do minute ki call, aapki bhasha mein', 'दो मिनट की कॉल, आपकी भाषा में', 'A two minute call, in your language'],
   heroStart: ['Shuru karein', 'शुरू करें', "Let's Begin"],
   heroWatch: ['▷ Dekhiye kaise kaam karta hai', '▷ देखिए कैसे काम करता है', '▷ Watch how it works'],
