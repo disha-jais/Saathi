@@ -789,7 +789,7 @@ const fold = (c, html) => c.has_voice
 // ---------- family: history ----------
 let famView = 'home';    // 'home' or 'history': live updates re-draw whichever is open
 const HIST = { range: '30', start: null, end: null, kind: 'all', concerns: false };
-const SERIES = { s: { name: 'Systolic', color: '#12804F' }, d: { name: 'Diastolic', color: '#5B5BB8' }, v: { name: 'Sugar', color: '#12804F' } };
+const SERIES = { s: { name: 'Systolic', color: '#245B55' }, d: { name: 'Diastolic', color: '#5B5BB8' }, v: { name: 'Sugar', color: '#245B55' } };
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayName = iso => new Date(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 const shortDay = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
