@@ -164,7 +164,7 @@ const T = {
   whoSub: ['Chuniye woh option jo aapke liye sahi ho.', 'वह विकल्प चुनें जो आपके लिए सही हो।', 'Choose the option that describes you.'],
   meTitle: ['Khud ke liye Saathi', 'अपने लिए Saathi', 'Saathi for myself'],
   meSub: ['Har din haal-chaal batane ke liye ek friendly call.', 'हर दिन अपना हाल-चाल बताने के लिए एक दोस्ताना कॉल।', "A friendly daily call to talk about how I'm doing."],
-  kinTitle: ['Apne parivaar ke liye Saathi', 'अपने परिवार के लिए Saathi', 'Saathi for my family'],
+  kinTitle: ['Parivaar ke liye Saathi', 'परिवार के लिए Saathi', 'Saathi for family'],
   kinSub: ['Apne parivaar ke logon se jude rahein aur unki roz ki updates paayein.', 'अपने परिवार के लोगों से जुड़े रहें और उनकी रोज़ की जानकारी पाएं।', 'Stay connected and receive updates about your loved ones.'],
   // health patterns over months
   patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
