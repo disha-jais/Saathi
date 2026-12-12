@@ -225,6 +225,7 @@ function t(key, vars = {}) {
 function applyT(root = document) {
   root.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
   root.querySelectorAll('[data-t-ph]').forEach(el => { el.placeholder = t(el.dataset.tPh); });
+  root.querySelectorAll('[data-t-label]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.tLabel)); });
   document.documentElement.lang = hi() ? 'hi' : 'en';
   root.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === LANGS[li()]));
 }

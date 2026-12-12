@@ -146,7 +146,7 @@ function welcome() {
     if (!localStorage.getItem('saathi.guide.' + role) && !store.token(role)) return guide(role, null, route);
     route();
   });
-  $('#guideHow').onclick = () => guide('welcome', null, welcome);
+  $('#guideHow').onclick = () => guide('welcome', null, welcome, true);
   const walk = role => async () => {   // a sample family is made for the walkthrough (nothing of the user's is touched)
     try {
       const d = await api('/api/demo', { method: 'POST' });
@@ -344,7 +344,7 @@ const FAMILY_GUIDE = (L, linked) => [
 ];
 let guiding = false;
 const cap = x => x.replace(/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "your elder decides" at a sentence start
-function guide(kind, e, done) {
+function guide(kind, e, done, auto) {   // auto: start reading aloud straight away (the ▶ button)
   guiding = true; stopSpeaking();
   show('t-guide');
   const L = e?.family_label || 'your elder';
@@ -393,7 +393,7 @@ function guide(kind, e, done) {
   $('#gNext').onclick = () => { if (i === slides.length - 1) return finish(); i++; draw(true); };
   $('#gBack').onclick = () => { i--; draw(true); };
   $('#gSkip').onclick = finish;
-  draw();
+  draw(auto);
 }
 
 // People nearby (family dashboard): add / remove
