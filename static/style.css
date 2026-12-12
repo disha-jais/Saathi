@@ -580,6 +580,7 @@ body.kp .dial .space { display: none; }
 .hero p { margin: 0; color: #F3D69B; font-weight: 700; }
 .hero .start, .hero .start:hover { flex: none; width: 100%; border: 0; border-radius: 999px; background: #F7F4EC !important; color: #245B55; font-weight: 700; font-size: 1.2rem; }
 .hero .watch, .hero .watch:hover { flex: none; width: 100%; border: 0; background: none !important; box-shadow: none !important; color: #E5ECE3; font-weight: 700; }
-.herotop { flex: none; display: flex; align-items: center; justify-content: space-between; }
+.herotop { flex: none; position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; }
+.herotop .aa { position: absolute; right: 0; top: 0; }
 .herotop .brand { display: flex; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 800; color: #fff; }
 .herotop .mark { width: 42px; height: 42px; border-radius: 50%; background: #F7F4EC; display: grid; place-items: center; }
