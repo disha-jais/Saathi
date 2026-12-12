@@ -746,3 +746,7 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .vidstep #obSkip { margin-right: 148px; }
 #langBtn { font-size: 16px; font-weight: 700; }   /* stays one size, so big text does not push it into the logo */
 #langBtn { padding: 0 9px; gap: 4px; }
+/* the emergency line: what Saathi is not, then the number to call on its own line */
+.who .foot a[data-t=call112] { display: block; }
+.who .half { min-height: 138px; padding: 10px 16px; gap: 8px; }
+.who .half .pic { width: 60px; height: 60px; font-size: 2.1rem; }
