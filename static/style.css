@@ -758,3 +758,14 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .who .half b { font-size: 1.15rem; }
 .who .half small { font-size: .92rem; text-wrap: pretty; }
 .who .foot a[data-t=call112] { text-decoration: none; }
+/* choice cards: roomy enough to tap easily, sharing the screen without filling it edge to edge */
+.who .halves { gap: 16px; }
+.who .half { min-height: 156px; gap: 16px; padding: 22px 16px 22px 18px; border-radius: 24px; box-shadow: 0 6px 18px rgba(36, 91, 85, .10) !important; }
+.who .half .pic { width: 62px; height: 62px; font-size: 1.85rem; }
+.who .half .txt { gap: 6px; }
+.who .half b { font-size: 1.32rem; }
+.who .half small { font-size: 1rem; line-height: 1.4; }
+.who .half .arrow { display: block; flex: none; font-size: 1.9rem; opacity: .55; }
+.who .half { gap: 12px; padding: 22px 10px 22px 14px; }
+.who .half b { font-size: 1.22rem; }
+.who .half .arrow { font-size: 1.6rem; }
