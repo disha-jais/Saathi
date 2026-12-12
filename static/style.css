@@ -538,3 +538,8 @@ body.kp .dial .space { display: none; }
 .voicepick button:hover { background: var(--card) !important; }
 .voicepick button[aria-checked="true"] { border-color: var(--brand); background: var(--soft) !important; }
 .voicepick small { color: var(--muted); }
+
+/* ---- health patterns ---- */
+.plist { list-style: none; padding: 0; margin: 8px 0; }
+.plist li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; margin-bottom: 8px; border-radius: 14px; background: var(--soft); }
+.plist li.empty { background: none; padding: 0; color: var(--muted); }

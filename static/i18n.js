@@ -135,6 +135,14 @@ const T = {
   sureAccount: ['Aapka account aur saara data mit jayega, parivaar ka link bhi. Wapas nahi aayega. Pakka?', 'आपका अकाउंट और सारा डेटा मिट जाएगा, परिवार का लिंक भी। वापस नहीं आएगा। पक्का?', 'Your account, all data and the family link will be deleted. This cannot be undone. Are you sure?'],
   deleted: ['Mita diya gaya', 'मिटा दिया गया', 'Deleted'],
   kept: ['Theek hai, sab rehne diya', 'ठीक है, सब रहने दिया', 'Okay, everything is kept'],
+  // health patterns over months
+  patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
+  patAsk: ['{name} chahte hain ki Saathi aapki baaton mein baar-baar hone wali cheezein dekhe. Theek hai?', '{name} चाहते हैं कि साथी आपकी बातों में बार-बार होने वाली चीज़ें देखे। ठीक है?', '{name} would like Saathi to look for things that keep coming back in your check-ins. Is that okay?'],
+  patAskHint: ['Jaise baar-baar sar dard. Yeh ilaaj ya jaanch nahi hai. Google ki AI ko sirf banaye hue namoone dikhaye jaate hain, aapki asli baatein nahi.', 'जैसे बार-बार सर दर्द। यह इलाज या जाँच नहीं है। गूगल की AI को सिर्फ़ बनाए हुए नमूने दिखाए जाते हैं, आपकी असली बातें नहीं।', "For example a headache that keeps returning. This is not a diagnosis. Google's AI is only shown made-up samples, never your real words."],
+  patYes: ['Haan, theek hai', 'हाँ, ठीक है', 'Yes, okay'],
+  patNo: ['Nahi', 'नहीं', 'No'],
+  patOnHint: ['Saathi mahino ki baaton mein baar-baar hone wali cheezein parivaar ko batata hai.', 'साथी महीनों की बातों में बार-बार होने वाली चीज़ें परिवार को बताता है।', 'Saathi tells your family about things that keep coming back over months.'],
+  patOff: ['Band karein', 'बंद करें', 'Turn off'],
   // onboarding, and Saathi's voice
   ob_video: ['Pehle yeh dekhiye', 'पहले यह देखिए', 'Watch this first'],
   ob_video_sub: ['Bhasha chuniye, phir video chalaiye', 'भाषा चुनिए, फिर वीडियो चलाइए', 'Choose your language, then play the video'],

@@ -199,6 +199,48 @@ function familyData(e) {
   $('#delAccount').onclick = () => request('account', `Ask ${L} to remove their account and everything in it? This cannot be undone once they agree.`);
 }
 
+// ---------- health patterns over months: the family asks, the elder agrees ----------
+async function setPatterns(on) {
+  try { await api('/api/patterns/consent', { method: 'POST', body: { on } }); return true; }
+  catch (ex) { toast(ex.message); return false; }
+}
+function elderPatterns(e) {
+  const p = e.patterns, who = e.family.map(f => f.name).join(', ');
+  $('#patAsk').hidden = !(p.family && !p.elder);
+  $('#patAskText').textContent = t('patAsk', { name: who });
+  $('#patOnCard').hidden = !(p.family && p.elder);
+  $('#patYes').onclick = async () => { if (await setPatterns(true)) route(); };
+  $('#patNo').onclick = $('#patOff').onclick = async () => { if (await setPatterns(false)) route(); };
+}
+const concernItems = list => list.map(c => `<li><b>${esc(c.title)}</b><span>${esc(c.detail)}</span></li>`).join('');
+async function familyPatterns(e) {
+  const L = e.family_label, p = e.patterns, on = p.family && p.elder;
+  $('#patState').textContent = on ? `On. Saathi looks for things that keep coming back in ${L}'s check-ins.`
+    : p.family ? `⏳ Waiting for ${L} to agree on their own phone.`
+    : `Off. Saathi can look for things that keep coming back over months. ${L} must agree too.`;
+  $('#patToggle').textContent = p.family ? 'Turn off' : `Ask ${L}`;
+  $('#patToggle').onclick = async () => { if (await setPatterns(!p.family)) familyRefresh(); };
+  const card = $('#patCard');
+  if (!on || !e.consent.share) { card.hidden = true; return; }
+  let data;
+  try { data = await api('/api/patterns'); } catch { card.hidden = true; return; }
+  if (!card.isConnected) return;
+  card.hidden = false; $('#noAlerts').hidden = true;
+  $('#patList').innerHTML = concernItems(data.concerns) || '<li class="empty">Nothing has kept coming back.</li>';
+  $('#patNote').textContent = 'Counted from what was said in check-ins. Not a diagnosis.'
+    + (data.ai_ready ? ' The AI (Google Gemini) only reads made-up sample check-ins, never real ones.' : ' AI is not set up on the server.');
+  const btn = $('#patAi');
+  btn.hidden = !data.ai_ready;
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Looking…';
+    try {
+      const r = await api('/api/patterns/ai', { method: 'POST' });
+      $('#patAiOut').innerHTML = `<p class="label">AI noticed, in ${r.checkins} sample check-ins</p><ul class="plist">${concernItems(r.concerns) || '<li class="empty">Nothing stood out.</li>'}</ul>`;
+    } catch (ex) { toast(ex.message); }
+    btn.disabled = false; btn.textContent = '✨ Ask AI to look closer';
+  };
+}
+
 // ---------- router ----------
 async function route() {
   const role = store.role;
@@ -400,6 +442,7 @@ async function elderHome(e) {
   renderReminders(reminders, e.family_label, () => route());
   notifyCard();
   elderData(e);
+  elderPatterns(e);
   tabs('elder');
   $('#sosList').innerHTML = (e.contacts || []).map(c =>
       `<a class="sosbtn" href="tel:${esc(c.phone)}">📞 ${esc(c.name)} <small>${esc(c.relation)}</small></a>`).join('')
@@ -836,6 +879,7 @@ async function familyHome(e, myName) {
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   $('#noAlerts').hidden = !!($('#helpCards').children.length || $('#trendCards').children.length || open.length);
   familyData(e);
+  familyPatterns(e);
   if (tab === 'history') tab = 'home';
   tabs('family');
   if (y) scrollToY(y);

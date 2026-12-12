@@ -65,7 +65,7 @@ def seed(elder_id, days):
                     if st["done"]:
                         break
                     st, _ = call_engine.reply(st, a)
-            cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at, ended_at) VALUES (?,?,?,?,?,?)",
+            cur = con.execute("INSERT INTO calls (elder_id, kind, status, state, started_at, ended_at, sample) VALUES (?,?,?,?,?,?,1)",
                               (elder_id, "checkin", st["status"], json.dumps(st, ensure_ascii=False), start, end))
             made += 1
             # the family already handled concerns older than two days; the last two stay open for the demo

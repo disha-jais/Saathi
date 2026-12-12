@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 import call_engine
+import patterns
 import history
 import stt
 import push
@@ -224,6 +225,9 @@ MIGRATIONS = [
     ("elders", "call_days", "TEXT NOT NULL DEFAULT '0123456'"),   # days Saathi calls: 0 Monday ... 6 Sunday
     ("elders", "delete_request", "TEXT"),   # a family member asked to delete; waits for the elder's yes
     ("elders", "quiet_day", "TEXT"),        # history was deleted this day, so don't ring again for it
+    ("elders", "ai_family", "INTEGER NOT NULL DEFAULT 0"),   # health patterns: both sides must say yes
+    ("elders", "ai_elder", "INTEGER NOT NULL DEFAULT 0"),
+    ("calls", "sample", "INTEGER NOT NULL DEFAULT 0"),       # made-up history: the only calls the AI may see
     ("tts_parts", "voice", "TEXT"),   # a voice other than Saathi's own (the male guide voice); NULL = Saathi
 ]
 
@@ -281,6 +285,7 @@ def elder_out(row, con, for_family=False):
         phone=row["phone"], call_time=row["call_time"], call_days=row["call_days"], language=row["language"],
         consent=dict(calls=bool(row["consent_calls"]), share=bool(row["consent_share"]), record=bool(row["consent_record"])),
         family=family, demo=bool(row["demo"]), contacts=contacts_out(con, row["id"]),
+        patterns=dict(family=bool(row["ai_family"]), elder=bool(row["ai_elder"])),
         delete_request=json.loads(row["delete_request"]) if row["delete_request"] else None,
     )
     if not for_family:
@@ -1258,6 +1263,65 @@ def get_trends(me=Depends(whoami)):
         md = missed_doses(con, e["id"], d)
         return dict(trends=trends.compute(calls, d, e["family_label"], md),
                     week=trends.week_summary(calls, d, history.local_day(e["created_at"]), md))
+
+
+# ---------- health patterns over months (patterns.py) ----------
+class PatternsIn(BaseModel):
+    on: bool
+
+
+@app.post("/api/patterns/consent")
+async def patterns_consent(body: PatternsIn, me=Depends(whoami)):
+    """A family member asks; it only starts when the elder also says yes. Either side can turn it off."""
+    with db() as con:
+        e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        if not body.on:
+            con.execute("UPDATE elders SET ai_family = 0, ai_elder = 0 WHERE id = ?", (e["id"],))
+        elif me["role"] == "family":
+            con.execute("UPDATE elders SET ai_family = 1 WHERE id = ?", (e["id"],))
+        elif not e["ai_family"]:
+            raise HTTPException(409, "No one in your family has asked for this")
+        else:
+            con.execute("UPDATE elders SET ai_elder = 1 WHERE id = ?", (e["id"],))
+    await hub.send(me["elder_id"], dict(type="elder_updated"))
+    return dict(ok=True)
+
+
+def patterns_calls(con, me):
+    """The last three months of calls, only if both said yes and (for family) sharing is on."""
+    d = history.today()
+    a, b = history.utc_bounds(d - timedelta(days=patterns.DAYS - 1), d)
+    e, calls, shared = finished_calls(con, me, "AND started_at >= ? AND started_at < ?", (a, b), limit=1000)
+    if not (e["ai_family"] and e["ai_elder"] and shared):
+        raise HTTPException(403, "Health patterns are off")
+    return e, calls
+
+
+@app.get("/api/patterns")
+def get_patterns(me=Depends(whoami)):
+    with db() as con:
+        e, calls = patterns_calls(con, me)
+        sample = con.execute("SELECT COUNT(*) FROM calls WHERE elder_id = ? AND sample = 1", (e["id"],)).fetchone()[0]
+    return dict(concerns=patterns.long_term(calls, history.today(), e["family_label"]),
+                ai_ready=bool(patterns.key()), sample_calls=sample)
+
+
+@app.post("/api/patterns/ai")
+async def ask_patterns_ai(me=Depends(whoami)):
+    if me["role"] != "family":
+        raise HTTPException(403, "Only the family can ask for this")
+    with db() as con:
+        e, calls = patterns_calls(con, me)
+        sample = {r[0] for r in con.execute("SELECT id FROM calls WHERE elder_id = ? AND sample = 1", (e["id"],))}
+    rows = patterns.facts([c for c in calls if c["id"] in sample], history.today())   # real check-ins never leave
+    if not patterns.key():
+        raise HTTPException(503, "The AI is not set up on the server yet")
+    if not rows:
+        raise HTTPException(409, "The AI only reads made-up sample check-ins, and there are none yet")
+    found = await patterns.ask_ai(rows)
+    if found is None:
+        raise HTTPException(502, "The AI did not answer. Please try again in a minute.")
+    return dict(concerns=found, checkins=len(rows))
 
 
 def finished_calls(con, me, extra="", params=(), limit=200):

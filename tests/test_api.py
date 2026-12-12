@@ -659,3 +659,36 @@ def test_second_voice_is_used_when_chosen(pair, monkeypatch):
 
 def test_voice_sample_only_two_voices():
     assert c.get("/api/voice-sample?voice=3").status_code == 404
+
+
+def test_patterns_need_both_yes(pair):
+    E, F = pair
+    assert c.get("/api/patterns", headers=F).status_code == 403
+    assert c.post("/api/patterns/consent", json=dict(on=True), headers=E).status_code == 409
+    c.post("/api/patterns/consent", json=dict(on=True), headers=F)
+    assert c.get("/api/patterns", headers=F).status_code == 403
+    c.post("/api/patterns/consent", json=dict(on=True), headers=E)
+    assert c.get("/api/patterns", headers=F).status_code == 200
+    c.post("/api/patterns/consent", json=dict(on=False), headers=E)
+    assert c.get("/api/patterns", headers=F).status_code == 403
+
+
+def test_ai_never_sees_real_calls(pair, monkeypatch):
+    import seed_demo
+    E, F = pair
+    talk(E, "checkin", "REAL-WORDS dard hai", "kal se", "haan", "nahi", "nahi")
+    eid = main.sqlite3.connect(main.DB).execute("SELECT MAX(id) FROM elders").fetchone()[0]
+    c.post("/api/patterns/consent", json=dict(on=True), headers=F)
+    c.post("/api/patterns/consent", json=dict(on=True), headers=E)
+    sent = []
+
+    async def fake(rows):
+        sent.extend(rows)
+        return [dict(title="t", detail="d")]
+    monkeypatch.setattr(main.patterns, "key", lambda: "x")
+    monkeypatch.setattr(main.patterns, "ask_ai", fake)
+    assert c.post("/api/patterns/ai", headers=F).status_code == 409   # only real calls: nothing is sent
+    seed_demo.seed(eid, 90)
+    r = c.post("/api/patterns/ai", headers=F).json()
+    assert r["concerns"] and sent and "REAL-WORDS" not in str(sent) and "Sunita" not in str(sent)
+    assert any("Pain" in x["title"] for x in c.get("/api/patterns", headers=F).json()["concerns"])
