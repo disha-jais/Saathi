@@ -97,11 +97,12 @@ def concerns_in(x):
 
 async def ask_ai(rows):
     """Up to 3 {title, detail} from the AI service, or None if it can't be reached."""
-    prompt = f"{PROMPT}{ANSWER_AS}\n\nDATA:\n{json.dumps(rows, ensure_ascii=False)}"
+    # instructions and the parent's words travel separately, so the words are not read as instructions
+    body = dict(system=PROMPT + ANSWER_AS, messages=[dict(role="user", text=json.dumps(rows, ensure_ascii=False))])
     try:
         async with httpx.AsyncClient(timeout=60) as client:
             r = await client.post(os.environ.get("AI_API_URL", URL),
-                                  headers={"Authorization": f"Bearer {key()}"}, json=dict(prompt=prompt))
+                                  headers={"Authorization": f"Bearer {key()}"}, json=body)
         r.raise_for_status()
         try:
             reply = r.json()
