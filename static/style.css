@@ -599,3 +599,18 @@ body.kp .dial .space { display: none; }
 .who .half:active { transform: scale(.98); }
 .who .legal { margin: 14px 0 4px; text-align: center; }
 .who .note { text-align: center; }
+/* ---- fit on small phones and at the bigger text sizes ---- */
+.who .half { justify-content: flex-start; min-height: 0; }
+.who .half .pic { position: static; flex: none; margin-bottom: auto; }
+.who .half b { margin-top: 12px; }
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { font-size: min(.85rem, 3.7vw) !important; }
+.schedtime { flex-wrap: wrap; }
+.schedtime input { max-width: 100%; min-width: 0; }
+.facts { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) !important; }
+.facts dt, .facts dd { min-width: 0; overflow-wrap: anywhere; }
+.contactform { grid-template-columns: minmax(0, 1fr) !important; }
+.contactform > * { grid-column: auto !important; min-width: 0; }
+.weekrows li { flex-wrap: wrap; }
+.hero .bigname { font-size: min(4.6rem, 22vw); }
