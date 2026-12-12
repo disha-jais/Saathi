@@ -50,6 +50,19 @@ END = re.compile(r'(band|khatam|khatm|end|cut)\s*(kar|kardo|karo|kijiye|ho)|\b(b
 MAX_EXTRA = 5   # messages at the end of a call before Saathi says goodbye on its own
 FILL = {'boliye', 'bolo', 'sharma', 'ji', 'namaste', 'haan', 'han', 'hello', 'hi', 'ok', 'okay', 'saathi', 'sathi', 'हाँ', 'हां', 'जी', 'नमस्ते', 'साथी'}
 
+# The elder sounds hurt or low: wanting to die, being ill-treated, loneliness, being cheated.
+# Saathi only comforts and asks them to talk to someone close. Word matching, so it will miss some ways of saying it.
+DISTRESS = re.compile(
+    r"(marna|mar\s*jana|mar\s*jaana)\s*(chaht|hai)|mar\s*ja(u|oo)n|(jeene|jine)\s*(ka|ki)\s*(man|mann|dil|ichha|iccha)\s*(nahi|nahin|nhi)|"
+    r"khudkushi|aatmahatya|atmahatya|suicide|(end|take)\s+my\s+life|want\s+to\s+die|kill\s+myself|(don'?t|not)\s+want\s+to\s+live|"
+    r"mujhe\s+(\w+\s+)?(maar|mar[td]|peet|pit)|(maarta|maarti|maarte|peet?ta|peet?ti)\s+(hai|hain)|gaali\s*(de|det)|"
+    r"khana\s+(nahi|nahin|nhi)\s+(de|det)|ghar\s+se\s+nikal|(hits?|beats?|abuses?|hurts?|shouts?\s+at|yells?\s+at)\s+me\b|"
+    r"akelapan|(akela|akeli)\s+(lag|hoon|hun|pad|mehsoos|feel)|lonely|(feel|am|i'm)\s+(\w+\s+)?alone|rona\s+aa|crying|"
+    r"\botp\b|paise\s+(kat|chale\s+gaye|nikal\s+gaye)|dhokha|\bfraud\b|\bscam|thag\s*(liya|gaya|gayi)|cheated\s+me|"
+    r"मरना\s*चाह|मर\s*जाना\s*चाह|मर\s*जा(ऊँ|ऊं)|जीने\s*का\s*(मन|दिल)\s*नहीं|आत्महत्या|खुदकुशी|ख़ुदकुशी|"
+    r"मुझे\s+(\S+\s+)?(मार|पीट)|(मारता|मारती|मारते|पीटता|पीटती|पीटते)\s*(है|हैं)|गाली\s*(दे|देत)|खाना\s*नहीं\s*दे|घर\s*से\s*निकाल|"
+    r"अकेलापन|(अकेला|अकेली)\s*(लग|हूँ|हूं|पड़|महसूस)|रोना\s*आ|ओटीपी|पैसे\s*(कट|निकल\s*गए|चले\s*गए)|धोखा|ठग\s*(लिया|गया|गई)")
+
 DEVA_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 
 # Saathi's fixed sentences: key -> (Hinglish, Devanagari, English)
@@ -80,6 +93,9 @@ P = {
     'more_again': ('Kuch aur kehna chahte hain, ya call band kar doon?', 'कुछ और कहना चाहते हैं, या कॉल बंद कर दूँ?', "Anything else you'd like to say, or shall I end the call?"),
     'listening': ('Boliye, main sun raha hoon.', 'बोलिए, मैं सुन रहा हूँ।', "Go ahead, I'm listening."),
     'bye': ('Kal phir baat karenge. Apna khayal rakhiye.', 'कल फिर बात करेंगे। अपना ख़याल रखिए।', "We'll talk again tomorrow. Take care of yourself."),
+    'comfort': ('Ye sunkar mujhe bahut dukh hua. Aap akele nahi hain. Kisi apne se, jis par aap bharosa karte hain, aaj hi baat kijiye.',
+                'ये सुनकर मुझे बहुत दुख हुआ। आप अकेले नहीं हैं। किसी अपने से, जिस पर आप भरोसा करते हैं, आज ही बात कीजिए।',
+                "I'm so sorry to hear that. You are not alone. Please talk to someone close to you, someone you trust, today."),
     'hear_me': ('kya aap sun pa rahe hain?','क्या आप सुन पा रहे हैं?', "can you hear me?"),
     'help_ask': ('aap ghar walon ko kya batana chahte hain?', 'आप घर वालों को क्या बताना चाहते हैं?', "what would you like to tell your family?"),
     'send_it': ('Ghar walon ko bhej doon?', 'घर वालों को भेज दूँ?', "Shall I send it to your family?"),
@@ -352,6 +368,16 @@ def reply(st, text):
             st['step'] = 'more'
             return say(st, line.add('more_again'))
         return say(st, line.add(QUESTION_FOR.get(step, 'more')))
+
+    # ----- the elder sounds hurt or low: comfort them, keep the words out of the summary, carry on gently -----
+    if not urgent and DISTRESS.search(t):
+        line.add('comfort')
+        if step in ('feel', 'detail', 'since'):
+            return say(st, line.add('listening'))
+        if step in ('more', 'more_say'):
+            st['step'] = 'more'
+            return say(st, line.add('more_again'))
+        return say(st, line.add(QUESTION_FOR.get(step, 'listening')))
 
     # ----- a medicine/dose question is never answered by Saathi -----
     if DOSE_Q.search(t) and step in ('feel', 'med', 'which'):
