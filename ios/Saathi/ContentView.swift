@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Color {
-    static let saathiBg = Color(red: 0xF6 / 255, green: 0xF0 / 255, blue: 0xE4 / 255)
-    static let saathiInk = Color(red: 0x1E / 255, green: 0x3A / 255, blue: 0x34 / 255)
+    static let saathiBg = Color(red: 0xF3 / 255, green: 0xF7 / 255, blue: 0xF5 / 255)
+    static let saathiInk = Color(red: 0x12 / 255, green: 0x80 / 255, blue: 0x4F / 255)
 }
 
 /// The app: a splash while Saathi loads, Saathi full screen, and a "can't reach the server" screen.
@@ -36,7 +36,7 @@ struct ContentView: View {
             .font(.system(size: 44, weight: .semibold))
             .foregroundStyle(Color.saathiInk)
             .frame(width: 112, height: 112)
-            .background(Color(red: 0xCF / 255, green: 0xE7 / 255, blue: 0xDF / 255), in: Circle())
+            .background(Color(red: 0xE2 / 255, green: 0xF5 / 255, blue: 0xEB / 255), in: Circle())
     }
 
     private var splash: some View {
