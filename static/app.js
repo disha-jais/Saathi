@@ -387,7 +387,7 @@ function welcome() {
   $('#whoBack').onclick = () => { heroSeen = false; heroStay = true; route(); };
   const begin = () => { clearTimeout(heroTimer); heroSeen = true; const hero = $('#hero'); if (hero) hero.hidden = true; scrollToY(0); };
   $('#getStarted').onclick = begin;
-  $('#watchHow').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=5`);
+  $('#watchHow').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=6`);
   heroWait = () => { clearTimeout(heroTimer); if (!heroSeen && !heroStay) heroTimer = setTimeout(begin, HERO_MS); };
   heroWait();
   // the parent goes straight to their code; a son or daughter sees the video and then sets everything up
@@ -888,7 +888,7 @@ function onboard(role, e, done, start = 0) {
     gear.textContent = ['Hinglish', 'हिन्दी', 'English'][tl()] + ' ▾';
     video.poster = '/static/video/poster.jpg';
     $('#obCard').hidden = false;
-    video.src = `/static/video/saathi-${role}-${l}.mp4?v=${role === 'elder' ? 5 : 4}`;
+    video.src = `/static/video/saathi-${role}-${l}.mp4?v=${role === 'elder' ? 6 : 4}`;
   };
   play.onclick = () => { openLangs(false); video.play().catch(() => {}); };
   video.onplay = () => { video.controls = true; play.hidden = true; $('#obCard').hidden = true; video.classList.add('playing'); gear.hidden = true; };

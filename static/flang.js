@@ -244,6 +244,8 @@ function fTr(text, which, depth = 0) {
   if (icon) { const rest = fTr(icon[2], which, depth + 1); if (rest !== icon[2]) return icon[1] + rest; }
   const reading = s.match(/^(BP|Sugar) (\d.*)$/);   // a number, not a medicine called "BP ki goli"
   if (reading) return `${which ? (reading[1] === 'BP' ? 'बी पी' : 'शुगर') : reading[1]} ${reading[2]}`;
+  // several quoted answers in one line: take them one at a time, or the first pattern swallows them all
+  if (s.includes('" · ')) return s.split(' · ').map(x => fTr(x, which, depth + 1)).join(' · ');
   for (const p of F_PATTERNS) {
     const m = s.match(p.re);
     if (m) return p.to[which].replace(/\{(\w)\}/g, (_, n) => fTr(m[p.names.indexOf(n) + 1], which, depth + 1));
