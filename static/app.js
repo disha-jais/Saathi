@@ -33,6 +33,7 @@ async function api(path, { method = 'GET', body, role = store.role, token } = {}
   const headers = { 'Content-Type': 'application/json' };
   const t = token || (role && store.token(role));
   if (t) headers.Authorization = 'Bearer ' + t;
+  headers['X-Saathi-Voice'] = localStorage.getItem('saathi.voice') || '1';
   const res = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -213,7 +214,7 @@ async function route() {
     if (!localStorage.getItem('saathi.guide.' + role)) {   // first time on this phone: how to use it
       if (role === 'elder') ME = me.elder;
       openLive();
-      return guide(role, me.elder, route);
+      return onboard(role, me.elder, route);
     }
     role === 'elder' ? elderHome(me.elder) : familyHome(me.elder, me.name);
     openLive();
@@ -229,7 +230,7 @@ function welcome() {
   // right after "who are you?": how Saathi works for that person, then setup (elder) or the link code (family)
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const role = b.dataset.role; store.role = role;
-    if (!localStorage.getItem('saathi.guide.' + role) && !store.token(role)) return guide(role, null, route);
+    if (!localStorage.getItem('saathi.guide.' + role) && !store.token(role)) return onboard(role, null, route);
     route();
   });
   $('#guideHow').onclick = () => guide('welcome', null, welcome, true);
@@ -526,7 +527,8 @@ function renderContacts(list, L) {
 const SHEET = $('#settingsSheet');
 function openSettings() {
   $('#sheetLangs').hidden = store.role === 'family';   // the family's screens are in English
-  applyT(SHEET); applySize();
+  $('#sheetVoice').replaceChildren(...(store.role === 'family' ? [] : [$('#t-voice').content.cloneNode(true)]));
+  applyT(SHEET); applySize(); paintVoice();
   SHEET.hidden = false; $('#sheetDone').focus();
 }
 function closeSettings() {
@@ -540,6 +542,55 @@ SHEET.addEventListener('click', ev => { if (ev.target === SHEET) closeSettings()
 $('#sheetDone').onclick = closeSettings;
 SHEET.addEventListener('click', ev => { const b = ev.target.closest('[data-size]'); if (b) setSize(+b.dataset.size); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !SHEET.hidden) closeSettings(); });
+
+// Which of Saathi's two voices, and how fast. Kept on this phone; choosing one plays a sample.
+function paintVoice() {
+  const v = localStorage.getItem('saathi.voice') || '1', s = localStorage.getItem('saathi.speed') || 'normal';
+  document.querySelectorAll('[data-vpick]').forEach(b => b.setAttribute('aria-checked', b.dataset.vpick === v));
+  document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-checked', b.dataset.speed === s));
+}
+async function playSample() {
+  const english = (ME?.language || localStorage.getItem('saathi.lang')) === 'english';
+  const v = localStorage.getItem('saathi.voice') || '1';
+  stopSpeaking();
+  const audio = await api(`/api/voice-sample?voice=${v}&lang=${english ? 'english' : 'hindi'}`).then(r => r.audio, () => []);
+  speak({ audio, latin: 'Namaste! Main Saathi hoon. Aaj aap kaise hain?', deva: 'नमस्ते! मैं साथी हूँ। आज आप कैसे हैं?', en: 'Hello! I am Saathi. How are you today?' });
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-vpick], [data-speed]'); if (!b) return;
+  if (b.dataset.vpick) localStorage.setItem('saathi.voice', b.dataset.vpick);
+  else localStorage.setItem('saathi.speed', b.dataset.speed);
+  paintVoice(); playSample();
+});
+
+// ---------- onboarding: a video, then text size and (for the elder) Saathi's voice, then the how-to guide ----------
+function onboard(role, e, done) {
+  guiding = true; stopSpeaking();   // like the guide: live updates don't redraw the screen meanwhile
+  show('t-onboard');
+  const steps = role === 'elder' ? ['video', 'size', 'voice'] : ['video', 'size'];
+  if (role === 'elder') $('#obVoice').append($('#t-voice').content.cloneNode(true));
+  const video = $('#obVideo');
+  const load = () => { video.src = `/static/video/saathi-${role}-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=${role === 'elder' ? 5 : 4}`; };
+  let i = 0;
+  const draw = () => {
+    const step = steps[i];
+    applyT(app);
+    app.querySelectorAll('[data-ob]').forEach(el => { el.hidden = el.dataset.ob !== step; });
+    $('#obStep').textContent = `${i + 1} / ${steps.length}`;
+    $('#obTitle').textContent = t(`ob_${step}`);
+    $('#obText').textContent = t(`ob_${step}_sub`);
+    $('#obBack').hidden = !i;
+    if (step !== 'video') video.pause();
+    applySize(); paintVoice(); scrollToY(0);
+  };
+  const next = () => { video.pause(); stopSpeaking(); video.removeAttribute('src'); guide(role, e, done); };
+  $('#obNext').onclick = () => { if (i === steps.length - 1) return next(); stopSpeaking(); i++; draw(); };
+  $('#obBack').onclick = () => { stopSpeaking(); i--; draw(); };
+  $('#obSkip').onclick = next;
+  // a new language: the words and the video follow (the document-wide handler saves it first)
+  app.querySelectorAll('[data-ob] [data-lang]').forEach(b => b.addEventListener('click', () => setTimeout(() => { load(); draw(); })));
+  load(); draw();
+}
 
 // Language switch (in the "Aa" sheet): saved to the elder's profile, so calls and notifications follow it too
 document.addEventListener('click', async ev => {
@@ -1021,6 +1072,7 @@ const call = { id: null, kind: null, step: null, rec: null, silence: null, timer
 const showText = line => en() ? (line.en || line.latin) : hi() ? line.deva : line.latin;
 
 let speakId = 0;
+const pace = () => localStorage.getItem('saathi.speed') === 'slow' ? 0.85 : 1;   // how fast Saathi talks
 const player = new Audio();   // Saathi's own voice (ElevenLabs mp3s from the server), one part after another
 function stopSpeaking() { speakId++; player.pause(); player.onended = player.onerror = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 
@@ -1032,6 +1084,7 @@ function playParts(urls, id) {
     const next = () => {
       if (id !== speakId || i >= urls.length) return resolve(true);
       player.src = urls[i++];
+      player.defaultPlaybackRate = player.playbackRate = pace();
       player.onended = next;
       player.onerror = () => resolve(false);
       player.play().catch(() => resolve(false));   // e.g. the browser blocks sound before the first tap
@@ -1065,7 +1118,7 @@ function speakBrowser(line) {
     const next = () => {
       if (i >= parts.length || id !== speakId) return end();
       const u = new SpeechSynthesisUtterance(parts[i++]);
-      u.lang = hindi ? 'hi-IN' : 'en-IN'; u.voice = hindi ? VOICE : VOICE_EN; u.rate = 0.9;
+      u.lang = hindi ? 'hi-IN' : 'en-IN'; u.voice = hindi ? VOICE : VOICE_EN; u.rate = 0.9 * pace();
       u.onend = u.onerror = next;
       speechSynthesis.speak(u);
     };

@@ -645,3 +645,17 @@ def test_no_ring_again_after_deleting_today(pair):
     c.patch("/api/elders/me", json=dict(call_time="00:00"), headers=E)
     c.post("/api/data/delete", json=dict(what="history"), headers=E)
     assert c.get("/api/me", headers=E).json()["elder"]["today"]["state"] == "done"
+
+
+def test_second_voice_is_used_when_chosen(pair, monkeypatch):
+    E, _ = pair
+    monkeypatch.setattr(main.tts, "enabled", lambda: True)
+    used = lambda r: main.sqlite3.connect(main.DB).execute(
+        "SELECT voice FROM tts_parts WHERE id = ?", (r["say"]["audio"][0][9:-4],)).fetchone()[0]
+    one = c.post("/api/calls", json=dict(kind="checkin"), headers=E).json()
+    two = c.post("/api/calls", json=dict(kind="checkin"), headers=E | {"X-Saathi-Voice": "2"}).json()
+    assert used(one) is None and used(two) == main.tts.guide_voice()
+
+
+def test_voice_sample_only_two_voices():
+    assert c.get("/api/voice-sample?voice=3").status_code == 404

@@ -16,6 +16,7 @@ import sqlite3
 import sys
 from typing import Literal
 from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
@@ -77,6 +78,16 @@ async def no_stale_frontend(request, call_next):
     if request.url.path == "/" or request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+# The elder's chosen voice travels with each request: "2" is the second voice, anything else is Saathi's own.
+VOICE_PICK: ContextVar[str | None] = ContextVar("voice_pick", default=None)
+
+
+@app.middleware("http")
+async def pick_voice(request, call_next):
+    VOICE_PICK.set(tts.guide_voice() if request.headers.get("x-saathi-voice") == "2" else None)
+    return await call_next(request)
 
 
 # ---------- database ----------
@@ -650,6 +661,7 @@ def load_call(con, call_id, elder_id):
 
 
 def tts_register(con, text, voice_id=None):
+    voice_id = voice_id or VOICE_PICK.get()
     pid = tts.part_id(TTS_SECRET, text, voice_id)
     con.execute("INSERT OR IGNORE INTO tts_parts (id, text, created_at, voice) VALUES (?,?,?,?)", (pid, text, now(), voice_id))
     return pid
@@ -727,6 +739,19 @@ async def guide_voice(key: str, lang: str = "hindi", time: str = ""):
         text = re.sub(r"नहीं|नही(?!ं)", "न-हीं", text)
     with db() as con:
         pid = tts_register(con, text, tts.guide_voice())
+    return {"audio": [f"/api/tts/{pid}.mp3"]}
+
+
+@app.get("/api/voice-sample")
+async def voice_sample(voice: int = 1, lang: str = "hindi"):
+    """One fixed line in either voice, so the elder can hear it before choosing."""
+    if voice not in (1, 2) or lang not in ("hindi", "english"):
+        raise HTTPException(404, "No such voice")
+    if not tts.enabled():
+        return {"audio": []}
+    text = "Hello! I am Saathi. How are you today?" if lang == "english" else "नमस्ते! मैं साथी हूँ। आज आप कैसे हैं?"
+    with db() as con:
+        pid = tts_register(con, text, tts.guide_voice() if voice == 2 else tts.voice())
     return {"audio": [f"/api/tts/{pid}.mp3"]}
 
 

@@ -48,6 +48,7 @@
       <button role="radio" data-size="2"><span class="aa2">A</span><small data-t="sz2"></small></button>
       <button role="radio" data-size="3"><span class="aa3">A</span><small data-t="sz3"></small></button>
     </div>
+    <div id="sheetVoice"></div>
     <button class="primary wide" id="sheetDone" data-t="sDone"></button>
   </div>
 </div>
@@ -318,6 +319,43 @@
 </template>
 
 <!-- ===== How to use (guide) ===== -->
+<template id="t-voice">
+  <p class="label" data-t="vVoice"></p>
+  <div class="voicepick" role="radiogroup">
+    <button type="button" role="radio" data-vpick="1"><b data-t="v1"></b><small data-t="v1sub"></small></button>
+    <button type="button" role="radio" data-vpick="2"><b data-t="v2"></b><small data-t="v2sub"></small></button>
+  </div>
+  <p class="label" data-t="vSpeed"></p>
+  <div class="voicepick speed" role="radiogroup">
+    <button type="button" role="radio" data-speed="normal"><b data-t="spNormal"></b></button>
+    <button type="button" role="radio" data-speed="slow"><b data-t="spSlow"></b></button>
+  </div>
+</template>
+<template id="t-onboard">
+  <section class="screen center onboard">
+    <p class="meta" id="obStep"></p>
+    <h1 id="obTitle"></h1>
+    <p class="lead" id="obText"></p>
+    <div data-ob="video">
+      <div class="langpick" role="group" aria-label="Language / भाषा"><button type="button" data-lang="english">English</button><button type="button" data-lang="hindi" lang="hi">हिन्दी</button><button type="button" data-lang="hinglish">Hinglish</button></div>
+      <video id="obVideo" playsinline controls preload="metadata"></video>
+    </div>
+    <div data-ob="size">
+      <div class="sizepick" role="radiogroup" aria-label="Text size">
+        <button type="button" role="radio" data-size="0"><span class="aa0">A</span><small data-t="sz0"></small></button>
+        <button type="button" role="radio" data-size="1"><span class="aa1">A</span><small data-t="sz1"></small></button>
+        <button type="button" role="radio" data-size="2"><span class="aa2">A</span><small data-t="sz2"></small></button>
+        <button type="button" role="radio" data-size="3"><span class="aa3">A</span><small data-t="sz3"></small></button>
+      </div>
+    </div>
+    <div data-ob="voice" id="obVoice"></div>
+    <div class="row">
+      <button type="button" class="ghost" id="obBack" data-t="obBack"></button>
+      <button type="button" class="primary" id="obNext" data-t="obNext"></button>
+    </div>
+    <button type="button" class="link" id="obSkip" data-t="obSkip"></button>
+  </section>
+</template>
 <template id="t-guide">
   <section class="screen center guide">
     <p class="meta" id="gStepText"></p>

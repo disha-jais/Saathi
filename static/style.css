@@ -528,3 +528,13 @@ button.danger:hover { background: #FBEAE7 !important; border-color: var(--red) !
 /* keypad preview: its little screen needs the room for the key instructions */
 body.kp .call.dial .halo { display: none; }
 body.kp .dial .space { display: none; }
+
+/* ---- onboarding, and choosing Saathi's voice ---- */
+.onboard [data-ob] { width: 100%; }
+.onboard [data-ob][hidden] { display: none; }
+.onboard video { display: block; width: auto; max-width: 100%; height: 38vh; aspect-ratio: 9 / 16; margin: 12px auto 0; border-radius: 16px; background: var(--card); }
+.voicepick { display: flex; gap: 10px; }
+.voicepick button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 8px; border: 2px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); }
+.voicepick button:hover { background: var(--card) !important; }
+.voicepick button[aria-checked="true"] { border-color: var(--brand); background: var(--soft) !important; }
+.voicepick small { color: var(--muted); }
