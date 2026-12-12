@@ -721,3 +721,4 @@ body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-sc
 .who h1[data-t=whoTitle] { text-wrap: balance; }
 .who .whosub { margin: -8px 0 2px; text-align: center; color: #5b635f; font-size: 1.02rem; line-height: 1.4; }
 .who .half small { text-wrap: balance; }
+.who .half .pic { font-size: 2.5rem; line-height: 1; }
