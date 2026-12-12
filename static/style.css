@@ -747,7 +747,7 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 #langBtn { font-size: 16px; font-weight: 700; }   /* stays one size, so big text does not push it into the logo */
 #langBtn { padding: 0 9px; gap: 4px; }
 /* the emergency line: what Saathi is not, then the number to call on its own line */
-.who .foot a[data-t=call112] { display: block; }
+.who .foot a[href="tel:112"] { display: block; }
 .who .half { min-height: 138px; padding: 10px 16px; gap: 8px; }
 .who .half .pic { width: 60px; height: 60px; font-size: 2.1rem; }
 /* the two choices as small bars: icon on the left, words beside it */
@@ -757,7 +757,8 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .who .half .pic { width: 42px; height: 42px; font-size: 1.3rem; }
 .who .half b { font-size: 1.15rem; }
 .who .half small { font-size: .92rem; text-wrap: pretty; }
-.who .foot a[data-t=call112] { text-decoration: none; }
+.who .foot a[href="tel:112"] { text-decoration: none; }
+.who .foot a[href="tel:112"] u { text-decoration: underline; text-underline-offset: 3px; }
 /* choice cards: roomy enough to tap easily, sharing the screen without filling it edge to edge */
 .who .halves { gap: 16px; }
 .who .half { min-height: 156px; gap: 16px; padding: 22px 16px 22px 18px; border-radius: 24px; box-shadow: 0 6px 18px rgba(36, 91, 85, .10) !important; }
