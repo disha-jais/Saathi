@@ -155,20 +155,24 @@ function welcome() {
       startTour(role);   // the arrow, the subtitles and the voice (tour.js)
     } catch (ex) { toast(ex.message); }
   };
-  $('#seeElder').onclick = () => playVideo('/static/video/saathi-elder.mp4?v=2');   // the elder's video (video/make_elder_video.py)
+  $('#seeElder').onclick = () => playVideo('/static/video/saathi-elder.mp4?v=3');   // the elder's video (video/make_elder_video.py)
   $('#seeFamily').onclick = walk('family');
 }
 
-// A walkthrough video over the whole screen. On an upright phone it is turned sideways, so the 16:9 picture and its
-// subtitles are as large as possible.
+// A walkthrough video over the whole screen. The video is upright (9:16) like the phone, and the space around it has the
+// video's own background colour, so there are no black bars and nothing is cut off. Tapping the picture pauses it.
 function playVideo(src) {
   const box = document.createElement('div'); box.id = 'videoBox';
-  box.innerHTML = `<div class="vidturn"><video src="${src}" playsinline controls preload="auto"></video>
-    <div class="vidbtns"><button type="button" data-again>${T.tourReplay[tl()]}</button><button type="button" data-close>${T.tourClose[tl()]}</button></div></div>`;
+  box.innerHTML = `<video src="${src}" playsinline preload="auto"></video>
+    <div class="vidbtns"><button type="button" data-pause></button><button type="button" data-again>${T.tourReplay[tl()]}</button><button type="button" data-close>${T.tourClose[tl()]}</button></div>`;
   document.body.appendChild(box);
-  const v = box.querySelector('video');
-  stopSpeaking();
-  v.play().catch(() => {});   // if the browser says no, the play button on the video is there
+  const v = box.querySelector('video'), pause = box.querySelector('[data-pause]');
+  const label = () => { pause.textContent = T[v.paused ? 'tourPlay' : 'tourPause'][tl()]; };
+  const flip = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+  v.onplay = v.onpause = v.onended = label;
+  stopSpeaking(); label();
+  v.play().catch(() => {});   // if the browser says no, the Play button is there
+  v.onclick = pause.onclick = flip;
   box.querySelector('[data-again]').onclick = () => { v.currentTime = 0; v.play().catch(() => {}); };
   box.querySelector('[data-close]').onclick = () => { v.pause(); box.remove(); };
 }

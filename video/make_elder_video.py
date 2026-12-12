@@ -1,4 +1,4 @@
-"""Make the elder walkthrough video: static/video/saathi-elder.mp4 (16:9, Hindi/Hinglish voices, English subtitles).
+"""Make the elder walkthrough video: static/video/saathi-elder.mp4 (9:16 for a phone, Hindi/Hinglish voices, English subtitles).
 
     /opt/anaconda3/bin/python3 video/make_elder_video.py
 
@@ -21,7 +21,7 @@ OUT = ROOT / 'static' / 'video' / 'saathi-elder.mp4'
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 PORT = 8765
 BASE = f'http://127.0.0.1:{PORT}'
-W, H, FPS, RATE = 1920, 1080, 25, 44100
+W, H, FPS, RATE = 1080, 1920, 25, 44100
 
 for line in (ROOT / '.env').read_text().splitlines():
     if '=' in line and not line.startswith('#'):
@@ -81,7 +81,7 @@ async def shot(page, name, shots):
 
 
 async def phone(browser, role, token, label=None):
-    ctx = await browser.new_context(viewport={'width': 390, 'height': 800}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    ctx = await browser.new_context(viewport={'width': 390, 'height': 700}, device_scale_factor=3, is_mobile=True, has_touch=True)
     await ctx.add_init_script(STUB)
     page = await ctx.new_page()
     await page.goto(BASE)
@@ -210,23 +210,28 @@ SHARMA = '''<svg viewBox="0 0 800 800" width="100%" height="100%" preserveAspect
 </svg>'''
 
 CSS = '''*{box-sizing:border-box;margin:0;padding:0}
-body{width:1920px;height:1080px;overflow:hidden;background:#f7f3ea;color:#193b36;font-family:-apple-system,"Helvetica Neue",sans-serif;position:relative}
-.demo{position:absolute;top:34px;left:40px;background:#193b36;color:#fff;border-radius:999px;padding:10px 24px;font-size:24px;font-weight:700;z-index:5}
-.sub{position:absolute;left:0;right:0;bottom:28px;display:flex;justify-content:center;z-index:6}
-.sub span{max-width:1560px;background:rgba(15,28,26,.9);color:#fff;border-radius:18px;padding:16px 34px;font-size:40px;line-height:1.3;text-align:center}
-.art{position:absolute;overflow:hidden;border-radius:36px;box-shadow:0 14px 40px rgba(25,59,54,.18)}
+body{width:1080px;height:1920px;overflow:hidden;background:#f7f3ea;color:#193b36;font-family:-apple-system,"Helvetica Neue",sans-serif;position:relative}
+.demo{position:absolute;top:36px;left:0;right:0;display:flex;justify-content:center;z-index:5}
+.demo span{background:#193b36;color:#fff;border-radius:999px;padding:8px 28px;font-size:28px;font-weight:700}
+.sub{position:absolute;left:40px;right:40px;top:1630px;height:250px;display:flex;justify-content:center;align-items:center;z-index:6}
+.sub span{background:#0f1c1a;color:#fff;border-radius:26px;padding:22px 34px;font-size:48px;line-height:1.3;text-align:center}
+.art{position:absolute;overflow:hidden;border-radius:44px;box-shadow:0 14px 40px rgba(25,59,54,.18)}
 .art img{width:100%;height:100%;object-fit:cover}
-.phone{position:absolute;top:36px;width:434px;height:870px;background:#111;border-radius:62px;padding:14px;box-shadow:0 20px 50px rgba(25,59,54,.3)}
-.screen{width:406px;height:842px;border-radius:50px;overflow:hidden;position:relative;background:#f4efe3}
-.screen img{position:absolute;top:28px;left:0;width:406px;height:833px;display:block}
-.island{position:absolute;top:8px;left:148px;width:110px;height:28px;border-radius:20px;background:#000;z-index:2}
-.ring{position:absolute;border:7px solid #e08a1e;border-radius:20px;box-shadow:0 0 0 7px rgba(224,138,30,.25);z-index:3}
-.who{position:absolute;font-size:28px;font-weight:700;color:#57716b;text-align:center;width:434px;top:916px}
-h1{font-size:76px;line-height:1.14;letter-spacing:-1px} h2{font-size:52px;line-height:1.2} p{font-size:36px;line-height:1.45;color:#3f5a55}
-.card{position:absolute;background:#fff;border-radius:30px;padding:38px 44px;box-shadow:0 14px 40px rgba(25,59,54,.14)}
-.row{display:flex;justify-content:space-between;gap:30px;font-size:34px;padding:20px 0;border-bottom:2px solid #ece6d8} .row b{color:#1f7a63}
-.note{font-size:26px;color:#6b7f7a;margin-top:18px}
-ul{list-style:none} li{font-size:40px;padding:17px 0;display:flex;gap:18px;align-items:center} li i{width:18px;height:18px;border-radius:50%;background:#4c8a7a}
+.head{position:absolute;left:60px;right:60px;top:108px;height:170px;display:flex;align-items:center;justify-content:center;gap:30px}
+.head .face{width:150px;height:150px;flex:none;border-radius:50%;overflow:hidden;border:6px solid #fff;box-shadow:0 8px 20px rgba(25,59,54,.2)}
+.head .face img,.head .face svg{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.head b{font-size:52px;line-height:1.15}.head small{display:block;font-size:34px;color:#57716b;margin-top:6px}
+.phone{position:absolute;background:#111;border-radius:76px;padding:16px;box-shadow:0 20px 50px rgba(25,59,54,.3)}
+.screen{border-radius:62px;overflow:hidden;position:relative;background:#f4efe3}
+.screen img{position:absolute;left:0;display:block}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:150px;height:36px;border-radius:24px;background:#000;z-index:2}
+.ring{position:absolute;border:8px solid #e08a1e;border-radius:26px;box-shadow:0 0 0 8px rgba(224,138,30,.25);z-index:3}
+h1{font-size:70px;line-height:1.16;letter-spacing:-1px} h2{font-size:54px;line-height:1.2} p{font-size:38px;line-height:1.45;color:#3f5a55}
+.mid{position:absolute;left:70px;right:70px;text-align:center}
+.card{position:absolute;left:60px;right:60px;background:#fff;border-radius:34px;padding:34px 44px;box-shadow:0 14px 40px rgba(25,59,54,.14)}
+.row{display:flex;justify-content:space-between;gap:20px;font-size:40px;padding:18px 0;border-bottom:2px solid #ece6d8} .row b{color:#1f7a63}
+.note{font-size:29px;color:#6b7f7a;margin-top:16px}
+ul{list-style:none;display:inline-block;text-align:left} li{font-size:42px;padding:9px 0;display:flex;gap:18px;align-items:center} li i{width:20px;height:20px;border-radius:50%;background:#4c8a7a}
 li.on{font-weight:800} li.on i{background:#e08a1e;box-shadow:0 0 0 8px rgba(224,138,30,.25)}'''
 
 
@@ -235,22 +240,31 @@ def uri(path):
     return f'data:image/{kind};base64,' + base64.b64encode(path.read_bytes()).decode()
 
 
-def art(x, y, w, h):
+def portrait_of_sharma():
     photo = ROOT / 'video' / 'sharma.jpg'
-    inner = f'<img src="{uri(photo)}">' if photo.exists() else SHARMA
-    return f'<div class="art" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px">{inner}</div>'
+    return f'<img src="{uri(photo)}">' if photo.exists() else SHARMA
 
 
-def mobile(shots, name, x, who='', marks=()):
-    # app pixels (390 x 800) -> the drawn phone (406 x 833, 28px below the top of its screen)
-    k = 406 / 390
-    rings = ''.join(f'<div class="ring" style="left:{m["x"] * k - 6}px;top:{m["y"] * k + 22}px;width:{m["width"] * k + 12}px;height:{m["height"] * k + 12}px"></div>' for m in marks)
-    return (f'<div class="phone" style="left:{x}px"><div class="screen"><div class="island"></div><img src="{uri(shots[name])}">{rings}</div></div>'
-            + (f'<div class="who" style="left:{x}px">{who}</div>' if who else ''))
+def art(x, y, w, h):
+    return f'<div class="art" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px">{portrait_of_sharma()}</div>'
+
+
+def head(title, small=''):
+    return (f'<div class="head"><div class="face">{portrait_of_sharma()}</div><div><b>{title}</b>'
+            + (f'<small>{small}</small>' if small else '') + '</div></div>')
+
+
+def mobile(shots, name, top=298, width=688, marks=()):
+    # app pixels (390 x 700) -> a drawn phone whose screen is `width` wide, with a status-bar strip above the app
+    k = width / 390
+    bar, high = round(34 * k), round(700 * k)
+    rings = ''.join(f'<div class="ring" style="left:{m["x"] * k - 8}px;top:{m["y"] * k + bar - 8}px;width:{m["width"] * k + 16}px;height:{m["height"] * k + 16}px"></div>' for m in marks)
+    return (f'<div class="phone" style="left:{(W - width - 32) // 2}px;top:{top}px"><div class="screen" style="width:{width}px;height:{high + bar}px">'
+            f'<div class="island"></div><img src="{uri(shots[name])}" style="top:{bar}px;width:{width}px;height:{high}px">{rings}</div></div>')
 
 
 def page_html(body, sub):
-    return (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><body><div class="demo">DEMO · sample data</div>{body}'
+    return (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><body><div class="demo"><span>DEMO · sample data</span></div>{body}'
             + (f'<div class="sub"><span>{sub}</span></div>' if sub else '') + '</body>')
 
 
@@ -261,19 +275,18 @@ def storyboard(shots, lines, rects):
     def add(scene, body, who=None, text=None, sub='', after=0.35):
         out.append((scene, page_html(body, sub), (who, text) if who else None, after))
 
-    hello = lambda: (art(80, 110, 900, 800) + '<div style="position:absolute;left:1060px;top:300px;width:790px">'
-                     f'<div style="margin-bottom:30px">{LOGO.format(s=110)}</div><h1>Meet Saathi –<br>Your daily voice companion.</h1></div>')
-    add(1, hello(), 'narrator', 'यह हैं शर्मा जी। और यह है साथी, उनका रोज़ का आवाज़ वाला साथी।',
+    hello = (art(60, 130, 960, 960) + '<div class="mid" style="top:1170px">'
+             f'<div>{LOGO.format(s=110)}</div><h1 style="margin-top:20px">Meet Saathi –<br>Your daily voice companion.</h1></div>')
+    add(1, hello, 'narrator', 'यह हैं शर्मा जी। और यह है साथी, उनका रोज़ का आवाज़ वाला साथी।',
         'This is Sharma ji. And this is Saathi, his daily voice companion.', 0.6)
 
-    talk = lambda name, speaking='': (art(70, 190, 700, 640) + f'<div style="position:absolute;left:70px;top:110px"><h2>{speaking}</h2></div>'
-                                      + mobile(shots, name, 1100, "Sharma ji's phone"))
+    talk = lambda name, title: head(title, "Sharma ji's phone") + mobile(shots, name)
     add(2, talk('ring', 'The daily call'), 'narrator', 'हर दिन, तय समय पर, साथी कॉल करता है। बस "उठाइए" दबाइए, और बात कीजिए।',
         'Every day at the chosen time, Saathi calls. Just press Answer and talk.')
 
-    def convo(scene, q, a, saathi_deva, saathi_en, elder_deva, elder_en, head):
-        add(scene, talk(q, head), 'saathi', saathi_deva, '<b>Saathi:</b> ' + saathi_en, 0.3)
-        add(scene, talk(a, head), 'sharma', elder_deva, '<b>Sharma ji:</b> ' + elder_en, 0.45)
+    def convo(scene, q, a, saathi_deva, saathi_en, elder_deva, elder_en, title):
+        add(scene, talk(q, title), 'saathi', saathi_deva, '<b>Saathi:</b> ' + saathi_en, 0.3)
+        add(scene, talk(a, title), 'sharma', elder_deva, '<b>Sharma ji:</b> ' + elder_en, 0.45)
 
     convo(2, 'q1', 'a1', 'नमस्ते शर्मा जी! मैं साथी हूँ। आज आप कैसे हैं?', "Hello Sharma ji! I'm Saathi. How are you today?",
           'मैं ठीक हूँ बेटा।', "I'm fine, dear.", 'He simply speaks')
@@ -281,39 +294,38 @@ def storyboard(shots, lines, rects):
           'हाँ, दवाई ले ली है।', 'Yes, I have taken it.', 'He simply speaks')
     convo(3, 'q3', 'a3', 'ठीक है, मैंने नोट कर लिया। आज बीपी या शुगर चेक किया?', 'Noted. Did you check your BP or sugar today?',
           'नहीं।', 'No.', 'Health check-in')
-    summary = (mobile(shots, 'family-fine', 340, "Priya's phone (family)")
-               + '<div class="card" style="left:850px;top:230px;width:990px"><h2>Today\'s check-in</h2>'
-                 '<div class="row"><span>Medicine</span><b>Reported taken</b></div><div class="row"><span>Wellbeing</span><b>No concerns reported</b></div>'
-                 '<div class="row"><span>Check-in</span><b>Completed</b></div>'
-                 '<div class="note">These are Sharma ji\'s own answers. Saathi does not check or verify them.</div></div>')
+    summary = ('<div class="card" style="top:120px"><h2>Today\'s check-in</h2>'
+               '<div class="row"><span>Medicine</span><b>Reported taken</b></div><div class="row"><span>Wellbeing</span><b>No concerns reported</b></div>'
+               '<div class="row"><span>Check-in</span><b>Completed</b></div>'
+               '<div class="note">Sharma ji\'s own answers. Saathi does not verify them.</div></div>'
+               + mobile(shots, 'family-fine', 640, 500))
     add(3, summary, 'narrator', 'साथी ने वही लिखा जो शर्मा जी ने बताया: दवाई ले ली, कोई परेशानी नहीं, और बात पूरी हुई।',
         'Saathi noted what Sharma ji said: medicine taken, no concerns, check-in done.', 0.6)
 
-    add(4, talk('h1', 'A day he feels unwell'), 'narrator', 'अगर किसी दिन तबियत ठीक न हो, तो बस बोल दीजिए।', 'If you are unwell one day, just say so.', 0.2)
-    add(4, talk('hu1', 'A day he feels unwell'), 'sharma', 'आज मेरी तबियत ठीक नहीं है। मेरे सर में बहुत दर्द है।',
+    unwell = 'A day he feels unwell'
+    add(4, talk('h1', unwell), 'narrator', 'अगर किसी दिन तबियत ठीक न हो, तो बस बोल दीजिए।', 'If you are unwell one day, just say so.', 0.2)
+    add(4, talk('hu1', unwell), 'sharma', 'आज मेरी तबियत ठीक नहीं है। मेरे सर में बहुत दर्द है।',
         "<b>Sharma ji:</b> I'm not feeling well today. I have a bad headache.", 0.3)
     convo(4, 'h2', 'hu2', 'ये सुनकर चिंता हुई। क्या तकलीफ़ है? थोड़ा बताइए।', "I'm sorry to hear that. What is troubling you? Tell me a little.",
-          'कल से दर्द है।', 'It has been hurting since yesterday.', 'A day he feels unwell')
-    add(4, talk('h3', 'A day he feels unwell'), 'saathi', 'ठीक है, मैंने नोट कर लिया। घर वालों को बता दिया जाएगा। डॉक्टर को दिखा लीजिए।',
+          'कल से दर्द है।', 'It has been hurting since yesterday.', unwell)
+    add(4, talk('h3', unwell), 'saathi', 'ठीक है, मैंने नोट कर लिया। घर वालों को बता दिया जाएगा। डॉक्टर को दिखा लीजिए।',
         '<b>Saathi:</b> Noted. Your family will be told. Please see a doctor.', 0.4)
-    alert = (mobile(shots, 'family-alert', 1100, "Priya's phone (family)")
-             + '<div style="position:absolute;left:110px;top:300px;width:880px"><h1>The family sees it needs attention</h1>'
-               '<p style="margin-top:30px">So they can call and ask how he is.<br>Saathi is not a doctor or an emergency service.</p></div>')
+    alert = head('The family sees it needs attention', "Priya's phone (family)") + mobile(shots, 'family-alert')
     add(4, alert, 'narrator', 'परिवार के फ़ोन पर इस बात की सूचना दिखती है, ताकि वे हाल पूछ सकें। साथी डॉक्टर या इमरजेंसी सेवा नहीं है।',
-        'The family is shown that it needs attention. Saathi is not a doctor or an emergency service.', 0.6)
+        'The family can call and ask. Saathi is not a doctor or an emergency service.', 0.6)
 
     def controls(shot_name, on, marks=()):
         items = ['Daily calls, time and days', 'Family sharing', 'Preferred language', 'Text size']
         lis = ''.join(f'<li class="{"on" if i in on else ""}"><i></i>{t}</li>' for i, t in enumerate(items))
-        return ('<div style="position:absolute;left:110px;top:210px;width:880px"><h1>You are in control</h1>'
-                f'<ul style="margin-top:40px">{lis}</ul></div>' + mobile(shots, shot_name, 1100, "Sharma ji's phone", marks))
+        return (f'<div class="mid" style="top:112px"><h2>You are in control</h2><ul style="margin-top:14px">{lis}</ul></div>'
+                + mobile(shots, shot_name, 520, 570, marks))
     add(5, controls('choices', (0,), [rects['calls'], rects['time']]), 'narrator', 'सब कुछ आपके हाथ में है। रोज़ की कॉल, उसका समय और दिन, आप तय करते हैं।',
         'You are in control. You decide the daily call, its time and its days.', 0.2)
     add(5, controls('choices', (1,), [rects['share']]), 'narrator', 'और परिवार को बताना है या नहीं, यह भी।', 'And whether your family is told.', 0.2)
     add(5, controls('aa', (2, 3)), 'narrator', '"आ" बटन से भाषा और अक्षरों का आकार बदलिए।', 'Use the Aa button to change the language and text size.', 0.5)
 
-    closing = (art(80, 110, 900, 800) + '<div style="position:absolute;left:1060px;top:330px;width:790px">'
-               f'<div style="margin-bottom:30px">{LOGO.format(s=150)}</div><h1>Saathi –<br>Roz ki baat. Apno ka saath.</h1></div>')
+    closing = (art(60, 130, 960, 960) + '<div class="mid" style="top:1170px">'
+               f'<div>{LOGO.format(s=130)}</div><h1 style="margin-top:20px">Saathi –<br>Roz ki baat.<br>Apno ka saath.</h1></div>')
     add(6, closing, 'narrator', 'साथी। रोज़ की बात, अपनों का साथ।', 'Saathi. A daily talk, and your loved ones by your side.', 1.4)
     return out
 
