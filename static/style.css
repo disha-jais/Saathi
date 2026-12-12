@@ -769,3 +769,8 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .who .half { gap: 12px; padding: 22px 10px 22px 14px; }
 .who .half b { font-size: 1.22rem; }
 .who .half .arrow { font-size: 1.6rem; }
+/* choice screen foot: the emergency line sits midway between the last card and Privacy / Terms */
+.who .halves { flex: none; margin-top: 12px; }
+.screen.who .foot { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; margin: -14px 0 0; padding: 0; border: 0; }
+.screen.who .foot p:first-child { margin: auto 0; padding: 14px 0; }
+.screen.who .foot .pills { margin: 0; }
