@@ -357,6 +357,7 @@ function welcome() {
   tab = 'home';
   show('t-welcome');
   $('#hero').hidden = heroSeen;
+  $('#whoBack').onclick = () => { heroSeen = false; route(); };
   $('#getStarted').onclick = () => { heroSeen = true; $('#hero').hidden = true; scrollToY(0); };
   // the parent goes straight to their code; a son or daughter sees the video and then sets everything up
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
@@ -694,7 +695,7 @@ const FAMILY_GUIDE = (L, linked) => [
 ];
 let guiding = false;
 const cap = x => x.replace(/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "your elder decides" at a sentence start
-function guide(kind, e, done, auto) {   // auto: start reading aloud straight away (the ▶ button)
+function guide(kind, e, done, auto, back) {   // auto: start reading aloud straight away (the ▶ button)
   guiding = true; stopSpeaking();
   show('t-guide');
   const L = e?.family_label || 'your elder';
@@ -732,7 +733,7 @@ function guide(kind, e, done, auto) {   // auto: start reading aloud straight aw
     $('#gIcon').textContent = sl.icon; $('#gTitle').textContent = sl.title; $('#gText').textContent = sl.body;
     $('#gStepText').textContent = kind === 'family' ? `${i + 1} of ${slides.length}` : t('gStep', { n: i + 1, of: slides.length });
     $('#gDots').innerHTML = slides.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
-    $('#gBack').hidden = i === 0; $('#gBack').textContent = say('gBack', '← Back');
+    $('#gBack').hidden = i === 0 && !back; $('#gBack').textContent = say('gBack', '← Back');
     $('#gNext').textContent = i === slides.length - 1 ? say('gDone', "Let's start ✓") : say('gNext', 'Next →');
     $('#gSkip').textContent = say('gSkip', 'Skip'); $('#gSkip').hidden = i === slides.length - 1;
     $('#gListen').hidden = !sl.line; $('#gListen').textContent = t('gListen');
@@ -741,7 +742,7 @@ function guide(kind, e, done, auto) {   // auto: start reading aloud straight aw
     $('#gNext').focus({ preventScroll: true });
   };
   $('#gNext').onclick = () => { if (i === slides.length - 1) return finish(); i++; draw(true); };
-  $('#gBack').onclick = () => { i--; draw(true); };
+  $('#gBack').onclick = () => { if (i) { i--; return draw(true); } stopSpeaking(); back(); };
   $('#gSkip').onclick = finish;
   draw(auto);
 }
@@ -814,7 +815,7 @@ document.addEventListener('click', ev => {
 });
 
 // ---------- onboarding: a video, then text size and (for the elder) Saathi's voice, then the how-to guide ----------
-function onboard(role, e, done) {
+function onboard(role, e, done, start = 0) {
   guiding = true; stopSpeaking();   // like the guide: live updates don't redraw the screen meanwhile
   show('t-onboard');
   const steps = role === 'elder' ? ['video', 'size', 'voice'] : ['video', 'size'];
@@ -826,13 +827,14 @@ function onboard(role, e, done) {
     const l = ['hinglish', 'hindi', 'en'][tl()];
     video.controls = false; play.hidden = false; openLangs(false); video.classList.remove('playing');
     gear.textContent = ['Hinglish', 'हिन्दी', 'English'][tl()] + ' ▾';
-    video.poster = `/static/video/poster-${l}.jpg?v=2`;
+    video.poster = '/static/video/poster.jpg';
+    $('#obCard').hidden = false;
     video.src = `/static/video/saathi-${role}-${l}.mp4?v=${role === 'elder' ? 5 : 4}`;
   };
   play.onclick = () => { openLangs(false); video.play().catch(() => {}); };
-  video.onplay = () => { video.controls = true; play.hidden = true; video.classList.add('playing'); };
+  video.onplay = () => { video.controls = true; play.hidden = true; $('#obCard').hidden = true; video.classList.add('playing'); };
   gear.onclick = () => { video.pause(); openLangs(langs.hidden); };
-  let i = 0;
+  let i = start;
   const draw = () => {
     const step = steps[i];
     applyT(app);
@@ -840,14 +842,17 @@ function onboard(role, e, done) {
     $('#obStep').textContent = `${i + 1} / ${steps.length}`;
     $('#obTitle').textContent = t(`ob_${step}`);
     $('#obText').textContent = t(`ob_${step}_sub`);
-    $('#obBack').hidden = !i;
+    $('#obArrow').hidden = step !== 'video';
     app.querySelector('.onboard').classList.toggle('vidstep', step === 'video');
+    if (step === 'video') $('#obNext').textContent = t('obContinue');
     if (step !== 'video') video.pause();
     applySize(); paintVoice(); scrollToY(0);
   };
-  const next = () => { video.pause(); stopSpeaking(); video.removeAttribute('src'); guide(role, e, done); };
+  const next = () => { video.pause(); stopSpeaking(); video.removeAttribute('src'); guide(role, e, done, false, () => onboard(role, e, done, steps.length - 1)); };
+  // back from the first step leaves for "who is this phone for?"
+  const back = () => { video.pause(); stopSpeaking(); if (i) { i--; return draw(); } guiding = false; store.role = null; route(); };
   $('#obNext').onclick = () => { if (i === steps.length - 1) return next(); stopSpeaking(); i++; draw(); };
-  $('#obBack').onclick = () => { stopSpeaking(); i--; draw(); };
+  $('#obBack').onclick = $('#obArrow').onclick = back;
   $('#obSkip').onclick = next;
   // a new language: the words and the video follow (the document-wide handler saves it first)
   app.querySelectorAll('[data-ob] [data-lang]').forEach(b => b.addEventListener('click', () => setTimeout(() => { load(); draw(); })));
@@ -924,10 +929,8 @@ function linkScreen(adding = false) {
     $('#linkTitle').textContent = 'Follow another elder';
     $('#linkLead').textContent = `Ask them for the 6-letter code on their Saathi screen. You'll switch between them at the top of your dashboard.`;
     form.name.value = FAM?.myName || '';
-    const back = app.querySelector('[data-switch]');
-    back.removeAttribute('data-switch'); back.textContent = '← Back';
-    back.onclick = () => { famView = 'home'; route(); };
   }
+  $('#linkBack').onclick = () => familyStart(adding);
   form.onsubmit = async ev => {
     ev.preventDefault(); err.hidden = true;
     const code = form.code.value.replace(/[\s-]/g, '').toUpperCase();

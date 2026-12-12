@@ -653,22 +653,26 @@ body.kp .dial .space { display: none; }
 .hero .ring2 { width: 138px; height: 138px; border-radius: 50%; background: #3C766E; display: grid; place-items: center; }
 .hero .herologo { width: 92px; height: 92px; }
 .hero .herologo svg { width: 52px; height: 52px; }
-/* ---- who is this phone for: half the screen each ---- */
-.screen.who { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: #F7F4EC; }
-.who .topbar { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 14px; z-index: 2; margin: 0; }
-.who .topbar .brand, .who h1[data-t=whoTitle] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.who .halves { flex: 1; display: flex; flex-direction: column; gap: 0; }
-.who .half { flex: 1; flex-direction: column; justify-content: center; gap: 14px; min-height: 230px; border: 0 !important; border-radius: 0; text-align: center; padding: 24px; }
-.who .half.me, .who .half.me:hover { padding-top: calc(24px + env(safe-area-inset-top)); }
+/* ---- who is this phone for: two large cards, footer at the bottom ---- */
+.screen.who { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; background: #F7F4EC;
+  padding: calc(10px + env(safe-area-inset-top)) 18px calc(10px + env(safe-area-inset-bottom)); }
+.backarrow { align-self: flex-start; flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: none !important; box-shadow: none !important; color: #245B55; font-size: 1.6rem; }
+.backarrow[hidden] { display: none; }
+.who h1[data-t=whoTitle] { margin: 0 0 4px; text-align: center; font-size: 1.6rem; }
+.who .halves { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.who .half { flex: 1; flex-direction: column; justify-content: center; gap: 12px; min-height: 180px; border: 0 !important; border-radius: 28px; text-align: center; padding: 18px; }
 .who .half.kin .pic { background: #E5ECE3; color: #245B55; }
-.who .half .pic { width: 96px; height: 96px; }
-.who .half .pic svg { width: 48px; height: 48px; }
-.who .half .txt { flex: none; align-items: center; gap: 6px; }
-.who .half b { font-size: 1.7rem; }
+.who .half .pic { width: 80px; height: 80px; }
+.who .half .pic svg { width: 40px; height: 40px; }
+.who .half .txt { flex: none; align-items: center; gap: 4px; }
+.who .half b { font-size: 1.45rem; }
 .who .half small { font-size: 1rem; }
 .who .half .arrow { display: none; }
-.who .legal { margin: 8px 0 0; font-size: .8rem; }
-.who .note { margin: 2px 16px calc(8px + env(safe-area-inset-bottom)); font-size: .75rem; }
+.foot { text-align: center; color: #5F6763; font-size: .8rem; }
+.foot p { margin: 0; }
+.foot a { color: #245B55; font-weight: 700; }
+.foot .pills { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.foot .pills a { padding: 6px 14px; border-radius: 999px; background: #E5ECE3; text-decoration: none; }
 /* ---- the video step: one large card ---- */
 .onboard.vidstep { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom)); }
 .vidstep #obStep, .vidstep #obTitle, .vidstep #obText, .vidstep #obBack { display: none; }
@@ -679,3 +683,15 @@ body.kp .dial .space { display: none; }
 .onboard.vidstep .vidwrap video { width: 100%; height: 100%; max-width: none; aspect-ratio: auto; object-fit: contain; border-radius: 24px; background: #245B55; }
 .onboard.vidstep .vidwrap video.playing { background: #f7f3ea; }
 .vidgear { width: auto !important; border-radius: 999px !important; padding: 0 14px !important; font-size: .95rem !important; font-weight: 700; }
+
+.hero h1 { color: #D5E2D2; }
+.onboard.vidstep .vidwrap video, .onboard.vidstep .vidwrap video:not(.playing) { background: #A8BDA5; object-fit: cover; }
+.onboard.vidstep .vidwrap video.playing { background: #f7f3ea; object-fit: contain; }
+.vidstep #obArrow { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 10px; }
+.vidstep #obSkip { min-height: 44px; }
+.vidstep .row .primary { width: 100%; }
+.onboard.vidstep .vidplay { top: 45%; width: 92px; height: 92px; }
+.vidcard { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 1; padding: 14px 18px; border-radius: 20px; background: #fff; text-align: left; pointer-events: none; }
+.vidcard[hidden] { display: none; }
+.vidcard b { display: block; font-size: 1.15rem; }
+.vidcard small { color: #5F6763; }

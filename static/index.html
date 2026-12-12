@@ -60,17 +60,18 @@
     <div class="hero" id="hero">
       <div class="artbox"><span class="ring1" aria-hidden="true"><span class="ring2"><span class="herologo" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40"><g stroke="#245B55" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span></span></span><p class="bigname">Saathi</p></div>
       <h1 data-t="heroTitle"></h1>
-      <p data-t="heroSub"></p>
       <button type="button" class="start" id="getStarted" data-t="heroStart"></button>
     </div>
-    <div class="topbar"><span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</span><button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button></div>
+    <button type="button" class="backarrow" id="whoBack" aria-label="Back">←</button>
     <h1 data-t="whoTitle"></h1>
     <div class="halves">
       <button class="half me" data-role="elder"><span class="pic"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span><span class="txt"><b data-t="meTitle"></b><small data-t="meSub"></small></span><span class="arrow" aria-hidden="true">›</span></button>
       <button class="half kin" data-role="family"><span class="pic"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5 M16 3.5a4 4 0 0 1 0 7.5 M18 15c2.5.8 4 3 4 6"/></svg></span><span class="txt"><b data-t="kinTitle"></b><small data-t="kinSub"></small></span><span class="arrow" aria-hidden="true">›</span></button>
     </div>
-    <p class="legal"><a href="/static/privacy.html" data-t="lPrivacy"></a> · <a href="/static/terms.html" data-t="lTerms"></a></p>
-    <p class="note" data-t="note112"></p>
+    <footer class="foot">
+      <p><span data-t="notSos"></span> <a href="tel:112" data-t="call112"></a></p>
+      <p class="pills"><a href="/static/privacy.html" data-t="lPrivacy"></a><a href="/static/terms.html" data-t="lTerms"></a></p>
+    </footer>
   </section>
 </template>
 
@@ -344,7 +345,7 @@
       <p class="error" id="linkError" role="alert" hidden></p>
       <button class="primary wide" type="submit">Link</button>
     </form>
-    <button class="link" data-switch>Switch role</button>
+    <button type="button" class="link" id="linkBack">← Back</button>
   </section>
 </template>
 
@@ -363,11 +364,13 @@
 </template>
 <template id="t-onboard">
   <section class="screen center onboard">
+    <button type="button" class="backarrow" id="obArrow" aria-label="Back" hidden>←</button>
     <p class="meta" id="obStep"></p>
     <h1 id="obTitle"></h1>
     <p class="lead" id="obText"></p>
     <div data-ob="video">
       <div class="vidwrap">
+        <div class="vidcard" id="obCard"><b data-t="vidTitle"></b><small data-t="vidSub"></small></div>
         <video id="obVideo" playsinline preload="metadata"></video>
         <button type="button" class="vidplay" id="obPlay" aria-label="Play the video">▶</button>
         <button type="button" class="vidgear" id="obGear" aria-label="Video language / भाषा" aria-expanded="false">English ▾</button>
