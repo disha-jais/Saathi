@@ -144,7 +144,7 @@ const T = {
   qSos: ['Emergency 112', 'इमरजेंसी 112', 'Emergency 112'],
   heroTitle: ['Har din ka saathi, sunne ke liye hamesha tayyar', 'हर दिन का साथी, सुनने के लिए हमेशा तैयार', 'Your everyday companion, always there to listen'],
   heroSub: ['Do minute ki call, aapki bhasha mein', 'दो मिनट की कॉल, आपकी भाषा में', 'A two minute call, in your language'],
-  heroStart: ['Shuru karein', 'शुरू करें', 'Get started'],
+  heroStart: ['Shuru karein', 'शुरू करें', "Let's Begin"],
   heroWatch: ['▷ Dekhiye kaise kaam karta hai', '▷ देखिए कैसे काम करता है', '▷ Watch how it works'],
   pgNotify: ['Suchna', 'सूचना', 'Notifications'],
   // the elder signs in with the family's code, then agrees
