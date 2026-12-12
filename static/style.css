@@ -708,16 +708,16 @@ input[type=time], input[type=date] { -webkit-appearance: none; appearance: none;
 main:has(> .tabs) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 body:has(.tabs) .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 /* language button, top right */
-.langswitch { position: absolute; z-index: 31; top: calc(env(safe-area-inset-top) + 10px); right: 14px; text-align: right; }
+.langswitch { position: absolute; z-index: 31; top: calc(env(safe-area-inset-top) + 32px); right: 14px; text-align: right; }   /* one height on every screen, level with Aa */
 .langswitch[hidden], #langMenu[hidden] { display: none; }
 #langBtn { min-height: 40px; padding: 0 14px; border: 2px solid var(--line, #E7E1D4); border-radius: 22px; background: #fff; color: #245B55; font: 700 16px inherit; font-family: inherit; }
 #langMenu { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding: 6px; background: #fff; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
 #langMenu button { min-height: 48px; min-width: 140px; border: 0; border-radius: 12px; background: transparent; color: #2F3833; font: 600 18px inherit; font-family: inherit; }
 #langMenu button[aria-pressed="true"] { background: #245B55; color: #fff; }
-body[data-screen="t-elder"] .langswitch { top: calc(env(safe-area-inset-top) + 32px); right: 82px; }
-body[data-screen="t-family"] .langswitch { top: calc(env(safe-area-inset-top) + 32px); right: 82px; }
+body[data-screen="t-elder"] .langswitch { right: 82px; }
+body[data-screen="t-family"] .langswitch { right: 82px; }
 /* room for the language button above screens that start with a heading */
-body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-screen="t-link"] main { padding-top: calc(62px + env(safe-area-inset-top)); }
+body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-screen="t-link"] main, body[data-screen="t-accept"] main, body[data-screen="t-done"] main { padding-top: calc(84px + env(safe-area-inset-top)); }
 .who h1[data-t=whoTitle] { text-wrap: balance; }
 .who .whosub { margin: -8px 0 2px; text-align: center; color: #5b635f; font-size: 1.02rem; line-height: 1.4; }
 .who .half small { text-wrap: balance; }
@@ -727,3 +727,8 @@ body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-sc
 .sizeslide .aa0 { font-size: 18px; } .sizeslide .aa3 { font-size: 32px; }
 .sizeslide input { flex: 1; min-width: 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--brand); touch-action: none; }
 .sizename { margin: 0 0 14px; text-align: center; font-weight: 700; }
+/* the video screen: one language button, the same one as everywhere, with Skip beside it */
+.onboard.vidstep { padding-top: calc(30px + env(safe-area-inset-top)); }
+.onboard .vidgear, .onboard .vidmenu { display: none !important; }
+.vidstep #obSkip { min-height: 44px; margin-right: 122px; }
+.vidstep #obArrow { top: calc(30px + env(safe-area-inset-top)); }
