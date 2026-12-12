@@ -2033,14 +2033,16 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 // ---------- swiping between pages ----------
-// Swipe right to go back, left to go on. A swipe only presses a button that is already on the screen, and never one
-// that starts a call, gives consent or creates an account.
+// Swipe right to go back, left to go on. Only on the family's side: an elder's finger can slip, and a page that moves
+// without a tap is confusing. A swipe only presses a button already on the screen, and never one that starts a call,
+// gives consent or creates an account.
 const SWIPE_SCREENS = ['t-welcome', 't-elderlogin', 't-start', 't-setup', 't-link', 't-onboard', 't-guide', 't-elder', 't-family', 't-history'];
 const onScreen = sel => [...document.querySelectorAll(sel)].find(el => el.getClientRects().length);
 const BACK_BUTTONS = '.pagenav .back, #gBack, #obBack, #obArrow, #back, #whoBack, #startBack, #linkBack, #app [data-switch].link';
 
 // forward = true for a swipe to the left. Returns true when it moved.
 function swipePage(forward) {
+  if (store.role !== 'family') return false;
   if (!SHEET.hidden || !$('#langMenu').hidden || $('#videoBox')) return false;
   const press = el => { el.click(); return true; };
   const opening = onScreen('#splash button, #getStarted');
