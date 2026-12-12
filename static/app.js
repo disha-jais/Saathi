@@ -123,14 +123,17 @@ async function route() {
   if (!store.token(role)) return role === 'elder' ? setup() : linkScreen();
   try {
     const me = await api('/api/me');
-    if (!localStorage.getItem('saathi.guide.' + role) && !me.elder?.demo) {   // first time on this phone: how to use it (the demo has its own tour)
+    if (me.elder?.demo) {   // there is no demo mode any more: a phone still on the sample family goes back to the start
+      role === 'family' ? dropFam(store.token('family')) : store.setToken(role, null);
+      store.role = null; return route();
+    }
+    if (!localStorage.getItem('saathi.guide.' + role)) {   // first time on this phone: how to use it
       if (role === 'elder') ME = me.elder;
       openLive();
       return guide(role, me.elder, route);
     }
     role === 'elder' ? elderHome(me.elder) : familyHome(me.elder, me.name);
     openLive();
-    demoBar(me.elder);
   } catch (e) {
     if (e.status === 401) { role === 'family' ? dropFam(store.token('family')) : store.setToken(role, null); return route(); }
     app.innerHTML = `<section class="screen"><h1>Can't reach Saathi</h1><p class="lead">${esc(e.message)}</p><button class="primary wide" onclick="location.reload()">Try again</button></section>`;
@@ -138,7 +141,6 @@ async function route() {
 }
 
 function welcome() {
-  demoBar(null);
   show('t-welcome');
   // right after "who are you?": how Saathi works for that person, then setup (elder) or the link code (family)
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
@@ -1364,38 +1366,6 @@ async function pushForNewElder(token) {
   if (sub) await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON(), token }).catch(() => null);
 }
 
-// ---------- demo mode ----------
-// Only for the sample family from "Try a demo": switch between Mummy's and Priya's phone, and set things off now.
-const DEMO_SAYS = {
-  ring: "Saathi is calling Mummy now. On Mummy's phone, answer or tap Not now.",
-  help: "Mummy sent a message. On Priya's phone it's the red card at the top.",
-  reminder: "Medicine reminder sent. On Mummy's phone, tap Le li or 10 min baad.",
-  missed: "Saathi tried 3 times today. On Priya's phone, see Today's check-in.",
-};
-function demoBar(e) {
-  const bar = $('#demoBar');
-  bar.hidden = !e?.demo;
-  if (!e?.demo) return;
-  bar.querySelectorAll('[data-demo-view]').forEach(b => {
-    b.setAttribute('aria-pressed', b.dataset.demoView === store.role);
-    b.onclick = () => { if (store.role === b.dataset.demoView) return; closeLive(); clearTimeout(ring.timer); busy = false; famView = 'home'; store.role = b.dataset.demoView; route(); };
-  });
-  bar.querySelector('[data-tour]').onclick = () => startTour();   // for whichever phone is showing
-  bar.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
-    const what = b.dataset.demo;
-    if (what === 'end') {
-      if (!confirm('End the demo and delete the sample family?')) return;
-      await api('/api/demo', { method: 'DELETE' }).catch(() => null);
-      closeLive(); store.setToken('elder', null); busy = false;
-      store.role = dropFam(store.token('family')) ? 'family' : null;   // other elders this phone follows stay
-      bar.open = false; return route();
-    }
-    b.disabled = true;
-    try { await api('/api/demo/' + what, { method: 'POST' }); toast(DEMO_SAYS[what]); }
-    catch (ex) { toast(ex.message); }
-    b.disabled = false;
-  });
-}
 
 // ---------- live updates ----------
 let live = null, liveRetry = null, others = [];
