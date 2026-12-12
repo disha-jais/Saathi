@@ -147,16 +147,8 @@ function welcome() {
     route();
   });
   $('#guideHow').onclick = () => guide('welcome', null, welcome, true);
-  const walk = role => async () => {   // a sample family is made for the walkthrough (nothing of the user's is touched)
-    try {
-      const d = await api('/api/demo', { method: 'POST' });
-      store.setToken('elder', d.elder_token); addFam(d.family_token, 'Mummy');
-      store.role = 'family'; await route();
-      startTour(role);   // the arrow, the subtitles and the voice (tour.js)
-    } catch (ex) { toast(ex.message); }
-  };
   $('#seeElder').onclick = () => playVideo(`/static/video/saathi-elder-${['hinglish', 'hindi', 'en'][tl()]}.mp4?v=5`);   // the elder's video (video/make_elder_video.py)
-  $('#seeFamily').onclick = walk('family');
+  $('#seeFamily').onclick = () => playVideo('/static/video/saathi-family.mp4?v=1');   // the family's video (video/make_family_video.py)
 }
 
 // A walkthrough video over the whole screen. The video is upright (9:16) like the phone, and the space around it has the
