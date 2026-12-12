@@ -60,7 +60,10 @@ document.addEventListener('click', ev => {
 document.addEventListener('click', async ev => {
   if (!ev.target.closest('[data-logout]') || busy) return;
   const role = store.role;
-  if (!confirm(role === 'family' ? 'Log out? You will need the code from your elder\'s phone to sign in again.' : t('sureLogout'))) return;
+  // Before the parent signs in there is no other phone to get a family code from
+  const stuck = role === 'family' && $('#pendingCard') && !$('#pendingCard').hidden;
+  if (!confirm(stuck ? 'Your parent has not signed in yet. If you log out now you cannot get back to this setup. Log out anyway?'
+    : role === 'family' ? 'Log out? To sign in again you will need a family code from your parent\'s phone.' : t('sureLogout'))) return;
   if (role === 'family') {
     closeLive();   // first, so this phone doesn't hear about its own leaving
     for (const f of famList()) await api('/api/logout', { method: 'POST', token: f.token }).catch(() => {});
@@ -183,8 +186,8 @@ function paintPages(role) {
     root.insertBefore(nav, open.els[0]);
     return;
   }
-  // history rows are always offered: its cards are filled after this runs
-  const rows = parts.filter(p => tab === 'history' || p.els.some(el => !el.hidden && !el.classList.contains('gone')));
+  // a row only for a part that has something in it
+  const rows = parts.filter(p => p.els.some(el => !el.hidden && !el.classList.contains('gone')));
   parts.forEach(p => p.els.forEach(el => el.classList.add('offpage')));
   if (!rows.length) return;
   nav.className = 'pagenav menu';
@@ -277,11 +280,13 @@ function familyPending(e) {
   card.hidden = e.accepted;
   if (e.accepted) return;
   $('#pendingTitle').textContent = `One step left: ${L} signs in`;
-  $('#pendingText').textContent = `On ${L}'s phone, open Saathi, choose "For myself" and type this code. It works once, for 7 days.`;
+  $('#pendingText').textContent = `On ${L}'s phone, open Saathi, choose "Parent" and type this code. It works once, for 7 days.`;
   $('#pendingCode').textContent = e.elder_code ? show6(e.elder_code) : 'Code used or expired';
   $('#pendingNew').onclick = async () => { if (await newCode()) familyRefresh(); };
   $('#elderCodeBtn').hidden = true;
-  ['#famTiles', '#weekCard', '#today'].forEach(s => $(s).classList.add('gone'));
+  ['#famTiles', '#weekCard', '#today', '#delHistory'].forEach(s => $(s).classList.add('gone'));
+  $('#patToggle').closest('.card').classList.add('gone');
+  $('#delHint').textContent = `${L} hasn't signed in yet, so you can remove this at once.`;
 }
 
 // ---------- health patterns over months: the family asks, the elder agrees ----------
@@ -434,7 +439,8 @@ async function familySetup(edit, adding = false) {
   let step = 0, label = '';
   if (edit) { $('#setupTitle').textContent = `Change ${edit.family_label}'s details`; $('#yourName').hidden = true; }
   else form.your_name.value = adding ? FAM?.myName || '' : '';
-  $('#setupBack').onclick = () => { famView = 'home'; edit || adding ? route() : familyStart(); };
+  // Back on the first step leaves the form
+  const leave = () => { famView = 'home'; edit || adding ? route() : familyStart(); };
 
   const labels = await api('/api/labels').catch(() => ['Papa', 'Mummy', 'Dadi', 'Dada', 'Nani', 'Nana']);
   const chips = $('#labelChips');
@@ -480,11 +486,10 @@ async function familySetup(edit, adding = false) {
     step = i;
     steps.forEach((f, j) => f.hidden = j !== i);
     bars.forEach((b, j) => b.classList.toggle('on', j <= i));
-    $('#back').style.visibility = i ? 'visible' : 'hidden';
     $('#next').textContent = i === steps.length - 1 ? 'Finish' : 'Next';
     steps[i].querySelector('input:not([hidden])')?.focus();
   };
-  $('#back').onclick = () => go(Math.max(0, step - 1));
+  $('#back').onclick = () => step ? go(step - 1) : leave();
   form.onsubmit = async e => {
     e.preventDefault();
     if (!check()) return;
@@ -652,8 +657,12 @@ function familyGlance(e, calls, reminders) {
   const withBp = checkins.find(c => c.summary.readings.some(r => r.type === 'bp'));
   const bp = withBp?.summary.readings.find(r => r.type === 'bp');
   const day = withBp && (isToday(withBp.started_at) ? clock(withBp.started_at) : new Date(withBp.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
-  tiles.innerHTML = `<div class="stat"><span class="ico">${medIcon()}</span><small>Medicine today</small><b>${med}</b></div>
-    <div class="stat"><span class="ico">❤️</span><small>BP${day ? `, ${day}` : ''}</small><b>${bp ? `${bp.s}/${bp.d}` : 'No reading'}</b></div>`;
+  // only boxes that have something to say
+  const stats = [];
+  if (reminders.length || med !== 'Not yet') stats.push(`<div class="stat"><span class="ico">${medIcon()}</span><small>Medicine today</small><b>${med}</b></div>`);
+  if (bp) stats.push(`<div class="stat"><span class="ico">❤️</span><small>BP, ${day}</small><b>${bp.s}/${bp.d}</b></div>`);
+  tiles.innerHTML = stats.join('');
+  tiles.hidden = !e.consent.share || !stats.length;
 }
 function patPeek(concern) {
   const box = $('#patPeek'); if (!box) return;
@@ -825,14 +834,15 @@ function onboard(role, e, done, start = 0) {
   const openLangs = on => { langs.hidden = !on; gear.setAttribute('aria-expanded', String(on)); };
   const load = () => {
     const l = ['hinglish', 'hindi', 'en'][tl()];
-    video.controls = false; play.hidden = false; openLangs(false); video.classList.remove('playing');
+    video.controls = false; play.hidden = false; openLangs(false); video.classList.remove('playing'); gear.hidden = false;
     gear.textContent = ['Hinglish', 'हिन्दी', 'English'][tl()] + ' ▾';
     video.poster = '/static/video/poster.jpg';
     $('#obCard').hidden = false;
     video.src = `/static/video/saathi-${role}-${l}.mp4?v=${role === 'elder' ? 5 : 4}`;
   };
   play.onclick = () => { openLangs(false); video.play().catch(() => {}); };
-  video.onplay = () => { video.controls = true; play.hidden = true; $('#obCard').hidden = true; video.classList.add('playing'); };
+  video.onplay = () => { video.controls = true; play.hidden = true; $('#obCard').hidden = true; video.classList.add('playing'); gear.hidden = true; };
+  video.onpause = video.onended = () => { gear.hidden = false; };
   gear.onclick = () => { video.pause(); openLangs(langs.hidden); };
   let i = start;
   const draw = () => {
@@ -966,7 +976,7 @@ async function familyHome(e, myName) {
   $('#famTitle').textContent = `${L} today`;
   $('#famCall').href = 'tel:' + e.phone;
   $('#famCallLabel').textContent = `Call ${L}`;
-  $('#sharingOff').hidden = e.consent.share;
+  $('#sharingOff').hidden = e.consent.share || !e.accepted;
   $('#sharingOffText').textContent = `${L} has turned off sharing, so you'll only see messages ${L} chooses to send you.`;
   $('#today').hidden = !e.consent.share;
   const callBtn = (ghost = false) => `<a class="callbtn ${ghost ? 'ghost' : ''}" href="tel:${esc(e.phone)}">📞 Call ${esc(L)}</a>`;
@@ -1002,7 +1012,7 @@ async function familyHome(e, myName) {
 
   // 1a. this week at a glance
   const wk = $('#weekCard');
-  wk.hidden = !week;
+  wk.hidden = !week || !calls.some(c => c.kind === 'checkin' && c.started_at.slice(0, 10) >= week.start);
   if (week) {
     const d = iso => new Date(iso + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     const ICON = { checkins: '📞', bp: '❤️', sugar: '🩸', med: '💊', messages: '💬' };
@@ -1095,9 +1105,9 @@ async function familyHome(e, myName) {
   renderContacts(e.contacts || [], L);
 
   $('#facts').innerHTML = [
-    ['Name', e.name], ['Call', e.consent.calls ? `${callDaysEn(e)} at ${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
+    ['Name', e.name], ['Call', !e.accepted ? `${callDaysEn(e)} at ${time12(e.call_time)}, once ${L} signs in` : e.consent.calls ? `${callDaysEn(e)} at ${time12(e.call_time)}, ${e.phone_calls ? 'phone call and app' : 'in the app'}` : 'Paused'],
     ['Language', { hindi: 'Hindi', hinglish: 'Hinglish', english: 'English' }[e.language] || e.language], ['Phone', e.phone],
-    ['Voice recordings', e.consent.record ? 'Allowed' : 'Off'],
+    ...(e.accepted ? [['Voice recordings', e.consent.record ? 'Allowed' : 'Off']] : []),
     ['Family linked', e.family.map(f => f.name).join(', ')],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   $('#noAlerts').hidden = !!($('#helpCards').children.length || $('#trendCards').children.length || open.length);
@@ -1184,6 +1194,7 @@ async function historyScreen(e) {
   $('#histBack').onclick = goHome;
 
   // filters: one row of chips each, current choice pressed
+  const nothing = !h.calls.length && !h.points.length && HIST.kind === 'all' && !HIST.concerns;
   app.querySelectorAll('[data-range]').forEach(b => {
     b.setAttribute('aria-pressed', b.dataset.range === HIST.range);
     b.onclick = () => { HIST.range = b.dataset.range; historyScreen(e); };
@@ -1239,6 +1250,20 @@ async function historyScreen(e) {
       ${g.items.map(c => `<div class="titem">${timelineItem(c, L)}${notesFor(c.id)}</div>`).join('')}
     </div>`).join('')
     : `<p class="empty">Nothing for these dates${HIST.kind !== 'all' || HIST.concerns ? ' and filters' : ''}.</p>`;
+  const has = type => h.shared && h.points.some(p => p.type === type);
+  $('#bpCard').hidden = !has('bp');
+  $('#sugarCard').hidden = !has('sugar');
+  $('#doctorCard').hidden = !h.shared || nothing;
+  $('#timeline').closest('.card').hidden = !h.calls.length && HIST.kind === 'all' && !HIST.concerns;
+  const waiting = !e.accepted;
+  $('#histSharingOff').hidden = h.shared || waiting;
+  $('#histStats').hidden = !h.shared || nothing;
+  $('.history .filters').hidden = waiting;
+  $('#histEmpty').hidden = !(waiting || nothing);
+  $('#histEmptyTitle').textContent = waiting ? `Waiting for ${L} to sign in` : 'No check-ins in these dates';
+  $('#histEmptyText').textContent = waiting ? `Check-ins, readings and the doctor summary appear here after ${L}'s first call.`
+    : `They appear here after ${L}'s next call.`;
+  paintTab('family');   // the rows follow what is on the page
   if (y) scrollToY(y);
 }
 

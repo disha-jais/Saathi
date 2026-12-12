@@ -697,3 +697,8 @@ body.kp .dial .space { display: none; }
 .vidcard small { color: #5F6763; }
 /* the opening screen is green right up behind the clock */
 body:has(.hero:not([hidden]))::before { display: none; }
+#histEmpty[hidden], .history .card[hidden], .history .filters[hidden] { display: none; }
+.vidgear[hidden] { display: none; }
+/* iPhone gives time and date boxes their own width, which runs off the screen */
+input[type=time], input[type=date] { -webkit-appearance: none; appearance: none; box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 52px; }
+.remform input[type=time] { min-width: 8.5em; }
