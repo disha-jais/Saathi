@@ -25,7 +25,7 @@ import httpx
 log = logging.getLogger("saathi.tts")
 CACHE = Path(__file__).resolve().parent / "tts_cache"
 MODEL = "eleven_multilingual_v2"          # the best Hindi of their models
-DEFAULT_VOICE = "OtEfb2LVzIE45wdYe54M"    # the voice chosen for Saathi in the ElevenLabs voice library
+DEFAULT_VOICE = "T93rAO1cXVhnf5IQIf9X"    # Raj, a Hindi male voice from the ElevenLabs voice library
 DEFAULT_GUIDE_VOICE = "Sxk6njaoa7XLsAFT7WcN"   # Amit Gupta, a warm and sympathetic male Indian voice: the guide and walkthrough voice
 SETTINGS = {"stability": 0.55, "similarity_boost": 0.8, "style": 0.1, "use_speaker_boost": True, "speed": 0.9}
 _locks: dict[str, asyncio.Lock] = {}
