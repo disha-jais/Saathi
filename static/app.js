@@ -80,7 +80,9 @@ const LANG_SCREENS = ['t-welcome', 't-elderlogin', 't-accept', 't-onboard', 't-g
   't-start', 't-setup', 't-link', 't-family', 't-history'];
 let onLang = null;   // how the open screen redraws itself in a new language, when it needs more than applyT
 function paintLang() {
-  $('#langBtn').textContent = `${['Hinglish', 'हिन्दी', 'English'][li()]} ▾`;
+  const name = ['Hinglish', 'हिन्दी', 'English'][li()];
+  $('#langName').textContent = name;
+  $('#langBtn').setAttribute('aria-label', `Language: ${name} / भाषा`);
   $('#langMenu').querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === LANGS[li()]));
 }
 function langMenu(open) { $('#langMenu').hidden = !open; $('#langBtn').setAttribute('aria-expanded', open); }

@@ -741,3 +741,8 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .screen.who { padding-top: calc(30px + env(safe-area-inset-top)); }
 .who .half { min-height: 148px; gap: 10px; padding: 14px 16px; }
 .who .half .pic { width: 70px; height: 70px; }
+#langBtn { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; white-space: nowrap; }
+#langBtn svg { flex: none; }
+.vidstep #obSkip { margin-right: 148px; }
+#langBtn { font-size: 16px; font-weight: 700; }   /* stays one size, so big text does not push it into the logo */
+#langBtn { padding: 0 9px; gap: 4px; }
