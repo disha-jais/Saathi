@@ -732,3 +732,8 @@ body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-sc
 .onboard .vidgear, .onboard .vidmenu { display: none !important; }
 .vidstep #obSkip { min-height: 44px; margin-right: 122px; }
 .vidstep #obArrow { top: calc(30px + env(safe-area-inset-top)); }
+body.splashing .langswitch { right: 14px; }
+/* opening screen and the choice screen: nothing behind them scrolls or bounces, so the language button stays put */
+html:has(body[data-screen="t-welcome"]), html:has(body.splashing) { overflow: hidden; overscroll-behavior: none; }
+body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position: fixed; }
+.hero, .screen.who { overscroll-behavior: none; }

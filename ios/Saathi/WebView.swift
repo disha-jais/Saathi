@@ -33,6 +33,7 @@ struct WebView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
+        web.scrollView.bounces = false   // no rubber-band: buttons pinned to the screen don't slide with a drag
         web.scrollView.contentInsetAdjustmentBehavior = .never   // the page leaves room itself (safe-area-inset in style.css)
         web.allowsLinkPreview = false
         web.load(URLRequest(url: url, timeoutInterval: 10))

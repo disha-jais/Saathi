@@ -376,6 +376,7 @@ let heroSeen = false;   // the opening picture shows once; "Switch role" goes st
 const HERO_MS = 3000;
 let heroTimer = null, heroWait = () => {}, heroStay = false;   // heroStay: they came back to it with the arrow, so let them look
 function welcome() {
+  endSplash();   // this screen has its own opening picture
   clearTimeout(heroTimer);
   phoneReminder(null);   // logged out or account deleted: no more call notifications
   tab = 'home';
@@ -928,7 +929,7 @@ document.addEventListener('click', async ev => {
     localStorage.setItem('saathi.lang', b.dataset.lang);
     if (!store.token('elder')) localStorage.setItem('saathi.lang.picked', '1');   // chosen before signing in: keep it after
   }
-  const redraw = () => { applyT(app); applyT(SHEET); paintLang(); onLang?.(); fRefresh(); };
+  const redraw = () => { applyT(app); applyT(SHEET); if ($('#splash')) applyT($('#splash')); paintLang(); onLang?.(); fRefresh(); };
   if (store.role !== 'elder' || !ME) return redraw();  // welcome screen: just re-draw
   const language = b.dataset.lang; if (language === ME.language) return;
   const before = ME.language;
@@ -1710,6 +1711,7 @@ function callDone(s, callId) {
 // A real launch phones the elder; here the elder's open Saathi screen rings.
 function ring(td, local = false) {
   busy = true; guiding = false; ring.local = local;   // local: the keypad phone's green key asked for this call
+  endSplash();   // a ringing call must not wait behind the opening screen
   show('t-ring');
   const n = td?.tries?.length || 1;
   $('#ringTry').textContent = n > 1 ? t('ringTry', { n, of: td.max_tries }) : '';
@@ -1999,6 +2001,25 @@ window.addEventListener('keydown', ev => {
   else if (ev.key === '1' || ev.key === '2') kpKey(ev.key);
 });
 
+// Someone already signed in sees the opening screen too, over their own screen, each time the app opens.
+let endSplash = () => {};
+function splash() {
+  const el = $('#t-welcome').content.querySelector('.hero').cloneNode(true);
+  el.id = 'splash';
+  el.querySelector('button').removeAttribute('id');
+  document.body.appendChild(el);
+  document.body.classList.add('splashing');
+  applyT(el);
+  endSplash = () => {
+    clearTimeout(heroTimer); heroWait = () => {}; endSplash = () => {};
+    el.remove(); document.body.classList.remove('splashing');
+  };
+  el.querySelector('button').onclick = () => endSplash();
+  heroWait = () => { clearTimeout(heroTimer); heroTimer = setTimeout(() => endSplash(), HERO_MS); };
+  heroWait();
+}
+
+if (store.role && store.token(store.role)) splash();
 route();
 
 // Back in the app (for example from the call notification): show what is due now, such as a ringing call
