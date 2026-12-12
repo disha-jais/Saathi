@@ -1,4 +1,7 @@
-"""Make the elder walkthrough video: static/video/saathi-elder.mp4 (9:16 for a phone, Hindi/Hinglish voices, English subtitles).
+"""Make the elder walkthrough videos: static/video/saathi-elder-{en,hinglish,hindi}.mp4 (9:16 for a phone, Hindi voices).
+
+The app plays the one for the language chosen: headings and subtitles in that language; the Hindi one also shows the
+app screens in Hindi (the family screens are English in the app itself).
 
     /opt/anaconda3/bin/python3 video/make_elder_video.py
 
@@ -17,7 +20,8 @@ from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / 'video' / '.cache'
-OUT = ROOT / 'static' / 'video' / 'saathi-elder.mp4'
+OUT = ROOT / 'static' / 'video'
+LANGS = ['en', 'hinglish', 'hindi']
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 PORT = 8765
 BASE = f'http://127.0.0.1:{PORT}'
@@ -75,22 +79,22 @@ STUB = """
 
 async def shot(page, name, shots):
     await page.wait_for_timeout(350)
-    p = CACHE / f'screen-{name}.png'
+    p = CACHE / f'screen-{len(list(CACHE.glob("screen-*.png"))):03d}-{name}.png'
     await page.screenshot(path=str(p))
     shots[name] = p
 
 
-async def phone(browser, role, token, label=None):
+async def phone(browser, role, token, label=None, ui='hinglish'):
     ctx = await browser.new_context(viewport={'width': 390, 'height': 700}, device_scale_factor=3, is_mobile=True, has_touch=True)
     await ctx.add_init_script(STUB)
     page = await ctx.new_page()
     await page.goto(BASE)
-    await page.evaluate("""([role, token, label]) => {
-        localStorage.setItem('saathi.lang', 'hinglish'); localStorage.setItem('saathi.guide.elder', '1');
+    await page.evaluate("""([role, token, label, ui]) => {
+        localStorage.setItem('saathi.lang', ui); localStorage.setItem('saathi.guide.elder', '1');
         localStorage.setItem('saathi.guide.family', '1'); localStorage.setItem('saathi.guide.welcome', '1');
         store.role = role; store.setToken(role, token);
         if (role === 'family') store.saveFams([{ token, label }]);
-    }""", [role, token, label])
+    }""", [role, token, label, ui])
     await page.reload()
     await page.wait_for_timeout(1500)
     return page
@@ -110,15 +114,25 @@ async def say(page, text):
     await page.evaluate('t => window.__say(t)', text)
 
 
-async def capture():
+# what "Sharma ji" answers, as the app would hear it in each language
+ANSWERS = {
+    'hinglish': ['Main theek hoon beta', 'Haan, dawai le li hai', 'Nahi', 'Nahi, bas',
+                 'Aaj meri tabiyat theek nahi hai. Mere sar mein bahut dard hai.', 'Kal se dard hai', 'Haan, le li hai', 'Nahi', 'Nahi, bas'],
+    'hindi': ['मैं ठीक हूँ बेटा', 'हाँ, दवाई ले ली है', 'नहीं', 'नहीं, बस',
+              'आज मेरी तबियत ठीक नहीं है। मेरे सर में बहुत दर्द है।', 'कल से दर्द है', 'हाँ, ले ली है', 'नहीं', 'नहीं, बस'],
+}
+
+
+async def capture(ui):
     shots, lines, rects = {}, {}, {}
-    elder = api('/api/elders', {'name': 'Sharma', 'family_label': 'Papa', 'phone': '9876543210', 'call_time': '09:00',
-                                'language': 'hinglish', 'consent_calls': True, 'consent_share': True, 'consent_record': False})
+    A = ANSWERS[ui]
+    elder = api('/api/elders', {'name': 'शर्मा' if ui == 'hindi' else 'Sharma', 'family_label': 'Papa', 'phone': '9876543210', 'call_time': '09:00',
+                                'language': ui, 'consent_calls': True, 'consent_share': True, 'consent_record': False})
     code = elder['elder']['link_code']
     family = api('/api/link', {'code': code, 'name': 'Priya'})
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
-        page = await phone(browser, 'elder', elder['token'])
+        page = await phone(browser, 'elder', elder['token'], ui=ui)
         await shot(page, 'home', shots)
         await page.evaluate('ring({})')
         await shot(page, 'ring', shots)
@@ -135,33 +149,33 @@ async def capture():
         # the everyday call
         await page.click('#answer')
         a = await turn('q1', '')
-        await answer('a1', 'Main theek hoon beta')
+        await answer('a1', A[0])
         b = await turn('q2', a)
-        await answer('a2', 'Haan, dawai le li hai')
+        await answer('a2', A[1])
         c = await turn('q3', b)
-        await answer('a3', 'Nahi')
+        await answer('a3', A[2])
         d = await turn('q4', c)
-        await answer('a4', 'Nahi, bas')
+        await answer('a4', A[3])
         await page.wait_for_selector('#doneTitle', timeout=20000)
         await page.wait_for_timeout(800)
-        fam = await phone(browser, 'family', family['token'], 'Papa')
+        fam = await phone(browser, 'family', family['token'], 'Papa', ui=ui)
         await fam.locator('#today').scroll_into_view_if_needed()
         await fam.evaluate("document.querySelector('#today').scrollIntoView({block:'center'})")
         await shot(fam, 'family-fine', shots)
 
         # the day he is unwell
-        page2 = page = await phone(browser, 'elder', elder['token'])
+        page2 = page = await phone(browser, 'elder', elder['token'], ui=ui)
         await page2.evaluate("startCall('checkin')")
         a = await turn('h1', '')
-        await answer('hu1', 'Aaj meri tabiyat theek nahi hai. Mere sar mein bahut dard hai.')
+        await answer('hu1', A[4])
         b = await turn('h2', a)
-        await answer('hu2', 'Kal se dard hai')
+        await answer('hu2', A[5])
         c = await turn('h3', b)
-        await answer('hu3', 'Haan, le li hai')
+        await answer('hu3', A[6])
         d = await turn('h4', c)                    # the rest of the call, not shown in the video
-        await answer('hu4', 'Nahi')
+        await answer('hu4', A[7])
         await turn('h5', d)
-        await answer('hu5', 'Nahi, bas')
+        await answer('hu5', A[8])
         await page.wait_for_selector('#doneTitle', timeout=20000)
         await page.wait_for_timeout(800)
         await fam.reload()
@@ -170,7 +184,7 @@ async def capture():
         await shot(fam, 'family-alert', shots)
 
         # the elder's own controls
-        page = await phone(browser, 'elder', elder['token'])
+        page = await phone(browser, 'elder', elder['token'], ui=ui)
         await page.evaluate("document.querySelector('#schedule').closest('.card').scrollIntoView({block:'center'})")
         await shot(page, 'choices', shots)
         for key, sel in [('calls', 'label.switch:has([data-consent="calls"])'), ('time', '#schedule'), ('share', 'label.switch:has([data-consent="share"])')]:
@@ -263,88 +277,126 @@ def mobile(shots, name, top=298, width=688, marks=()):
             f'<div class="island"></div><img src="{uri(shots[name])}" style="top:{bar}px;width:{width}px;height:{high}px">{rings}</div></div>')
 
 
-def page_html(body, sub):
-    return (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><body><div class="demo"><span>DEMO · sample data</span></div>{body}'
+def page_html(body, sub, badge):
+    return (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><body><div class="demo"><span>{badge}</span></div>{body}'
             + (f'<div class="sub"><span>{sub}</span></div>' if sub else '') + '</body>')
 
 
-def storyboard(shots, lines, rects):
-    """[(scene, picture, voice or None, subtitle, pause after in seconds)]"""
+def storyboard(shots, rects, lang):
+    """[(scene, picture, voice or None, subtitle, pause after in seconds)]. L() picks the words: English, Hinglish, Hindi."""
     out = []
 
+    def L(en, hinglish, hindi):
+        return {'en': en, 'hinglish': hinglish, 'hindi': hindi}[lang]
+
+    badge = L('DEMO · sample data', 'DEMO · namoona data', 'डेमो · नमूना डेटा')
+    saathi, sharma = L('Saathi', 'Saathi', 'साथी'), L('Sharma ji', 'Sharma ji', 'शर्मा जी')
+
     def add(scene, body, who=None, text=None, sub='', after=0.35):
-        out.append((scene, page_html(body, sub), (who, text) if who else None, after))
+        out.append((scene, page_html(body, sub, badge), (who, text) if who else None, after))
 
     hello = (art(60, 130, 960, 960) + '<div class="mid" style="top:1170px">'
-             f'<div>{LOGO.format(s=110)}</div><h1 style="margin-top:20px">Meet Saathi –<br>Your daily voice companion.</h1></div>')
+             f'<div>{LOGO.format(s=110)}</div><h1 style="margin-top:20px">'
+             + L('Meet Saathi –<br>Your daily voice companion.', 'Miliye Saathi se –<br>Aapka roz ka awaaz wala saathi.', 'मिलिए साथी से –<br>आपका रोज़ का आवाज़ वाला साथी।') + '</h1></div>')
     add(1, hello, 'narrator', 'यह हैं शर्मा जी। और यह है साथी, उनका रोज़ का आवाज़ वाला साथी।',
-        'This is Sharma ji. And this is Saathi, his daily voice companion.', 0.6)
+        L('This is Sharma ji. And this is Saathi, his daily voice companion.',
+          'Yeh hain Sharma ji. Aur yeh hai Saathi, unka roz ka awaaz wala saathi.',
+          'यह हैं शर्मा जी। और यह है साथी, उनका रोज़ का आवाज़ वाला साथी।'), 0.6)
 
-    talk = lambda name, title: head(title, "Sharma ji's phone") + mobile(shots, name)
-    add(2, talk('ring', 'The daily call'), 'narrator', 'हर दिन, तय समय पर, साथी कॉल करता है। बस "उठाइए" दबाइए, और बात कीजिए।',
-        'Every day at the chosen time, Saathi calls. Just press Answer and talk.')
+    his_phone = L("Sharma ji's phone", 'Sharma ji ka phone', 'शर्मा जी का फ़ोन')
+    talk = lambda name, title: head(title, his_phone) + mobile(shots, name)
+    add(2, talk('ring', L('The daily call', 'Roz ki call', 'रोज़ की कॉल')), 'narrator', 'हर दिन, तय समय पर, साथी कॉल करता है। बस "उठाइए" दबाइए, और बात कीजिए।',
+        L('Every day at the chosen time, Saathi calls. Just press Answer and talk.',
+          'Har din, tay samay par, Saathi call karta hai. Bas "Uthaiye" dabaiye, aur baat kijiye.',
+          'हर दिन, तय समय पर, साथी कॉल करता है। बस "उठाइए" दबाइए, और बात कीजिए।'))
 
-    def convo(scene, q, a, saathi_deva, saathi_en, elder_deva, elder_en, title):
-        add(scene, talk(q, title), 'saathi', saathi_deva, '<b>Saathi:</b> ' + saathi_en, 0.3)
-        add(scene, talk(a, title), 'sharma', elder_deva, '<b>Sharma ji:</b> ' + elder_en, 0.45)
+    def convo(scene, q, a, title, saathi_words, elder_words):
+        en, hinglish, hindi = saathi_words
+        add(scene, talk(q, title), 'saathi', hindi, f'<b>{saathi}:</b> ' + L(en, hinglish, hindi), 0.3)
+        en, hinglish, hindi = elder_words
+        add(scene, talk(a, title), 'sharma', hindi, f'<b>{sharma}:</b> ' + L(en, hinglish, hindi), 0.45)
 
-    convo(2, 'q1', 'a1', 'नमस्ते शर्मा जी! मैं साथी हूँ। आज आप कैसे हैं?', "Hello Sharma ji! I'm Saathi. How are you today?",
-          'मैं ठीक हूँ बेटा।', "I'm fine, dear.", 'He simply speaks')
-    convo(2, 'q2', 'a2', 'अच्छा, मैंने नोट कर लिया। आपने आज की दवाई ली?', "Okay, noted. Did you take today's medicine?",
-          'हाँ, दवाई ले ली है।', 'Yes, I have taken it.', 'He simply speaks')
-    convo(3, 'q3', 'a3', 'ठीक है, मैंने नोट कर लिया। आज बीपी या शुगर चेक किया?', 'Noted. Did you check your BP or sugar today?',
-          'नहीं।', 'No.', 'Health check-in')
-    summary = ('<div class="card" style="top:120px"><h2>Today\'s check-in</h2>'
-               '<div class="row"><span>Medicine</span><b>Reported taken</b></div><div class="row"><span>Wellbeing</span><b>No concerns reported</b></div>'
-               '<div class="row"><span>Check-in</span><b>Completed</b></div>'
-               '<div class="note">Sharma ji\'s own answers. Saathi does not verify them.</div></div>'
+    speaks = L('He simply speaks', 'Bas boliye', 'बस बोलिए')
+    health = L('Health check-in', 'Sehat ka haal', 'सेहत का हाल')
+    convo(2, 'q1', 'a1', speaks,
+          ("Hello Sharma ji! I'm Saathi. How are you today?", 'Namaste Sharma ji! Main Saathi hoon. Aaj aap kaise hain?', 'नमस्ते शर्मा जी! मैं साथी हूँ। आज आप कैसे हैं?'),
+          ("I'm fine, dear.", 'Main theek hoon beta.', 'मैं ठीक हूँ बेटा।'))
+    convo(2, 'q2', 'a2', speaks,
+          ("Okay, noted. Did you take today's medicine?", 'Achha, maine note kar liya. Aapne aaj ki dawai li?', 'अच्छा, मैंने नोट कर लिया। आपने आज की दवाई ली?'),
+          ('Yes, I have taken it.', 'Haan, dawai le li hai.', 'हाँ, दवाई ले ली है।'))
+    convo(3, 'q3', 'a3', health,
+          ('Noted. Did you check your BP or sugar today?', 'Theek hai, maine note kar liya. Aaj BP ya sugar check kiya?', 'ठीक है, मैंने नोट कर लिया। आज बीपी या शुगर चेक किया?'),
+          ('No.', 'Nahi.', 'नहीं।'))
+
+    rows = [(L('Medicine', 'Dawai', 'दवाई'), L('Reported taken', 'Le li, bataya', 'ले ली, बताया')),
+            (L('Wellbeing', 'Tabiyat', 'तबियत'), L('No concerns reported', 'Koi pareshani nahi batayi', 'कोई परेशानी नहीं बताई')),
+            (L('Check-in', 'Aaj ki baat', 'आज की बात'), L('Completed', 'Poori hui', 'पूरी हुई'))]
+    summary = (f'<div class="card" style="top:120px"><h2>{L("Today&#39;s check-in", "Aaj ka haal", "आज का हाल")}</h2>'
+               + ''.join(f'<div class="row"><span>{k}</span><b>{v}</b></div>' for k, v in rows)
+               + f'<div class="note">{L("Sharma ji&#39;s own answers. Saathi does not verify them.", "Yeh Sharma ji ke apne jawab hain. Saathi inki jaanch nahi karta.", "ये शर्मा जी के अपने जवाब हैं। साथी इनकी जाँच नहीं करता।")}</div></div>'
                + mobile(shots, 'family-fine', 640, 500))
     add(3, summary, 'narrator', 'साथी ने वही लिखा जो शर्मा जी ने बताया: दवाई ले ली, कोई परेशानी नहीं, और बात पूरी हुई।',
-        'Saathi noted what Sharma ji said: medicine taken, no concerns, check-in done.', 0.6)
+        L('Saathi noted what Sharma ji said: medicine taken, no concerns, check-in done.',
+          'Saathi ne wahi likha jo Sharma ji ne bataya: dawai le li, koi pareshani nahi, aur baat poori hui.',
+          'साथी ने वही लिखा जो शर्मा जी ने बताया: दवाई ले ली, कोई परेशानी नहीं, और बात पूरी हुई।'), 0.6)
 
-    unwell = 'A day he feels unwell'
-    add(4, talk('h1', unwell), 'narrator', 'अगर किसी दिन तबियत ठीक न हो, तो बस बोल दीजिए।', 'If you are unwell one day, just say so.', 0.2)
+    unwell = L('A day he feels unwell', 'Jab tabiyat theek na ho', 'जब तबियत ठीक न हो')
+    add(4, talk('h1', unwell), 'narrator', 'अगर किसी दिन तबियत ठीक न हो, तो बस बोल दीजिए।',
+        L('If you are unwell one day, just say so.', 'Agar kisi din tabiyat theek na ho, to bas bol dijiye.', 'अगर किसी दिन तबियत ठीक न हो, तो बस बोल दीजिए।'), 0.2)
     add(4, talk('hu1', unwell), 'sharma', 'आज मेरी तबियत ठीक नहीं है। मेरे सर में बहुत दर्द है।',
-        "<b>Sharma ji:</b> I'm not feeling well today. I have a bad headache.", 0.3)
-    convo(4, 'h2', 'hu2', 'ये सुनकर चिंता हुई। क्या तकलीफ़ है? थोड़ा बताइए।', "I'm sorry to hear that. What is troubling you? Tell me a little.",
-          'कल से दर्द है।', 'It has been hurting since yesterday.', unwell)
+        f'<b>{sharma}:</b> ' + L("I'm not feeling well today. I have a bad headache.", 'Aaj meri tabiyat theek nahi hai. Mere sar mein bahut dard hai.', 'आज मेरी तबियत ठीक नहीं है। मेरे सर में बहुत दर्द है।'), 0.3)
+    convo(4, 'h2', 'hu2', unwell,
+          ("I'm sorry to hear that. What is troubling you? Tell me a little.", 'Ye sunkar chinta hui. Kya takleef hai? Thoda bataiye.', 'ये सुनकर चिंता हुई। क्या तकलीफ़ है? थोड़ा बताइए।'),
+          ('It has been hurting since yesterday.', 'Kal se dard hai.', 'कल से दर्द है।'))
     add(4, talk('h3', unwell), 'saathi', 'ठीक है, मैंने नोट कर लिया। घर वालों को बता दिया जाएगा। डॉक्टर को दिखा लीजिए।',
-        '<b>Saathi:</b> Noted. Your family will be told. Please see a doctor.', 0.4)
-    alert = head('The family sees it needs attention', "Priya's phone (family)") + mobile(shots, 'family-alert')
+        f'<b>{saathi}:</b> ' + L('Noted. Your family will be told. Please see a doctor.', 'Theek hai, maine note kar liya. Ghar walon ko bata diya jayega. Doctor ko dikha lijiye.',
+                                 'ठीक है, मैंने नोट कर लिया। घर वालों को बता दिया जाएगा। डॉक्टर को दिखा लीजिए।'), 0.4)
+    alert = head(L('The family sees it needs attention', 'Parivaar ko pata chalta hai', 'परिवार को पता चलता है'),
+                 L("Priya's phone (family)", 'Priya ka phone (parivaar)', 'प्रिया का फ़ोन (परिवार)')) + mobile(shots, 'family-alert')
     add(4, alert, 'narrator', 'परिवार के फ़ोन पर इस बात की सूचना दिखती है, ताकि वे हाल पूछ सकें। साथी डॉक्टर या इमरजेंसी सेवा नहीं है।',
-        'The family can call and ask. Saathi is not a doctor or an emergency service.', 0.6)
+        L('The family can call and ask. Saathi is not a doctor or an emergency service.',
+          'Parivaar phone karke haal pooch sakta hai. Saathi doctor ya emergency seva nahi hai.',
+          'परिवार फ़ोन करके हाल पूछ सकता है। साथी डॉक्टर या इमरजेंसी सेवा नहीं है।'), 0.6)
+
+    items = [L('Daily calls, time and days', 'Roz ki call, samay aur din', 'रोज़ की कॉल, समय और दिन'), L('Family sharing', 'Parivaar ko batana', 'परिवार को बताना'),
+             L('Preferred language', 'Aapki bhasha', 'आपकी भाषा'), L('Text size', 'Akshar ka size', 'अक्षर का आकार')]
 
     def controls(shot_name, on, marks=()):
-        items = ['Daily calls, time and days', 'Family sharing', 'Preferred language', 'Text size']
         lis = ''.join(f'<li class="{"on" if i in on else ""}"><i></i>{t}</li>' for i, t in enumerate(items))
-        return (f'<div class="mid" style="top:112px"><h2>You are in control</h2><ul style="margin-top:14px">{lis}</ul></div>'
+        return (f'<div class="mid" style="top:112px"><h2>{L("You are in control", "Faisla aapka", "फ़ैसला आपका")}</h2><ul style="margin-top:14px">{lis}</ul></div>'
                 + mobile(shots, shot_name, 520, 570, marks))
     add(5, controls('choices', (0,), [rects['calls'], rects['time']]), 'narrator', 'सब कुछ आपके हाथ में है। रोज़ की कॉल, उसका समय और दिन, आप तय करते हैं।',
-        'You are in control. You decide the daily call, its time and its days.', 0.2)
-    add(5, controls('choices', (1,), [rects['share']]), 'narrator', 'और परिवार को बताना है या नहीं, यह भी।', 'And whether your family is told.', 0.2)
-    add(5, controls('aa', (2, 3)), 'narrator', '"आ" बटन से भाषा और अक्षरों का आकार बदलिए।', 'Use the Aa button to change the language and text size.', 0.5)
+        L('You are in control. You decide the daily call, its time and its days.',
+          'Sab kuch aapke haath mein hai. Roz ki call, uska samay aur din, aap tay karte hain.',
+          'सब कुछ आपके हाथ में है। रोज़ की कॉल, उसका समय और दिन, आप तय करते हैं।'), 0.2)
+    add(5, controls('choices', (1,), [rects['share']]), 'narrator', 'और परिवार को बताना है या नहीं, यह भी।',
+        L('And whether your family is told.', 'Aur parivaar ko batana hai ya nahi, yeh bhi.', 'और परिवार को बताना है या नहीं, यह भी।'), 0.2)
+    add(5, controls('aa', (2, 3)), 'narrator', '"आ" बटन से भाषा और अक्षरों का आकार बदलिए।',
+        L('Use the Aa button to change the language and text size.', 'Aa button se bhasha aur akshar ka size badaliye.', '"Aa" बटन से भाषा और अक्षरों का आकार बदलिए।'), 0.5)
 
     closing = (art(60, 130, 960, 960) + '<div class="mid" style="top:1170px">'
-               f'<div>{LOGO.format(s=130)}</div><h1 style="margin-top:20px">Saathi –<br>Roz ki baat.<br>Apno ka saath.</h1></div>')
-    add(6, closing, 'narrator', 'साथी। रोज़ की बात, अपनों का साथ।', 'Saathi. A daily talk, and your loved ones by your side.', 1.4)
+               f'<div>{LOGO.format(s=130)}</div><h1 style="margin-top:20px">'
+               + L('Saathi –<br>A daily talk.<br>Your loved ones by your side.', 'Saathi –<br>Roz ki baat.<br>Apno ka saath.', 'साथी –<br>रोज़ की बात।<br>अपनों का साथ।') + '</h1></div>')
+    add(6, closing, 'narrator', 'साथी। रोज़ की बात, अपनों का साथ।',
+        L('Saathi. A daily talk, and your loved ones by your side.', 'Saathi. Roz ki baat, apno ka saath.', 'साथी। रोज़ की बात, अपनों का साथ।'), 1.4)
     return out
 
 
-async def pictures(board):
+async def pictures(board, lang):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
         page = await browser.new_page(viewport={'width': W, 'height': H})
         frames = []
         for i, (_, html, _, _) in enumerate(board):
             await page.set_content(html, wait_until='load')
-            p = CACHE / f'frame-{i:02d}.png'
+            p = CACHE / f'frame-{lang}-{i:02d}.png'
             await page.screenshot(path=str(p))
             frames.append(p)
         await browser.close()
     return frames
 
 
-def render(board, frames):
+def render(board, frames, out):
     sounds, spans, t = [], [], 0.0
     for scene, _, voice, after in board:
         audio = speech(*voice) if voice else np.zeros(0, dtype=np.int16)
@@ -360,10 +412,10 @@ def render(board, frames):
     raw = CACHE / 'track.raw'
     track[:int(total * RATE)].tofile(raw)
 
-    OUT.parent.mkdir(exist_ok=True)
+    out.parent.mkdir(exist_ok=True)
     enc = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
                             '-f', 's16le', '-ac', '1', '-ar', str(RATE), '-i', str(raw), '-c:v', 'libx264', '-preset', 'medium', '-crf', '24',
-                            '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', str(OUT)], stdin=subprocess.PIPE)
+                            '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', str(out)], stdin=subprocess.PIPE)
     images = [Image.open(f).convert('RGB') for f in frames]
     start, done, previous = 0.0, 0, Image.new('RGB', (W, H), (247, 243, 234))
     for i, (img, length) in enumerate(zip(images, spans)):
@@ -395,17 +447,20 @@ def main():
                 break
             except OSError:
                 time.sleep(0.3)
-        shots, lines, rects = asyncio.run(capture())
+        captured = {ui: asyncio.run(capture(ui)) for ui in ('hinglish', 'hindi')}
     finally:
         server.terminate()
         server.wait()
         shutil.rmtree(tmp, ignore_errors=True)
-    for name, line in lines.items():
+    for lang in LANGS:
+        ui = 'hindi' if lang == 'hindi' else 'hinglish'
+        shots, lines, rects = captured[ui]
+        board = storyboard(shots, rects, lang)
+        out = OUT / f'saathi-elder-{lang}.mp4'
+        total = render(board, asyncio.run(pictures(board, lang)), out)
+        print(f'{out.name} · {total:.1f}s · {out.stat().st_size / 1e6:.1f} MB')
+    for name, line in captured['hindi'][1].items():
         print(f'{name}: {line}')
-    board = storyboard(shots, lines, rects)
-    frames = asyncio.run(pictures(board))
-    total = render(board, frames)
-    print(f'{OUT} · {total:.1f}s · {OUT.stat().st_size / 1e6:.1f} MB')
 
 
 if __name__ == '__main__':
