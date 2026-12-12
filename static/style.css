@@ -575,12 +575,9 @@ body.kp .dial .space { display: none; }
 .hero[hidden] { display: none; }
 .hero .aa { position: static; align-self: flex-end; flex: none; }
 .hero .artbox { flex: 1; min-height: 160px; }
-.hero .art { width: 100%; height: 100%; display: block; }
 .hero h1 { margin: 0; color: #fff; font-size: 2.2rem; line-height: 1.12; }
 .hero p { margin: 0; color: #F3D69B; font-weight: 700; }
 .hero .start, .hero .start:hover { flex: none; width: 100%; border: 0; border-radius: 999px; background: #F7F4EC !important; color: #245B55; font-weight: 700; font-size: 1.2rem; }
 .hero .watch, .hero .watch:hover { flex: none; width: 100%; border: 0; background: none !important; box-shadow: none !important; color: #E5ECE3; font-weight: 700; }
-.herotop { flex: none; position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; }
-.herotop .aa { position: absolute; right: 0; top: 0; }
-.herotop .brand { display: flex; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 800; color: #fff; }
-.herotop .mark { width: 42px; height: 42px; border-radius: 50%; background: #F7F4EC; display: grid; place-items: center; }
+.hero .artbox { display: grid; place-items: center; }
+.hero .bigname { margin: 0; color: #fff; font-size: 4.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
