@@ -112,7 +112,7 @@ async def warm():
     """Make every fixed sentence in advance, in Hindi and English."""
     import call_engine
     import main
-    texts = {spoken_text(v, lang) for v in call_engine.P.values() for lang in ("hindi", "english")}
+    texts = {spoken_text(v, lang) for v in [*call_engine.P.values(), *(w for ways in call_engine.MORE.values() for w in ways)] for lang in ("hindi", "english")}
     with main.db() as con:
         for text in texts:
             main.tts_register(con, text)

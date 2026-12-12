@@ -99,3 +99,32 @@ def test_a_walk_is_not_a_complaint(text):
 def test_pain_that_will_not_ease_is_urgent(text):
     st, _ = say(text)
     assert st["level"] == "urgent"
+
+
+@pytest.mark.varied
+def test_everyday_lines_are_not_always_the_same():
+    openings = {c.start("checkin", "Ramesh")[1]["en"] for _ in range(60)}
+    assert len(openings) == 1 + len(c.MORE["hello"])
+
+
+@pytest.mark.varied
+def test_a_repeated_line_changes_within_one_call():
+    st, _ = c.start("checkin", "Ramesh")
+    st, first = c.reply(st, "mmm")
+    st, _ = c.reply(st, "theek hoon")
+    st, second = c.reply(st, "kuch bhi")
+    assert first["en"] != second["en"]
+
+
+@pytest.mark.varied
+@pytest.mark.parametrize("key", ["advice", "comfort", "not_emergency", "see_doctor", "ask_doctor"])
+def test_safety_lines_never_change(key):
+    assert key not in c.MORE
+
+
+@pytest.mark.varied
+def test_calls_work_whatever_wording_is_picked():
+    for _ in range(40):
+        st, _ = say("theek hoon", "haan", "bp", "150 95", "haan", "nahi")
+        s = c.summary(dict(st, status="answered"))
+        assert st["done"] and s["med"] == "taken" and s["readings"][0]["s"] == 150

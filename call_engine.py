@@ -7,6 +7,7 @@ State is a plain dict so it can be stored as JSON between turns.
 Every Saathi line is returned three ways: `latin` (Hinglish, for the screen and family),
 `deva` (Devanagari, which Hindi voices read far more naturally) and `en` (English, for elders who chose English).
 """
+import random
 import re
 
 # Illustrative limits, not medical advice. A later step moves them into the health profile.
@@ -138,6 +139,50 @@ P = {
     'not_emergency': ('Ye emergency seva nahi hai. Zaroorat ho to 112 par call kijiye.', 'ये इमरजेंसी सेवा नहीं है। ज़रूरत हो तो 112 पर कॉल कीजिए।', "This isn't an emergency service. If you need help urgently, call 112."),
 }
 
+# Other ways of saying the everyday lines, so a daily call does not sound like a recording. Safety lines (emergency,
+# comfort, doctor, "not an emergency service") are deliberately left out: they are always said the same way.
+# Every wording must ask for the same thing, so the answer is understood exactly as before.
+MORE = {
+    'hello': [('Main Saathi hoon. Aaj tabiyat kaisi hai?', 'मैं साथी हूँ। आज तबीयत कैसी है?', "I'm Saathi. How is your health today?"),
+              ('Main aapka Saathi. Aaj kaisa lag raha hai?', 'मैं आपका साथी। आज कैसा लग रहा है?', "It's your Saathi. How are you feeling today?"),
+              ('Saathi bol raha hoon. Sab theek hai na aaj?', 'साथी बोल रहा हूँ। सब ठीक है न आज?', "Saathi here. Is everything alright today?"),
+              ('Main Saathi. Bataiye, aaj ka din kaisa hai?', 'मैं साथी। बताइए, आज का दिन कैसा है?', "This is Saathi. Tell me, how is your day?")],
+    'noted': [('Ji, samajh gaya.', 'जी, समझ गया।', "Alright, I understand."),
+              ('Achha, likh liya hai.', 'अच्छा, लिख लिया है।', "Okay, I've written it down."),
+              ('Theek hai ji.', 'ठीक है जी।', "Okay.")],
+    'noted_ok': [('Ye sunkar achha laga.', 'ये सुनकर अच्छा लगा।', "Good to hear that."),
+                 ('Bahut badhiya.', 'बहुत बढ़िया।', "That's lovely."),
+                 ('Chaliye, ye achhi baat hai.', 'चलिए, ये अच्छी बात है।', "That's good.")],
+    'family_told': [('Main ghar walon ko bata doonga.', 'मैं घर वालों को बता दूँगा।', "I'll let your family know."),
+                    ('Ye baat ghar walon tak pahunch jayegi.', 'ये बात घर वालों तक पहुँच जाएगी।', "Your family will hear about this.")],
+    'worried': [('Oh, ye theek nahi. Kya ho raha hai, thoda bataiye.', 'ओह, ये ठीक नहीं। क्या हो रहा है, थोड़ा बताइए।', "Oh, that's not good. Tell me a little about what's happening."),
+                ('Mujhe aapki fikr hui. Kya pareshani hai?', 'मुझे आपकी फ़िक्र हुई। क्या परेशानी है?', "That worries me. What is bothering you?")],
+    'since': [('Ye pareshani kab se hai?', 'ये परेशानी कब से है?', "How long have you had this trouble?"),
+              ('Kab se aisa lag raha hai?', 'कब से ऐसा लग रहा है?', "Since when have you felt like this?")],
+    'clarify': [('Zara khul kar bataiye, tabiyat kaisi hai?', 'ज़रा खुल कर बताइए, तबीयत कैसी है?', "Tell me a bit more, how is your health?"),
+                ('Aaj aap theek hain, ya koi takleef hai?', 'आज आप ठीक हैं, या कोई तकलीफ़ है?', "Are you alright today, or is something troubling you?")],
+    'med': [('Aaj ki dawai ho gayi?', 'आज की दवाई हो गई?', "Have you had today's medicine?"),
+            ('Aur dawai? Aaj le li aapne?', 'और दवाई? आज ले ली आपने?', "And your medicine? Have you taken it today?"),
+            ('Dawai samay par li aaj?', 'दवाई समय पर ली आज?', "Did you take your medicine on time today?")],
+    'which': [('BP ya sugar naapa aaj? BP, sugar, dono, ya nahi?', 'बी पी या शुगर नापा आज? बी पी, शुगर, दोनों, या नहीं?', "Did you measure BP or sugar today? BP, sugar, both, or no?"),
+              ('Aaj koi jaanch ki? BP, sugar, dono, ya nahi boliye.', 'आज कोई जाँच की? बी पी, शुगर, दोनों, या नहीं बोलिए।', "Any check today? Say BP, sugar, both, or no.")],
+    'ask_bp': [('BP ki reading kya thi? Dono number bataiye.', 'बी पी की रीडिंग क्या थी? दोनों नंबर बताइए।', "What was the BP reading? Tell me both numbers.")],
+    'ask_sugar': [('Sugar ki reading kya thi?', 'शुगर की रीडिंग क्या थी?', "What did the sugar reading say?")],
+    'more': [('Aur koi baat batani hai, ya call band karoon?', 'और कोई बात बतानी है, या कॉल बंद करूँ?', "Anything more to tell me, or shall I close the call?"),
+             ('Kuch aur dil mein hai? Nahi to main call band kar deta hoon.', 'कुछ और दिल में है? नहीं तो मैं कॉल बंद कर देता हूँ।', "Anything else on your mind? If not, I'll end the call.")],
+    'more_again': [('Aur kuch? Ya ab call rakh doon?', 'और कुछ? या अब कॉल रख दूँ?', "Anything else? Or shall I hang up now?"),
+                   ('Koi aur baat hai, ya call band karoon?', 'कोई और बात है, या कॉल बंद करूँ?', "Is there anything else, or shall I close the call?")],
+    'listening': [('Ji, boliye, main sun raha hoon.', 'जी, बोलिए, मैं सुन रहा हूँ।', "Yes, please speak, I'm listening."),
+                  ('Aaram se bataiye.', 'आराम से बताइए।', "Take your time and tell me.")],
+    'sorry': [('Maaf kijiye, main samajh nahi paaya. Ek baar aur?', 'माफ़ कीजिए, मैं समझ नहीं पाया। एक बार और?', "Sorry, I didn't catch that. Once more?"),
+              ('Zara phir se kahiye.', 'ज़रा फिर से कहिए।', "Could you say that again?")],
+    'skip': [('Chaliye, ise rehne dete hain.', 'चलिए, इसे रहने देते हैं।', "Let's leave that one."),
+             ('Koi dikkat nahi, agli baat karte hain.', 'कोई दिक्कत नहीं, अगली बात करते हैं।', "No problem, let's go to the next thing.")],
+    'bye': [('Achha, kal milte hain. Apna khayal rakhiye.', 'अच्छा, कल मिलते हैं। अपना ख़याल रखिए।', "Alright, talk tomorrow. Take care."),
+            ('Aaj ke liye itna hi. Apna dhyan rakhiye.', 'आज के लिए इतना ही। अपना ध्यान रखिए।', "That's all for today. Look after yourself."),
+            ('Theek hai, kal phir call karoonga. Dhyan rakhiye.', 'ठीक है, कल फिर कॉल करूँगा। ध्यान रखिए।', "Okay, I'll call again tomorrow. Take care.")],
+}
+
 QUESTION_FOR = {'feel': 'clarify', 'detail': 'worried', 'since': 'since', 'med': 'med', 'which': 'which', 'more': 'more',
                 'more_say': 'tell_me'}
 
@@ -235,15 +280,30 @@ def raise_level(st, level):
 class Line:
     def __init__(self):
         self.latin, self.deva, self.en, self.parts = [], [], [], []
+        self.keys = []
 
     def add(self, key):
         la, de, en = P[key]
         self.latin.append(la); self.deva.append(de); self.en.append(en); self.parts.append((la, de, en))
+        self.keys.append(key)
         return self
 
     def raw(self, la, de, en=None):
         en = en if en is not None else la
         self.latin.append(la); self.deva.append(de); self.en.append(en); self.parts.append((la, de, en))
+        self.keys.append(None)
+        return self
+
+    def vary(self, st):
+        """Swap each everyday line for its next wording: a different start in every call, and no repeat within one."""
+        for i, key in enumerate(self.keys):
+            if key not in MORE:
+                continue
+            ways = [P[key], *MORE[key]]
+            used = st.setdefault('used', {})
+            la, de, en = ways[(st.get('vary', 0) + used.get(key, 0)) % len(ways)]
+            used[key] = used.get(key, 0) + 1
+            self.latin[i], self.deva[i], self.en[i], self.parts[i] = la, de, en, (la, de, en)
         return self
 
     def out(self):
@@ -321,7 +381,8 @@ def start(kind, first_name, lang='hinglish', memory=None):
     st = dict(kind=kind, step='feel' if kind == 'checkin' else 'help', level='routine',
               feel=None, symptoms=[], med=None, queue=[], cur=None, pending=None, readings=[],
               notes=[], fails=0, silence=0, clarified=False, extra=0, help_msg=None,
-              first=first_name, transcript=[], done=False, status=None, lang=lang)
+              first=first_name, transcript=[], done=False, status=None, lang=lang,
+              vary=random.randrange(1000))
     line = Line()
     if kind == 'checkin' and memory:
         # pick up where the last call left off, instead of the same question every day
@@ -339,7 +400,7 @@ def start(kind, first_name, lang='hinglish', memory=None):
 
 
 def say(st, line, done=False, status=None):
-    out = line.out()
+    out = line.vary(st).out()
     st['transcript'].append(dict(w='s', t=out['en'] if st.get('lang') == 'english' else out['latin']))
     if done:
         st['done'], st['status'] = True, status or 'answered'
