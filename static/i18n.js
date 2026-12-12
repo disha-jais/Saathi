@@ -146,6 +146,12 @@ const T = {
   heroSub: ['Do minute ki call, aapki bhasha mein', 'दो मिनट की कॉल, आपकी भाषा में', 'A two minute call, in your language'],
   heroStart: ['Shuru karein', 'शुरू करें', 'Get started'],
   heroWatch: ['▷ Dekhiye kaise kaam karta hai', '▷ देखिए कैसे काम करता है', '▷ Watch how it works'],
+  // who is using this phone
+  whoTitle: ['Aap kaun hain?', 'आप कौन हैं?', 'Who are you?'],
+  meTitle: ['Apne liye', 'अपने लिए', 'For myself'],
+  meSub: ['Saathi mujhe roz call karega', 'साथी मुझे रोज़ कॉल करेगा', 'Saathi will call me every day'],
+  kinTitle: ['Parivaar ke liye', 'परिवार के लिए', 'For my family'],
+  kinSub: ['Apnon ka roz haal jaaniye', 'अपनों का रोज़ हाल जानिए', 'See how your loved one is each day'],
   // health patterns over months
   patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
   patAsk: ['{name} chahte hain ki Saathi aapki baaton mein baar-baar hone wali cheezein dekhe. Theek hai?', '{name} चाहते हैं कि साथी आपकी बातों में बार-बार होने वाली चीज़ें देखे। ठीक है?', '{name} would like Saathi to look for things that keep coming back in your check-ins. Is that okay?'],

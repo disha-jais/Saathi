@@ -582,3 +582,20 @@ body.kp .dial .space { display: none; }
 .hero .artbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
 .hero .herologo { width: 72px; height: 72px; border-radius: 50%; background: #F7F4EC; display: grid; place-items: center; }
 .hero .bigname { margin: 0; color: #fff; font-size: 4.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+
+/* ---- who is using this phone: two big halves ---- */
+.who { display: flex; flex-direction: column; min-height: calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.who h1 { margin: 6px 0 14px; font-size: 2.1rem; }
+.who .halves { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.who .half { flex: 1; position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; width: 100%; min-height: 190px; margin: 0; padding: 20px; border: 0; border-radius: 28px; text-align: left; }
+.who .half.me, .who .half.me:hover { background: #fff !important; color: var(--ink); }
+.who .half.kin, .who .half.kin:hover { background: #245B55 !important; color: #fff; }
+.who .half .pic { position: absolute; top: 18px; left: 20px; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: #245B55; }
+.who .half.kin .pic { background: #DDAA83; color: #2A2F2D; }
+.who .half b { font-size: 1.7rem; line-height: 1.15; }
+.who .half small { font-size: 1rem; opacity: .85; padding-right: 56px; }
+.who .half .arrow { position: absolute; right: 18px; bottom: 18px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #245B55; color: #fff; font-size: 1.4rem; }
+.who .half.kin .arrow { background: #F7F4EC; color: #245B55; }
+.who .half:active { transform: scale(.98); }
+.who .legal { margin: 14px 0 4px; text-align: center; }
+.who .note { text-align: center; }

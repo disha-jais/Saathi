@@ -56,7 +56,7 @@
 
 <!-- ===== Welcome ===== -->
 <template id="t-welcome">
-  <section class="screen center">
+  <section class="screen who">
     <div class="hero" id="hero">
       <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
       <div class="artbox"><span class="herologo" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40"><g stroke="#245B55" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span><p class="bigname">Saathi</p></div>
@@ -65,37 +65,11 @@
       <button type="button" class="start" id="getStarted" data-t="heroStart"></button>
       <button type="button" class="watch" id="heroWatch" data-t="heroWatch"></button>
     </div>
-    <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56"><g stroke="#245B55" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div>
-    <button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button>
-    <h1>Saathi</h1>
-    <p class="about" data-t="wAbout"></p>
-    <p class="lead" data-t="wWho"></p>
-    <div class="stack">
-      <!-- the whole card is one button: tapping anywhere on it continues -->
-      <button class="big rolecard" data-role="elder"><span data-t="wElder"></span><small data-t="wElderSub"></small><span class="go" aria-hidden="true">→</span></button>
-      <button class="big rolecard" data-role="family"><span data-t="wFamily"></span><small data-t="wFamilySub"></small><span class="go" aria-hidden="true">→</span></button>
-    </div>
-    <!-- how Saathi works, in three steps: the daily call is only half of it, the family follow-up is the rest -->
-    <section class="how" aria-labelledby="howTitle">
-      <div class="howhead">
-        <h2 id="howTitle" data-t="hTitle"></h2>
-        <button type="button" class="playhow" id="guideHow" data-t-label="gGuide">▶</button>
-      </div>
-      <ol>
-        <li><span class="num" aria-hidden="true">01</span><div><h3 data-t="h1t"></h3><p data-t="h1b"></p></div></li>
-        <li><span class="num" aria-hidden="true">02</span><div><h3 data-t="h2t"></h3><p data-t="h2b"></p></div></li>
-        <li><span class="num" aria-hidden="true">03</span><div><h3 data-t="h3t"></h3><p data-t="h3b"></p></div></li>
-      </ol>
-    </section>
-    <!-- two short guided walkthroughs, with no account needed: they run on a sample family -->
-    <section class="seehow" aria-labelledby="seeTitle">
-      <h2 id="seeTitle" data-t="seeTitle"></h2>
-      <button class="wide" id="seeElder" data-t="seeElder"></button>
-      <button class="wide" id="seeFamily" data-t="seeFamily"></button>
-    </section>
-    <div class="trust">
-      <p class="trust-title" data-t="pTitle"></p>
-      <p data-t="pBody"></p>
+    <div class="topbar"><span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</span><button class="aa" data-settings aria-label="Language and text size / भाषा और अक्षर">Aa</button></div>
+    <h1 data-t="whoTitle"></h1>
+    <div class="halves">
+      <button class="half me" data-role="elder"><span class="pic"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span><b data-t="meTitle"></b><small data-t="meSub"></small><span class="arrow" aria-hidden="true">→</span></button>
+      <button class="half kin" data-role="family"><span class="pic"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21c0-4 3-7 7-7s7 3 7 7 M17 4a4 4 0 0 1 0 7 M18 14c2.5 1 4 3.5 4 7"/></svg></span><b data-t="kinTitle"></b><small data-t="kinSub"></small><span class="arrow" aria-hidden="true">→</span></button>
     </div>
     <p class="legal"><a href="/static/privacy.html" data-t="lPrivacy"></a> · <a href="/static/terms.html" data-t="lTerms"></a></p>
     <p class="note" data-t="note112"></p>
