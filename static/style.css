@@ -1,6 +1,6 @@
 :root {
   --ink: #343B38; --text: #343B38; --muted: #5F6763; --bg: #F7F4EC; --card: #FFFFFF; --line: #E7E2D5;
-  --brand: #245B55; --teal: #245B55; --sage: #A8BDA5; --terra: #DDAA83; --alert: #F3D69B; --amber: #85552F; --red: #B63A28; --soft: #E5ECE3;
+  --brand: #245B55; --teal: #245B55; --sage: #A8BDA5; --terra: #A8BDA5; --alert: #FFFFFF; --amber: #245B55; --red: #B63A28; --soft: #E5ECE3;
   font-size: 18px;
 }
 * { box-sizing: border-box; }
@@ -58,7 +58,7 @@ input[aria-invalid=true] { border-color: var(--red); }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 18px 20px; margin: 0 0 16px; }
 .card p { margin: 0; }
-.card.off { border-color: var(--amber); background: #FBEBD3; }
+.card.off { border-color: var(--amber); background: #FFFFFF; }
 .hello { font-size: 2.1rem; white-space: pre-line; display: flex; gap: .3em; }   /* 🙏 then Namaste, with the name lined up under it */
 .code-card .code { font-family: ui-monospace, Menlo, monospace; font-size: 2.4rem; font-weight: 700; letter-spacing: .18em; color: var(--ink); text-align: center; margin: 14px 0 6px; }
 .codein { font-family: ui-monospace, Menlo, monospace; letter-spacing: .2em; text-transform: uppercase; font-size: 1.5rem !important; }
@@ -178,7 +178,7 @@ input[aria-invalid=true] { border-color: var(--red); }
 .remform button { flex: 0 0 auto; }
 .snooze { display: grid; gap: 2px; font-weight: 700; font-size: 1.15rem; padding: 18px; border-radius: 20px; background: var(--card); }
 .snooze small, .answer small { font-weight: 400; font-size: .9rem; }
-.card.trend { border-color: var(--amber); background: #FBEBD3; }
+.card.trend { border-color: var(--amber); background: #FFFFFF; }
 .card.trend h2 { color: #7A4309; }
 .card.trend p { margin: 0 0 6px; }
 
@@ -460,9 +460,9 @@ body:has(.tabs) .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
 /* ---- sage for second buttons, terracotta for highlights, soft amber for things that need attention ---- */
 .ghost, .okbtn, .callbtn.ghost, .actions button:not(:first-child):not(.link) { background: var(--sage); border-color: var(--sage); color: var(--ink); }
 .okbtn small { opacity: 1; }
-.today-card { border-color: var(--terra); background: #FAEFE5; }
+.today-card { border-color: var(--terra); background: #EEF3EC; }
 .guide .dots i.on { background: var(--terra); }
-.card.off, .card.trend, .card.help, .sosbtn:not(.s112) { background: var(--alert); border-color: var(--terra); color: var(--ink); }
+.card.off, .card.trend, .card.help, .sosbtn:not(.s112) { background: var(--alert); border: 2px solid var(--brand); color: var(--ink); }
 .card.trend h2, .card.help h2 { color: var(--ink); }
 .card.help .meta, .card.off .meta { color: var(--ink); }
 .badge.warn, .weekrows li.warn { background: var(--alert); color: var(--ink); }
@@ -576,7 +576,7 @@ body.kp .dial .space { display: none; }
 .hero .aa { position: static; align-self: flex-end; flex: none; }
 .hero .artbox { flex: 1; min-height: 160px; }
 .hero h1 { margin: 0; color: #fff; font-size: 2.2rem; line-height: 1.12; }
-.hero p { margin: 0; color: #F3D69B; font-weight: 700; }
+.hero p { margin: 0; color: #D5E2D2; font-weight: 700; }
 .hero .start, .hero .start:hover { flex: none; width: 100%; border: 0; border-radius: 999px; background: #F7F4EC !important; color: #245B55; font-weight: 700; font-size: 1.2rem; }
 .hero .watch, .hero .watch:hover { flex: none; width: 100%; border: 0; background: none !important; box-shadow: none !important; color: #E5ECE3; font-weight: 700; }
 .hero .artbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
@@ -591,7 +591,7 @@ body.kp .dial .space { display: none; }
 .who .half.me, .who .half.me:hover { background: #fff !important; color: var(--ink); border-color: #e7e2d8; }
 .who .half.kin, .who .half.kin:hover { background: #245B55 !important; color: #fff; }
 .who .half .pic { flex: none; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: #245B55; }
-.who .half.kin .pic { background: #DDAA83; color: #2A2F2D; }
+.who .half.kin .pic { background: #A8BDA5; color: #2A2F2D; }
 .who .half .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .who .half b { font-size: 1.3rem; line-height: 1.2; }
 .who .half small { font-size: .95rem; line-height: 1.35; opacity: .85; }
@@ -644,3 +644,38 @@ body.kp .dial .space { display: none; }
 .vidgear { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgba(255,255,255,.92) !important; color: #245B55; font-size: 1.3rem; }
 .vidmenu.langpick { position: absolute; top: 60px; right: 10px; left: 10px; grid-template-columns: 1fr; margin: 0; padding: 8px; background: #fff; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 .codeaa { position: static !important; display: block; margin-left: auto; }
+
+/* ---- opening: everything centred, soft rings behind the logo ---- */
+.hero { text-align: center; }
+.hero h1 { font-size: 1.5rem; line-height: 1.3; font-weight: 600; }
+.hero .artbox { gap: 22px; }
+.hero .ring1 { width: 190px; height: 190px; border-radius: 50%; background: #2E6A63; display: grid; place-items: center; }
+.hero .ring2 { width: 138px; height: 138px; border-radius: 50%; background: #3C766E; display: grid; place-items: center; }
+.hero .herologo { width: 92px; height: 92px; }
+.hero .herologo svg { width: 52px; height: 52px; }
+/* ---- who is this phone for: half the screen each ---- */
+.screen.who { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: #F7F4EC; }
+.who .topbar { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 14px; z-index: 2; margin: 0; }
+.who .topbar .brand, .who h1[data-t=whoTitle] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.who .halves { flex: 1; display: flex; flex-direction: column; gap: 0; }
+.who .half { flex: 1; flex-direction: column; justify-content: center; gap: 14px; min-height: 230px; border: 0 !important; border-radius: 0; text-align: center; padding: 24px; }
+.who .half.me, .who .half.me:hover { padding-top: calc(24px + env(safe-area-inset-top)); }
+.who .half.kin .pic { background: #E5ECE3; color: #245B55; }
+.who .half .pic { width: 96px; height: 96px; }
+.who .half .pic svg { width: 48px; height: 48px; }
+.who .half .txt { flex: none; align-items: center; gap: 6px; }
+.who .half b { font-size: 1.7rem; }
+.who .half small { font-size: 1rem; }
+.who .half .arrow { display: none; }
+.who .legal { margin: 8px 0 0; font-size: .8rem; }
+.who .note { margin: 2px 16px calc(8px + env(safe-area-inset-bottom)); font-size: .75rem; }
+/* ---- the video step: one large card ---- */
+.onboard.vidstep { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom)); }
+.vidstep #obStep, .vidstep #obTitle, .vidstep #obText, .vidstep #obBack { display: none; }
+.vidstep > [data-ob=video] { flex: 1; min-height: 0; width: 100%; order: 1; }
+.vidstep #obSkip { order: 0; align-self: flex-end; margin: 0; padding: 4px 0; }
+.vidstep .row { order: 2; width: 100%; margin: 0; }
+.vidstep .vidwrap { width: 100%; height: 100%; margin: 0; }
+.onboard.vidstep .vidwrap video { width: 100%; height: 100%; max-width: none; aspect-ratio: auto; object-fit: contain; border-radius: 24px; background: #245B55; }
+.onboard.vidstep .vidwrap video.playing { background: #f7f3ea; }
+.vidgear { width: auto !important; border-radius: 999px !important; padding: 0 14px !important; font-size: .95rem !important; font-weight: 700; }

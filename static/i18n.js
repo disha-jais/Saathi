@@ -161,10 +161,10 @@ const T = {
   accNo: ['Abhi nahi', 'अभी नहीं', 'Not now'],
   // who is using this phone
   whoTitle: ['Yeh phone kiska hai?', 'यह फ़ोन किसका है?', 'Who is using this phone?'],
-  meTitle: ['Main maa ya papa hoon', 'मैं माँ या पापा हूँ', 'I am the parent'],
-  meSub: ['Bete ya beti ka diya code likhiye', 'बेटे या बेटी का दिया कोड लिखिए', 'I have a code from my child'],
-  kinTitle: ['Main beta ya beti hoon', 'मैं बेटा या बेटी हूँ', 'I am their son or daughter'],
-  kinSub: ['Maa-papa ke liye Saathi lagaiye', 'माँ-पापा के लिए साथी लगाइए', 'Set up Saathi for Mum or Dad'],
+  meTitle: ['Maa ya papa', 'माँ या पापा', 'Parent'],
+  meSub: ['Code hai to yahan dabaiye', 'कोड है तो यहाँ दबाइए', 'Tap if you have a code'],
+  kinTitle: ['Beta ya beti', 'बेटा या बेटी', 'Son or daughter'],
+  kinSub: ['Saathi lagane ke liye dabaiye', 'साथी लगाने के लिए दबाइए', 'Tap to set up'],
   // health patterns over months
   patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
   patAsk: ['{name} chahte hain ki Saathi aapki baaton mein baar-baar hone wali cheezein dekhe. Theek hai?', '{name} चाहते हैं कि साथी आपकी बातों में बार-बार होने वाली चीज़ें देखे। ठीक है?', '{name} would like Saathi to look for things that keep coming back in your check-ins. Is that okay?'],

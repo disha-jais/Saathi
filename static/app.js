@@ -824,12 +824,13 @@ function onboard(role, e, done) {
   const openLangs = on => { langs.hidden = !on; gear.setAttribute('aria-expanded', String(on)); };
   const load = () => {
     const l = ['hinglish', 'hindi', 'en'][tl()];
-    video.controls = false; play.hidden = false; openLangs(false);
-    video.poster = `/static/video/poster-${l}.jpg`;
+    video.controls = false; play.hidden = false; openLangs(false); video.classList.remove('playing');
+    gear.textContent = ['Hinglish', 'हिन्दी', 'English'][tl()] + ' ▾';
+    video.poster = `/static/video/poster-${l}.jpg?v=2`;
     video.src = `/static/video/saathi-${role}-${l}.mp4?v=${role === 'elder' ? 5 : 4}`;
   };
   play.onclick = () => { openLangs(false); video.play().catch(() => {}); };
-  video.onplay = () => { video.controls = true; play.hidden = true; };
+  video.onplay = () => { video.controls = true; play.hidden = true; video.classList.add('playing'); };
   gear.onclick = () => { video.pause(); openLangs(langs.hidden); };
   let i = 0;
   const draw = () => {
@@ -840,6 +841,7 @@ function onboard(role, e, done) {
     $('#obTitle').textContent = t(`ob_${step}`);
     $('#obText').textContent = t(`ob_${step}_sub`);
     $('#obBack').hidden = !i;
+    app.querySelector('.onboard').classList.toggle('vidstep', step === 'video');
     if (step !== 'video') video.pause();
     applySize(); paintVoice(); scrollToY(0);
   };
