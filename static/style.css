@@ -802,5 +802,3 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
   .who .watchhow { margin-top: 8px; min-height: 42px; padding: 6px 18px; }
   .screen.who .foot p:first-child { padding: 6px 0; }
 }
-/* very small screens or very large text: let it scroll, so nothing is ever cut off */
-html:has(body[data-screen="t-welcome"] .screen.who) { overflow-y: auto; }
