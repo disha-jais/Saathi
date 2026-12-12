@@ -155,8 +155,22 @@ function welcome() {
       startTour(role);   // the arrow, the subtitles and the voice (tour.js)
     } catch (ex) { toast(ex.message); }
   };
-  $('#seeElder').onclick = walk('elder');
+  $('#seeElder').onclick = () => playVideo('/static/video/saathi-elder.mp4');   // the elder's video (video/make_elder_video.py)
   $('#seeFamily').onclick = walk('family');
+}
+
+// A walkthrough video over the whole screen. On an upright phone it is turned sideways, so the 16:9 picture and its
+// subtitles are as large as possible.
+function playVideo(src) {
+  const box = document.createElement('div'); box.id = 'videoBox';
+  box.innerHTML = `<div class="vidturn"><video src="${src}" playsinline controls preload="auto"></video>
+    <div class="vidbtns"><button type="button" data-again>${T.tourReplay[tl()]}</button><button type="button" data-close>${T.tourClose[tl()]}</button></div></div>`;
+  document.body.appendChild(box);
+  const v = box.querySelector('video');
+  stopSpeaking();
+  v.play().catch(() => {});   // if the browser says no, the play button on the video is there
+  box.querySelector('[data-again]').onclick = () => { v.currentTime = 0; v.play().catch(() => {}); };
+  box.querySelector('[data-close]').onclick = () => { v.pause(); box.remove(); };
 }
 
 // ---------- elder setup ----------

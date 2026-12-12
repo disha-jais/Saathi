@@ -436,3 +436,13 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 .howhead { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; }
 .how .howhead h2 { margin: 0; }
 .playhow { flex: none; width: 48px; height: 48px; min-height: 0; padding: 0 0 0 3px; border-radius: 50%; border: 0; background: var(--teal); color: #fff; font-size: 1.1rem; display: grid; place-items: center; }
+
+/* ---- walkthrough video (playVideo in app.js) ---- */
+#videoBox { position: fixed; inset: 0; z-index: 80; background: #0c1614; }
+#videoBox .vidturn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
+#videoBox video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#videoBox .vidbtns { display: flex; gap: 10px; }
+#videoBox button { min-height: 0; padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55); background: transparent; color: #fff; font-size: 1rem; white-space: nowrap; }
+@media (orientation: portrait) and (max-width: 600px) {
+  #videoBox .vidturn { inset: auto; left: 50%; top: 50%; width: 100vh; width: 100dvh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); padding: 8px 48px; }
+}
