@@ -614,3 +614,10 @@ body.kp .dial .space { display: none; }
 .contactform > * { grid-column: auto !important; min-width: 0; }
 .weekrows li { flex-wrap: wrap; }
 .hero .bigname { font-size: min(4.6rem, 22vw); }
+
+/* ---- family setup and the elder's code ---- */
+#pendingCard[hidden] { display: none; }
+.gone { display: none !important; }
+#codeForm .codein { text-align: center; font-size: 2rem; letter-spacing: .3em; }
+#pendingCode, #elderCode { text-align: center; }
+#pendingCode, #elderCode { font-size: 2rem; font-weight: 800; letter-spacing: .12em; margin: 8px 0; }

@@ -146,6 +146,17 @@ const T = {
   heroSub: ['Do minute ki call, aapki bhasha mein', 'दो मिनट की कॉल, आपकी भाषा में', 'A two minute call, in your language'],
   heroStart: ['Shuru karein', 'शुरू करें', 'Get started'],
   heroWatch: ['▷ Dekhiye kaise kaam karta hai', '▷ देखिए कैसे काम करता है', '▷ Watch how it works'],
+  // the elder signs in with the family's code, then agrees
+  codeTitle: ['Code likhiye', 'कोड लिखिए', 'Enter your code'],
+  codeText: ['Aapke parivaar ne jo 6 number diye hain, woh yahan likhiye', 'आपके परिवार ने जो 6 नंबर दिए हैं, वह यहाँ लिखिए', 'Type the 6 numbers your family gave you'],
+  codeGo: ['Andar aayein', 'अंदर आएँ', 'Sign in'],
+  codeShort: ['Code mein 6 number hote hain', 'कोड में 6 नंबर होते हैं', 'The code has 6 numbers'],
+  codeWrong: ['Code sahi nahi hai. Parivaar se naya code maangiye.', 'कोड सही नहीं है। परिवार से नया कोड माँगिए।', "That code didn't match. Ask your family for a new one."],
+  accTitle: ['{name} ne aapke liye Saathi lagaya hai', '{name} ने आपके लिए साथी लगाया है', '{name} set up Saathi for you'],
+  accText: ['{first} ji, Saathi {time} baje call karega. Shuru karne se pehle apni pasand chuniye.', '{first} जी, साथी {time} बजे कॉल करेगा। शुरू करने से पहले अपनी पसंद चुनिए।', '{first} ji, Saathi will call at {time}. Choose what you are happy with before it starts.'],
+  accHint: ['Aap inhe baad mein kabhi bhi band kar sakte hain.', 'आप इन्हें बाद में कभी भी बंद कर सकते हैं।', 'You can turn any of these off later.'],
+  accYes: ['Haan, shuru karein', 'हाँ, शुरू करें', 'Yes, start'],
+  accNo: ['Abhi nahi', 'अभी नहीं', 'Not now'],
   // who is using this phone
   whoTitle: ['Aap kaun hain?', 'आप कौन हैं?', 'Who are you?'],
   meTitle: ['Apne liye', 'अपने लिए', 'For myself'],
@@ -155,7 +166,7 @@ const T = {
   // health patterns over months
   patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
   patAsk: ['{name} chahte hain ki Saathi aapki baaton mein baar-baar hone wali cheezein dekhe. Theek hai?', '{name} चाहते हैं कि साथी आपकी बातों में बार-बार होने वाली चीज़ें देखे। ठीक है?', '{name} would like Saathi to look for things that keep coming back in your check-ins. Is that okay?'],
-  patAskHint: ['Jaise baar-baar sar dard. Yeh ilaaj ya jaanch nahi hai. Google ki AI ko sirf banaye hue namoone dikhaye jaate hain, aapki asli baatein nahi.', 'जैसे बार-बार सर दर्द। यह इलाज या जाँच नहीं है। गूगल की AI को सिर्फ़ बनाए हुए नमूने दिखाए जाते हैं, आपकी असली बातें नहीं।', "For example a headache that keeps returning. This is not a diagnosis. Google's AI is only shown made-up samples, never your real words."],
+  patAskHint: ['Jaise baar-baar sar dard. Yeh ilaaj ya jaanch nahi hai. Bahar ki AI ko sirf banaye hue namoone dikhaye jaate hain, aapki asli baatein nahi.', 'जैसे बार-बार सर दर्द। यह इलाज या जाँच नहीं है। बाहर की AI को सिर्फ़ बनाए हुए नमूने दिखाए जाते हैं, आपकी असली बातें नहीं।', "For example a headache that keeps returning. This is not a diagnosis. An outside AI is only shown made-up samples, never your real words."],
   patYes: ['Haan, theek hai', 'हाँ, ठीक है', 'Yes, okay'],
   patNo: ['Nahi', 'नहीं', 'No'],
   patOnHint: ['Saathi mahino ki baaton mein baar-baar hone wali cheezein parivaar ko batata hai.', 'साथी महीनों की बातों में बार-बार होने वाली चीज़ें परिवार को बताता है।', 'Saathi tells your family about things that keep coming back over months.'],

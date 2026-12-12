@@ -701,3 +701,53 @@ def test_family_logout_ends_the_link_elder_logout_does_not(pair):
     assert c.post("/api/logout", headers=F).status_code == 200
     assert c.get("/api/me", headers=F).status_code == 401
     assert c.get("/api/me", headers=E).json()["elder"]["family"] == []
+
+
+def family_sets_up():
+    r = c.post("/api/family/setup", json=dict(your_name="priya", name="ramesh sharma", family_label="Papa", phone="9876543210",
+                                              call_time="09:00", language="hinglish")).json()
+    return {"Authorization": "Bearer " + r["token"]}, r["elder"]["elder_code"]
+
+
+def test_family_sets_up_and_elder_signs_in_with_the_code():
+    main.BAD_CODES.clear()
+    F, code = family_sets_up()
+    me = c.get("/api/me", headers=F).json()["elder"]
+    assert me["name"] == "Ramesh Sharma" and me["accepted"] is False and not any(me["consent"].values())
+    r = c.post("/api/elder-login", json=dict(code=code)).json()
+    E = {"Authorization": "Bearer " + r["token"]}
+    assert "elder_code" not in r["elder"]
+    assert c.post("/api/elder-login", json=dict(code=code)).status_code == 404   # works once
+    assert c.post("/api/elders/me/accept", json=dict(consent_calls=True, consent_share=True, consent_record=False), headers=F).status_code == 403
+    c.post("/api/elders/me/accept", json=dict(consent_calls=True, consent_share=True, consent_record=False), headers=E)
+    me = c.get("/api/me", headers=F).json()["elder"]
+    assert me["accepted"] and me["consent"] == dict(calls=True, share=True, record=False)
+    new = c.post("/api/family/elder-code", headers=F).json()["code"]
+    c.post("/api/elder-login", json=dict(code=new))
+    assert c.get("/api/me", headers=E).status_code == 401   # the old phone is signed out
+
+
+def test_family_edits_details_not_consent_and_can_remove_before_yes():
+    main.BAD_CODES.clear()
+    F, _ = family_sets_up()
+    c.patch("/api/family/elder", json=dict(call_time="10:30", consent_share=True), headers=F)
+    me = c.get("/api/me", headers=F).json()["elder"]
+    assert me["call_time"] == "10:30" and me["consent"]["share"] is False
+    assert c.post("/api/data/delete", json=dict(what="account"), headers=F).json() == dict(deleted="account")
+
+
+def test_wrong_codes_are_limited():
+    main.BAD_CODES.clear()
+    for _ in range(10):
+        assert c.post("/api/elder-login", json=dict(code="abc")).status_code == 404
+    assert c.post("/api/elder-login", json=dict(code="abc")).status_code == 429
+    main.BAD_CODES.clear()
+
+
+def test_ai_answer_is_found_in_whatever_wraps_it():
+    import patterns
+    one = [{"title": "t", "detail": "d"}]
+    wrapped = 'Sure!\n```json\n{"concerns": [{"title": "t", "detail": "d"}]}\n```'
+    assert patterns.concerns_in({"concerns": one}) == one
+    assert patterns.concerns_in({"data": {"text": wrapped}}) == one
+    assert patterns.concerns_in({"response": "hello"}) is None

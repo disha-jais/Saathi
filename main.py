@@ -228,6 +228,9 @@ MIGRATIONS = [
     ("elders", "ai_family", "INTEGER NOT NULL DEFAULT 0"),   # health patterns: both sides must say yes
     ("elders", "ai_elder", "INTEGER NOT NULL DEFAULT 0"),
     ("calls", "sample", "INTEGER NOT NULL DEFAULT 0"),       # made-up history: the only calls the AI may see
+    ("elders", "accepted", "INTEGER NOT NULL DEFAULT 1"),   # 0 until the elder signs in and says yes
+    ("elders", "elder_code", "TEXT"),                       # one-time code the family gives the elder
+    ("elders", "elder_code_until", "TEXT"),
     ("tts_parts", "voice", "TEXT"),   # a voice other than Saathi's own (the male guide voice); NULL = Saathi
 ]
 
@@ -287,9 +290,12 @@ def elder_out(row, con, for_family=False):
         family=family, demo=bool(row["demo"]), contacts=contacts_out(con, row["id"]),
         patterns=dict(family=bool(row["ai_family"]), elder=bool(row["ai_elder"])),
         delete_request=json.loads(row["delete_request"]) if row["delete_request"] else None,
+        accepted=bool(row["accepted"]),
     )
     if not for_family:
         out["link_code"] = row["link_code"]
+    elif row["elder_code"] and row["elder_code_until"] > now():
+        out["elder_code"] = row["elder_code"]
     return out
 
 
@@ -1009,6 +1015,8 @@ def tick_calls(con, e, at):
 def tick_doses(con, e, at):
     """Medicine reminders: remind at the time, again after a snooze, and mark missed if never confirmed."""
     events = []
+    if not e["accepted"]:
+        return events
     day = at.astimezone(history.IST).date()
     for r in con.execute("SELECT * FROM reminders WHERE elder_id = ? AND active = 1", (e["id"],)).fetchall():
         due = at_time(day, r["time"])
@@ -1513,6 +1521,115 @@ async def logout(me=Depends(whoami)):
     return dict(ok=True)
 
 
+# ---------- the family sets Saathi up; the elder signs in with a code ----------
+CODE_DAYS = 7
+BAD_CODES: list[float] = []   # when wrong codes were typed: a 6-digit code must not be guessable
+
+
+class FamilySetupIn(ElderIn):
+    your_name: str = Field(min_length=1, max_length=40)
+
+
+class ElderCodeIn(BaseModel):
+    code: str
+
+
+class AcceptIn(BaseModel):
+    consent_calls: bool
+    consent_share: bool
+    consent_record: bool
+
+
+def new_elder_code(con, elder_id):
+    while True:
+        code = "".join(secrets.choice("0123456789") for _ in range(6))
+        if not con.execute("SELECT 1 FROM elders WHERE elder_code = ? AND elder_code_until > ?", (code, now())).fetchone():
+            break
+    until = (datetime.now(timezone.utc) + timedelta(days=CODE_DAYS)).isoformat(timespec="seconds")
+    con.execute("UPDATE elders SET elder_code = ?, elder_code_until = ? WHERE id = ?", (code, until, elder_id))
+    return code
+
+
+@app.post("/api/family/setup")
+def family_setup(body: FamilySetupIn):
+    """Nothing is switched on here: no calls, sharing or recording until the elder agrees on their own screen."""
+    mine = cap_name(body.your_name)
+    if not mine:
+        raise HTTPException(422, "Please type your name")
+    with db() as con:
+        cur = con.execute(
+            """INSERT INTO elders (token, name, family_label, phone, call_time, call_days, language,
+               consent_calls, consent_share, consent_record, accepted, link_code, created_at)
+               VALUES (?,?,?,?,?,?,?,0,0,0,0,?,?)""",
+            (secrets.token_urlsafe(24), body.name, body.family_label, body.phone, body.call_time, body.call_days,
+             body.language, new_code(con), now()))
+        new_elder_code(con, cur.lastrowid)
+        token = secrets.token_urlsafe(24)
+        con.execute("INSERT INTO family (token, elder_id, name, created_at) VALUES (?,?,?,?)", (token, cur.lastrowid, mine, now()))
+        row = con.execute("SELECT * FROM elders WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return dict(token=token, role="family", elder=elder_out(row, con, for_family=True))
+
+
+@app.post("/api/family/elder-code")
+def renew_elder_code(me=Depends(whoami)):
+    if me["role"] != "family":
+        raise HTTPException(403, "Only the family can make a sign-in code")
+    with db() as con:
+        return dict(code=new_elder_code(con, me["elder_id"]))
+
+
+@app.patch("/api/family/elder")
+async def family_edit(body: ElderPatch, me=Depends(whoami)):
+    """The family keeps the details right. The consent switches stay the elder's own."""
+    if me["role"] != "family":
+        raise HTTPException(403, "Only the family can do this")
+    changes = {k: v for k, v in body.model_dump(exclude_none=True).items() if not k.startswith("consent_")}
+    if not changes:
+        raise HTTPException(400, "Nothing to change")
+    with db() as con:
+        row = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        merged = {k: row[k] for k in ElderIn.model_fields} | changes
+        try:
+            valid = ElderIn(**merged)
+        except ValidationError as err:
+            raise HTTPException(422, err.errors()[0]["msg"].removeprefix("Value error, "))
+        sets = {k: v for k, v in valid.model_dump().items() if k in changes}
+        con.execute(f"UPDATE elders SET {', '.join(f'{k} = ?' for k in sets)} WHERE id = ?", (*sets.values(), me["elder_id"]))
+    await hub.send(me["elder_id"], dict(type="elder_updated"))
+    return dict(ok=True)
+
+
+@app.post("/api/elder-login")
+async def elder_login(body: ElderCodeIn):
+    code = re.sub(r"\D", "", body.code)
+    t = datetime.now(timezone.utc).timestamp()
+    BAD_CODES[:] = [x for x in BAD_CODES if t - x < 600]
+    if len(BAD_CODES) >= 10:
+        raise HTTPException(429, "Too many wrong codes. Please wait 10 minutes.")
+    with db() as con:
+        e = con.execute("SELECT * FROM elders WHERE elder_code = ? AND elder_code_until > ?", (code, now())).fetchone()
+        if not e:
+            BAD_CODES.append(t)
+            raise HTTPException(404, "That code didn't match. Ask your family for a new one.")
+        # a new sign-in ends the previous one, and the code works once
+        token = secrets.token_urlsafe(24)
+        con.execute("UPDATE elders SET token = ?, elder_code = NULL, elder_code_until = NULL WHERE id = ?", (token, e["id"]))
+        con.execute("DELETE FROM push_subs WHERE elder_id = ? AND role = 'elder'", (e["id"],))
+        row = con.execute("SELECT * FROM elders WHERE id = ?", (e["id"],)).fetchone()
+        return dict(token=token, role="elder", elder=elder_out(row, con))
+
+
+@app.post("/api/elders/me/accept")
+async def accept_setup(body: AcceptIn, me=Depends(whoami)):
+    if me["role"] != "elder":
+        raise HTTPException(403, "Only the elder can agree to this")
+    with db() as con:
+        con.execute("UPDATE elders SET accepted = 1, consent_calls = ?, consent_share = ?, consent_record = ? WHERE id = ?",
+                    (int(body.consent_calls), int(body.consent_share), int(body.consent_record), me["elder_id"]))
+    await hub.send(me["elder_id"], dict(type="elder_updated"))
+    return dict(ok=True)
+
+
 # ---------- deleting data ----------
 # The elder can delete at once. A family member can only ask; nothing is deleted until the elder says yes.
 class DeleteIn(BaseModel):
@@ -1548,12 +1665,13 @@ async def tell_deleted(elder_id, what):
 async def delete_data(body: DeleteIn, me=Depends(whoami)):
     with db() as con:
         e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
-        if me["role"] == "elder":
+        at_once = me["role"] == "elder" or not e["accepted"]   # nothing of theirs is there before they agree
+        if at_once:
             erase(con, e, body.what)
         else:
             ask = dict(what=body.what, by=me["name"], at=now())
             con.execute("UPDATE elders SET delete_request = ? WHERE id = ?", (json.dumps(ask, ensure_ascii=False), e["id"]))
-    if me["role"] == "elder":
+    if at_once:
         await tell_deleted(me["elder_id"], body.what)
         return dict(deleted=body.what)
     await hub.send(me["elder_id"], dict(type="delete_request", by=me["name"]))

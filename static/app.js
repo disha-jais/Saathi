@@ -217,6 +217,29 @@ function familyData(e) {
   $('#delAccount').onclick = () => request('account', `Ask ${L} to remove their account and everything in it? This cannot be undone once they agree.`);
 }
 
+// Until the elder signs in and says yes: show the code to give them, and leave the empty dashboard out.
+function familyPending(e) {
+  const L = e.family_label, show6 = c => c.replace(/(...)(...)/, '$1 $2');
+  const newCode = async () => {
+    try { return (await api('/api/family/elder-code', { method: 'POST' })).code; } catch (ex) { toast(ex.message); }
+  };
+  $('#editElder').onclick = () => { closeLive(); familySetup(e); };
+  $('#elderCodeBtn').onclick = async () => {
+    if (e.accepted && !confirm(`Make a new code? Using it signs ${L} in on that phone and signs out the old one.`)) return;
+    const c = await newCode(); if (!c) return;
+    $('#elderCode').hidden = false; $('#elderCode').textContent = show6(c);
+  };
+  const card = $('#pendingCard');
+  card.hidden = e.accepted;
+  if (e.accepted) return;
+  $('#pendingTitle').textContent = `One step left: ${L} signs in`;
+  $('#pendingText').textContent = `On ${L}'s phone, open Saathi, choose "For myself" and type this code. It works once, for 7 days.`;
+  $('#pendingCode').textContent = e.elder_code ? show6(e.elder_code) : 'Code used or expired';
+  $('#pendingNew').onclick = async () => { if (await newCode()) familyRefresh(); };
+  $('#elderCodeBtn').hidden = true;
+  ['#famTiles', '#weekCard', '#today'].forEach(s => $(s).classList.add('gone'));
+}
+
 // ---------- health patterns over months: the family asks, the elder agrees ----------
 async function setPatterns(on) {
   try { await api('/api/patterns/consent', { method: 'POST', body: { on } }); return true; }
@@ -247,7 +270,7 @@ async function familyPatterns(e) {
   if (data.concerns[0]) patPeek(data.concerns[0]);
   $('#patList').innerHTML = concernItems(data.concerns) || '<li class="empty">Nothing has kept coming back.</li>';
   $('#patNote').textContent = 'Counted from what was said in check-ins. Not a diagnosis.'
-    + (data.ai_ready ? ' The AI (Google Gemini) only reads made-up sample check-ins, never real ones.' : ' AI is not set up on the server.');
+    + (data.ai_ready ? ' The AI only reads made-up sample check-ins, never real ones.' : ' AI is not set up on the server.');
   const btn = $('#patAi');
   btn.hidden = !data.ai_ready;
   btn.onclick = async () => {
@@ -265,7 +288,7 @@ async function route() {
   const role = store.role;
   setDevice();
   if (!role) return welcome();
-  if (!store.token(role)) return role === 'elder' ? setup() : linkScreen();
+  if (!store.token(role)) return role === 'elder' ? elderLogin() : familyStart();
   try {
     const me = await api('/api/me');
     if (me.elder?.demo) {   // there is no demo mode any more: a phone still on the sample family goes back to the start
@@ -277,7 +300,8 @@ async function route() {
       openLive();
       return onboard(role, me.elder, route);
     }
-    role === 'elder' ? elderHome(me.elder) : familyHome(me.elder, me.name);
+    if (role === 'elder' && !me.elder.accepted) elderAccept(me.elder);
+    else role === 'elder' ? elderHome(me.elder) : familyHome(me.elder, me.name);
     openLive();
   } catch (e) {
     if (e.status === 401) { role === 'family' ? dropFam(store.token('family')) : store.setToken(role, null); return route(); }
@@ -318,15 +342,52 @@ function playVideo(src) {
   box.querySelector('[data-close]').onclick = () => { v.pause(); box.remove(); };
 }
 
-// ---------- elder setup ----------
-async function setup() {
+// ---------- the family sets Saathi up, the elder signs in with a code ----------
+function familyStart(adding = false) {
+  show('t-start');
+  if (adding) $('#startTitle').textContent = 'Add another elder';
+  $('#startNew').onclick = () => familySetup(null, adding);
+  $('#startCode').onclick = () => linkScreen(adding);
+  $('#startBack').onclick = () => { famView = 'home'; if (!adding) { heroSeen = true; store.role = null; } route(); };
+}
+function elderLogin() {
+  show('t-elderlogin');
+  const form = $('#codeForm'), err = $('#codeError');
+  form.onsubmit = async ev => {
+    ev.preventDefault(); err.hidden = true;
+    const code = form.code.value.replace(/\D/g, '');
+    if (code.length !== 6) { err.textContent = t('codeShort'); err.hidden = false; return form.code.focus(); }
+    try {
+      const res = await api('/api/elder-login', { method: 'POST', role: null, body: { code } });
+      localStorage.setItem('saathi.lang', res.elder.language);
+      store.setToken('elder', res.token); route();
+    } catch (ex) { err.textContent = ex.status === 404 ? t('codeWrong') : ex.message; err.hidden = false; }
+  };
+}
+// the elder's own yes: nothing is switched on until this
+function elderAccept(e) {
+  ME = e; busy = false;
+  show('t-accept');
+  const who = e.family.map(f => f.name).join(', ');
+  $('#accTitle').textContent = t('accTitle', { name: who });
+  $('#accText').textContent = t('accText', { first: e.first_name, time: sayHHMM(e.call_time) });
+  $('#accYes').onclick = async () => {
+    try {
+      await api('/api/elders/me/accept', { method: 'POST', body: { consent_calls: $('#accCalls').checked, consent_share: $('#accShare').checked, consent_record: $('#accRecord').checked } });
+      route();
+    } catch (ex) { toast(ex.message); }
+  };
+  $('#accNo').onclick = () => { closeLive(); heroSeen = true; store.role = null; route(); };
+}
+async function familySetup(edit, adding = false) {
+  famView = 'setup';
   show('t-setup');
   const form = $('#setup'), steps = [...form.querySelectorAll('fieldset')], bars = [...app.querySelectorAll('.steps i')];
   const err = $('#setupError'), other = form.family_label_other;
   let step = 0, label = '';
-  // start with the language picked on the welcome screen
-  const picked = form.querySelector(`[name=language][value="${localStorage.getItem('saathi.lang')}"]`);
-  if (picked) picked.checked = true;
+  if (edit) { $('#setupTitle').textContent = `Change ${edit.family_label}'s details`; $('#yourName').hidden = true; }
+  else form.your_name.value = adding ? FAM?.myName || '' : '';
+  $('#setupBack').onclick = () => { famView = 'home'; edit || adding ? route() : familyStart(); };
 
   const labels = await api('/api/labels').catch(() => ['Papa', 'Mummy', 'Dadi', 'Dada', 'Nani', 'Nana']);
   const chips = $('#labelChips');
@@ -351,14 +412,15 @@ async function setup() {
   const callDays = () => form.day_mode.value === 'some' ? [...days].sort().join('') : '0123456';
   form.name.oninput = () => {
     const first = form.name.value.trim().split(/\s+/)[0];
-    $('#greetPreview').textContent = first ? `Saathi will greet you as "Namaste ${first} ji".` : 'Saathi will greet you by name.';
+    $('#greetPreview').textContent = first ? `Saathi will greet them as "Namaste ${first} ji".` : 'Saathi will greet them by name.';
   };
 
   const fail = (msg, input) => { err.textContent = msg; err.hidden = false; if (input) { input.setAttribute('aria-invalid', 'true'); input.focus(); } };
   const check = () => {
     err.hidden = true; form.querySelectorAll('[aria-invalid]').forEach(i => i.removeAttribute('aria-invalid'));
-    if (step === 0 && form.name.value.trim().length < 2) return fail('Please type your name.', form.name), false;
-    if (step === 1 && !label) return fail('Choose what your family calls you, or type it.', other.hidden ? null : other), false;
+    if (step === 0 && !edit && !form.your_name.value.trim()) return fail('Please type your name.', form.your_name), false;
+    if (step === 0 && form.name.value.trim().length < 2) return fail('Please type their name.', form.name), false;
+    if (step === 1 && !label) return fail('Choose what you call them, or type it.', other.hidden ? null : other), false;
     if (step === 2) {
       const d = form.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
       if (!/^[6-9]\d{9}$/.test(d)) return fail('Enter a 10-digit mobile number.', form.phone), false;
@@ -382,12 +444,16 @@ async function setup() {
     if (step < steps.length - 1) return go(step + 1);
     const btn = $('#next'); btn.disabled = true; btn.textContent = 'Saving...';
     try {
-      const res = await api('/api/elders', { method: 'POST', role: null, body: {
-        name: form.name.value, family_label: label, phone: form.phone.value, call_time: form.call_time.value, call_days: callDays(),
-        language: form.language.value, consent_calls: form.consent_calls.checked,
-        consent_share: form.consent_share.checked, consent_record: form.consent_record.checked } });
-      store.setToken('elder', res.token);
-      route();
+      const details = { name: form.name.value, family_label: label, phone: form.phone.value, call_time: form.call_time.value,
+        call_days: callDays(), language: form.language.value };
+      if (edit) await api('/api/family/elder', { method: 'PATCH', body: details });
+      else {
+        const res = await api('/api/family/setup', { method: 'POST', role: null, body: { ...details, your_name: form.your_name.value } });
+        addFam(res.token, res.elder.family_label);
+        pushForNewElder(res.token);
+        tab = 'home';
+      }
+      famView = 'home'; route();
     } catch (ex) {
       btn.disabled = false; btn.textContent = 'Finish';
       const back = { name: 0, family_label: 1, phone: 2, call_time: 2, call_days: 2, language: 2 }[ex.field];
@@ -395,6 +461,16 @@ async function setup() {
       fail(ex.message);
     }
   };
+  if (edit) {   // start from what is there now
+    form.name.value = edit.name; form.phone.value = edit.phone.slice(-10); form.call_time.value = edit.call_time;
+    form.querySelector(`[name=language][value="${edit.language}"]`).checked = true;
+    const chip = [...chips.children].find(b => b.textContent === edit.family_label);
+    if (chip) chip.click(); else { chips.lastElementChild.click(); other.value = label = edit.family_label; }
+    if (edit.call_days !== '0123456') {
+      form.querySelector('[name=day_mode][value=some]').checked = true; dayChips.hidden = false;
+      [...edit.call_days].forEach(d => dayChips.children[+d].click());
+    }
+  }
   go(0);
 }
 
@@ -563,7 +639,7 @@ async function renderSwitch() {
 const FAMILY_GUIDE = (L, linked) => [
   linked
     ? ['👋', `You're linked to ${L}`, `After each daily check-in you'll see how ${L} is feeling, medicine, and any BP or sugar reading ${L} gave. It's what ${L} said, not a medical assessment.`]
-    : ['👋', 'Stay close, every day', `Next you'll type the 6-letter code from your elder's Saathi screen. Then, after each daily check-in, you'll see how they are feeling, medicine, and any BP or sugar reading they gave. It's what they said, not a medical assessment.`],
+    : ['👋', 'Stay close, every day', `Next you add your parent's name, number and call time, and give them a short code. Then, after each daily check-in, you'll see how they are feeling, medicine, and any BP or sugar reading they gave. It's what they said, not a medical assessment.`],
   ['🚨', 'Red cards come first', `A message from ${L}, or a check-in that needs attention, shows at the top in red with a suggested next step. Tap "I contacted ${L}" or "Mark reviewed" so the rest of the family knows it's handled.`],
   ['📈', 'See the pattern', '"This week" and the trend cards show changes over several days. History has charts and "Copy summary for doctor" for the next visit.'],
   ['💊', `Set things up for ${L}`, `Add medicine reminders and people nearby (a neighbour or a relative close by). They appear on ${L}'s phone as reminders and one-tap call buttons.`],
@@ -823,7 +899,8 @@ async function familyHome(e, myName) {
   FAM = { e, calls, myName };
   $('#famHi').textContent = `Hi ${myName} · Family`;
   renderSwitch();
-  $('#addElder').onclick = () => { closeLive(); linkScreen(true); };
+  $('#addElder').onclick = () => { closeLive(); famView = 'add'; familyStart(true); };
+  familyPending(e);
   $('#guideFamily').onclick = () => guide('family', e, route);
   $('#famTitle').textContent = `${L} today`;
   $('#famCall').href = 'tel:' + e.phone;
