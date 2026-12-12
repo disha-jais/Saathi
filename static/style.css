@@ -737,3 +737,7 @@ body.splashing .langswitch { right: 14px; }
 html:has(body[data-screen="t-welcome"]), html:has(body.splashing) { overflow: hidden; overscroll-behavior: none; }
 body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position: fixed; }
 .hero, .screen.who { overscroll-behavior: none; }
+/* choice screen: the back arrow sits on the same line as the language button */
+.screen.who { padding-top: calc(30px + env(safe-area-inset-top)); }
+.who .half { min-height: 148px; gap: 10px; padding: 14px 16px; }
+.who .half .pic { width: 70px; height: 70px; }
