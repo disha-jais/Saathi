@@ -437,3 +437,14 @@ legend .hi, .lead .hi { display: block; font-size: .8em; font-weight: 600; color
 #videoBox video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #f7f3ea; }
 #videoBox .vidbtns { display: flex; gap: 10px; padding-top: 6px; }
 #videoBox button { min-height: 0; padding: 9px 18px; border-radius: 999px; border: 1px solid #193b36; background: transparent; color: #193b36; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+
+/* ---- bottom tabs ---- */
+.offtab { display: none !important; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-width: 480px; margin: 0 auto; display: flex;
+  padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); background: #0B2E2A; border-radius: 28px 28px 0 0; }
+.tabs button { flex: 1; min-width: 0; min-height: 60px; padding: 6px 0; border: 0; border-radius: 16px; background: transparent; color: #9FBBB0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: .8rem; font-weight: 700; }
+.tabs button[aria-current] { color: #fff; }
+.tabs button:hover { background: rgba(255,255,255,.08) !important; box-shadow: none !important; }
+main:has(> .tabs) { padding-bottom: 120px; }
+body:has(.tabs) .toast { bottom: 108px; }

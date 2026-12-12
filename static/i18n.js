@@ -121,6 +121,11 @@ const T = {
   c_share: ['Parivaar ko batana', 'परिवार को बताना', "Tell my family"],
   c_record: ['Meri awaaz record karna', 'मेरी आवाज़ रिकॉर्ड करना', "Record my voice"],
   note112: ['Saathi emergency service nahi hai. Emergency mein 112 par call karein.', 'साथी आपातकालीन सेवा नहीं है। आपात स्थिति में 112 पर कॉल करें।', 'Saathi is not an emergency response service. In an emergency, please call 112.'],
+  // bottom tabs
+  tabHome: ['Home', 'होम', 'Home'],
+  tabMeds: ['Dawai', 'दवाई', 'Medicine'],
+  tabFamily: ['Parivaar', 'परिवार', 'Family'],
+  tabSettings: ['Settings', 'सेटिंग', 'Settings'],
   switchRole: ['Role badlein', 'भूमिका बदलें', "Switch role"],
   textSize: ['Akshar ka size', 'अक्षर का आकार', "Text size"],
   sTitle: ['Bhasha aur akshar', 'भाषा और अक्षर', 'Language and text'],

@@ -115,6 +115,45 @@ function scheduleEditor(e) {
   draw();
 }
 
+// ---------- bottom tabs ----------
+// Each part of a home screen says which tab it is on (data-tab); the bar just shows one tab's parts at a time.
+const ICON = {
+  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',
+  meds: 'M10 21l11-11a5 5 0 0 0-7-7L3 14a5 5 0 0 0 7 7z M9 9l6 6',
+  family: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21c0-4 3-7 7-7s7 3 7 7 M17 4a4 4 0 0 1 0 7 M18 14c2.5 1 4 3.5 4 7',
+  history: 'M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5',
+  alerts: 'M6 16V10a6 6 0 0 1 12 0v6l2 2H4z M10 21h4',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19 12h3 M2 12h3 M12 2v3 M12 19v3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
+};
+const TABS = {
+  elder: [['home', 'tabHome'], ['meds', 'tabMeds'], ['family', 'tabFamily'], ['settings', 'tabSettings']],
+  family: [['home', 'Home'], ['history', 'History'], ['alerts', 'Alerts'], ['settings', 'Settings']],
+};
+let tab = 'home';
+function paintTab(role) {
+  app.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('offtab', !el.dataset.tab.split(' ').includes(tab)));
+  app.querySelectorAll('.tabs button').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (role === 'family' && tab !== 'history' && FAM) {
+    $('#famTitle').textContent = tab === 'home' ? `${FAM.e.family_label}'s daily check-in` : tab === 'alerts' ? 'Alerts' : 'Settings';
+  }
+}
+function tabs(role) {
+  const bar = document.createElement('nav');
+  bar.className = 'tabs'; bar.setAttribute('aria-label', 'Sections');
+  bar.innerHTML = TABS[role].map(([id, label]) => `<button type="button" data-go="${id}">
+    <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[id]}"/></svg>
+    <span>${esc(role === 'elder' ? t(label) : label)}</span></button>`).join('');
+  app.append(bar);
+  bar.onclick = ev => {
+    const b = ev.target.closest('[data-go]'); if (!b) return;
+    const was = tab; tab = b.dataset.go; scrollToY(0);
+    if (role === 'family' && tab === 'history') return historyScreen(FAM.e);
+    if (role === 'family' && was === 'history') return goHome();
+    paintTab(role);
+  };
+  paintTab(role);
+}
+
 // ---------- router ----------
 async function route() {
   const role = store.role;
@@ -141,6 +180,7 @@ async function route() {
 }
 
 function welcome() {
+  tab = 'home';
   show('t-welcome');
   // right after "who are you?": how Saathi works for that person, then setup (elder) or the link code (family)
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
@@ -313,6 +353,7 @@ async function elderHome(e) {
   });
   renderReminders(reminders, e.family_label, () => route());
   notifyCard();
+  tabs('elder');
   $('#sosList').innerHTML = (e.contacts || []).map(c =>
       `<a class="sosbtn" href="tel:${esc(c.phone)}">📞 ${esc(c.name)} <small>${esc(c.relation)}</small></a>`).join('')
     + (e.contacts?.length ? '' : `<p class="hint">${esc(t('sosEmpty'))}</p>`)
@@ -694,6 +735,9 @@ async function familyHome(e, myName) {
     ['Voice recordings', e.consent.record ? 'Allowed' : 'Off'],
     ['Family linked', e.family.map(f => f.name).join(', ')],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  $('#noAlerts').hidden = !!($('#helpCards').children.length || $('#trendCards').children.length || open.length);
+  if (tab === 'history') tab = 'home';
+  tabs('family');
   if (y) scrollToY(y);
 }
 
@@ -765,6 +809,8 @@ async function historyScreen(e) {
   catch (ex) { toast(ex.message); if (!$('.history')) return goHome(); h = null; }
   if (!h) return;
   show('t-history');
+  tab = 'history'; tabs('family');
+  $('#histBack').hidden = true;
   $('#histHi').textContent = `${L}'s check-ins`;
   $('#histBack').onclick = goHome;
 
