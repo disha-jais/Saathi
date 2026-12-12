@@ -212,7 +212,7 @@ const T = {
   logout: ['Log out karein', 'लॉग आउट करें', 'Log out'],
   sureLogout: ['Log out karein? Aapka account is phone par mehfooz rahega; "Apne liye" dabakar wapas aa sakte hain.', 'लॉग आउट करें? आपका अकाउंट इस फ़ोन पर सुरक्षित रहेगा; "अपने लिए" दबाकर वापस आ सकते हैं।', 'Log out? Your account stays saved on this phone; tap "For myself" to come back.'],
   textSize: ['Akshar ka size', 'अक्षर का आकार', "Text size"],
-  sTitle: ['Bhasha aur akshar', 'भाषा और अक्षर', 'Language and text'],
+  sTitle: ['Akshar aur awaaz', 'अक्षर और आवाज़', 'Text size and voice'],
   sLang: ['Bhasha', 'भाषा', 'Language'],
   sSize: ['Akshar ka size', 'अक्षर का आकार', 'Text size'],
   sz0: ['Normal', 'सामान्य', 'Normal'],
@@ -346,6 +346,8 @@ function applySize() {
   const i = textSize();
   document.documentElement.style.fontSize = SIZES[i] + 'px';
   document.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.size === i)));
+  const range = document.getElementById('sizeRange'), name = document.getElementById('sizeName');
+  if (range && typeof store !== 'undefined') { range.value = i; name.dataset.t = 'sz' + i; name.textContent = t('sz' + i); range.setAttribute('aria-valuetext', name.textContent); }
 }
 function setSize(i) { localStorage.setItem(sizeKey(), String(i)); applySize(); }
 applySize();

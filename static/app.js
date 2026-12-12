@@ -816,10 +816,13 @@ function renderContacts(list, L) {
   };
 }
 
-// "Aa" button: one sheet for language and text size, instead of switches on every screen
+// "Aa" button: text size, and for the elder Saathi's voice. Language has its own button.
 const SHEET = $('#settingsSheet');
 function openSettings() {
-  $('#sheetLangs').hidden = store.role === 'family';   // the family's screens are in English
+  const elder = store.role !== 'family';
+  $('#sizeSlide').hidden = !elder;   // the parent slides to a size; the family picks from four buttons
+  $('#sizeButtons').hidden = elder;
+  $('#sheetTitle').dataset.t = elder ? 'sTitle' : 'textSize';   // the family has no voice to pick
   $('#sheetVoice').replaceChildren(...(store.role === 'family' ? [] : [$('#t-voice').content.cloneNode(true)]));
   applyT(SHEET); applySize(); paintVoice();
   SHEET.hidden = false; $('#sheetDone').focus();
@@ -827,13 +830,14 @@ function openSettings() {
 function closeSettings() {
   if (SHEET.hidden) return;
   SHEET.hidden = true;
-  if (store.role === 'elder' && ME && !busy) route();   // language changed: re-draw the screen in it
+  if (store.role === 'elder' && ME && !busy) route();   // re-draw the screen at the new size
   $('[data-settings]')?.focus();
 }
 document.addEventListener('click', ev => { if (ev.target.closest('[data-settings]')) openSettings(); });
 SHEET.addEventListener('click', ev => { if (ev.target === SHEET) closeSettings(); });
 $('#sheetDone').onclick = closeSettings;
 SHEET.addEventListener('click', ev => { const b = ev.target.closest('[data-size]'); if (b) setSize(+b.dataset.size); });
+$('#sizeRange').oninput = ev => setSize(+ev.target.value);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !SHEET.hidden) closeSettings(); });
 
 // Which of Saathi's two voices, and how fast. Kept on this phone; choosing one plays a sample.
