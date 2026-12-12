@@ -718,3 +718,6 @@ body[data-screen="t-elder"] .langswitch { top: calc(env(safe-area-inset-top) + 3
 body[data-screen="t-family"] .langswitch { top: calc(env(safe-area-inset-top) + 32px); right: 82px; }
 /* room for the language button above screens that start with a heading */
 body[data-screen="t-start"] main, body[data-screen="t-setup"] main, body[data-screen="t-link"] main { padding-top: calc(62px + env(safe-area-inset-top)); }
+.who h1[data-t=whoTitle] { text-wrap: balance; }
+.who .whosub { margin: -8px 0 2px; text-align: center; color: #5b635f; font-size: 1.02rem; line-height: 1.4; }
+.who .half small { text-wrap: balance; }

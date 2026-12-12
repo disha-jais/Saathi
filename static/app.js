@@ -294,7 +294,7 @@ function familyPending(e) {
   card.hidden = e.accepted;
   if (e.accepted) return;
   $('#pendingTitle').textContent = `One step left: ${L} signs in`;
-  $('#pendingText').textContent = `On ${L}'s phone, open Saathi, choose "Parent" and type this code. It works once, for 7 days.`;
+  $('#pendingText').textContent = `On ${L}'s phone, open Saathi, choose "Saathi for myself" and type this code. It works once, for 7 days.`;
   $('#pendingCode').textContent = e.elder_code ? show6(e.elder_code) : 'Code used or expired';
   $('#pendingNew').onclick = async () => { if (await newCode()) familyRefresh(); };
   $('#elderCodeBtn').hidden = true;

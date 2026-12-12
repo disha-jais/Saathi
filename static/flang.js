@@ -50,7 +50,7 @@ const F = [
   ['📅 History, charts and doctor summary', '📅 History, chart aur doctor summary', '📅 इतिहास, चार्ट और डॉक्टर का सार'],
   ['{x} has turned off sharing, so you\'ll only see messages {x} chooses to send you.', '{x} ne sharing band ki hai, isliye aapko sirf {x} ke bheje sandesh dikhenge.', '{x} ने साझा करना बंद किया है, इसलिए आपको सिर्फ़ {x} के भेजे संदेश दिखेंगे।'],
   ['One step left: {x} signs in', 'Ek kadam baaki: {x} sign in karein', 'एक कदम बाकी: {x} साइन इन करें'],
-  ['On {x}\'s phone, open Saathi, choose "Parent" and type this code. It works once, for 7 days.', '{x} ke phone par Saathi kholiye, "Parent" chuniye aur ye code likhiye. Ye ek baar, 7 din tak chalega.', '{x} के फ़ोन पर साथी खोलिए, "Parent" चुनिए और यह कोड लिखिए। यह एक बार, 7 दिन तक चलेगा।'],
+  ['On {x}\'s phone, open Saathi, choose "Saathi for myself" and type this code. It works once, for 7 days.', '{x} ke phone par Saathi kholiye, "Khud ke liye Saathi" chuniye aur ye code likhiye. Ye ek baar, 7 din tak chalega.', '{x} के फ़ोन पर साथी खोलिए, "अपने लिए Saathi" चुनिए और यह कोड लिखिए। यह एक बार, 7 दिन तक चलेगा।'],
   ['Code used or expired', 'Code use ho gaya ya purana hai', 'कोड इस्तेमाल हो चुका या पुराना है'], ['Make a new code', 'Naya code banayein', 'नया कोड बनाएँ'], ['🔑 New sign-in code', '🔑 Naya sign-in code', '🔑 नया साइन-इन कोड'],
   ['Make a new code? Using it signs {x} in on that phone and signs out the old one.', 'Naya code banayein? Isse {x} us phone par sign in honge aur purane se sign out.', 'नया कोड बनाएँ? इससे {x} उस फ़ोन पर साइन इन होंगे और पुराने से साइन आउट।'],
 

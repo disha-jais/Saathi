@@ -160,11 +160,12 @@ const T = {
   accYes: ['Haan, shuru karein', 'हाँ, शुरू करें', 'Yes, start'],
   accNo: ['Abhi nahi', 'अभी नहीं', 'Not now'],
   // who is using this phone
-  whoTitle: ['Yeh phone kiska hai?', 'यह फ़ोन किसका है?', 'Who is this phone for?'],
-  meTitle: ['Maa ya papa', 'माँ या पापा', 'Parent'],
-  meSub: ['Mere paas parivaar ka code hai', 'मेरे पास परिवार का कोड है', 'I have a family code'],
-  kinTitle: ['Beta ya beti', 'बेटा या बेटी', 'Son or daughter'],
-  kinSub: ['Unke liye Saathi lagaiye', 'उनके लिए साथी लगाइए', 'Set up Saathi for them'],
+  whoTitle: ['Aap Saathi ka istemaal kaise karna chahenge?', 'आप Saathi का इस्तेमाल कैसे करना चाहेंगे?', 'How would you like to use Saathi?'],
+  whoSub: ['Chuniye woh option jo aapke liye sahi ho.', 'वह विकल्प चुनें जो आपके लिए सही हो।', 'Choose the option that describes you.'],
+  meTitle: ['Khud ke liye Saathi', 'अपने लिए Saathi', 'Saathi for myself'],
+  meSub: ['Har din haal-chaal batane ke liye ek friendly call.', 'हर दिन अपना हाल-चाल बताने के लिए एक दोस्ताना कॉल।', "A friendly daily call to talk about how I'm doing."],
+  kinTitle: ['Apne parivaar ke liye Saathi', 'अपने परिवार के लिए Saathi', 'Saathi for my family'],
+  kinSub: ['Apne parivaar ke logon se jude rahein aur unki roz ki updates paayein.', 'अपने परिवार के लोगों से जुड़े रहें और उनकी रोज़ की जानकारी पाएं।', 'Stay connected and receive updates about your loved ones.'],
   // health patterns over months
   patTitle: ['Sehat par nazar', 'सेहत पर नज़र', 'Health patterns'],
   patAsk: ['{name} chahte hain ki Saathi aapki baaton mein baar-baar hone wali cheezein dekhe. Theek hai?', '{name} चाहते हैं कि साथी आपकी बातों में बार-बार होने वाली चीज़ें देखे। ठीक है?', '{name} would like Saathi to look for things that keep coming back in your check-ins. Is that okay?'],
