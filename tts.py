@@ -78,6 +78,10 @@ async def make(pid, text, voice_id=None):
         except httpx.HTTPError as ex:
             log.warning("ElevenLabs request failed: %s", ex)
             return None
+        if r.status_code == 401 and "quota_exceeded" in r.text:
+            # the key's character limit is used up: only new sentences fail, the saved ones must keep playing
+            log.warning("ElevenLabs: the key's limit is used up; this sentence gets the browser voice")
+            return None
         if r.status_code == 401:
             global _rejected
             _rejected = True

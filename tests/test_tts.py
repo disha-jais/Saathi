@@ -22,6 +22,7 @@ class FakeEleven:
 def setup_voice(monkeypatch, tmp_path):
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
     monkeypatch.setattr(tts, "CACHE", tmp_path)
+    monkeypatch.setattr(tts, "_rejected", False)          # an earlier test may have left the voice switched off
     monkeypatch.setattr(tts.httpx, "AsyncClient", FakeEleven)
     calls.clear()
 
@@ -74,6 +75,21 @@ def test_elevenlabs_down_gives_503(pair, monkeypatch, tmp_path):
     r = c.post("/api/calls", json=dict(kind="help"), headers=E).json()
     assert r["say"]["audio"] == []                                          # a rejected key isn't tried on every line
     monkeypatch.setattr(tts, "_rejected", False)
+
+
+def test_used_up_key_limit_keeps_saved_sentences(pair, monkeypatch, tmp_path):
+    setup_voice(monkeypatch, tmp_path)
+    E, _ = pair
+    first = c.post("/api/calls", json=dict(kind="checkin"), headers=E).json()["say"]["audio"]
+    assert c.get(first[1]).status_code == 200                               # this sentence is now saved
+
+    class Full(FakeEleven):
+        async def post(self, *a, **kw):
+            return type("R", (), dict(status_code=401, content=b"", text='{"detail":{"code":"quota_exceeded"}}'))()
+    monkeypatch.setattr(tts.httpx, "AsyncClient", Full)
+    assert c.get(first[0]).status_code == 503                               # a new sentence: the browser voice
+    again = c.post("/api/calls", json=dict(kind="checkin"), headers=E).json()["say"]["audio"]
+    assert c.get(again[1]).status_code == 200                               # the saved one still plays
 
 
 def test_nahi_is_spoken_clearly():
