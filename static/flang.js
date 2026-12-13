@@ -44,6 +44,8 @@ const F = [
   ['For the dates chosen above.', 'Upar chuni gayi tareekhon ke liye.', 'ऊपर चुनी गई तारीख़ों के लिए।'], ['Excel report', 'Excel report', 'एक्सेल रिपोर्ट'],
   ['Short message', 'Chhota message', 'छोटा संदेश'], ['Copy it and paste it into a message to the doctor.', 'Copy karke doctor ko message mein bhejein.', 'कॉपी करके डॉक्टर को संदेश में भेजें।'],
   ['Preview summary', 'Summary dekhein', 'सार देखें'],
+  ['Charts and tables', 'Charts aur tables', 'चार्ट और टेबल'], ['Excel report and short message', 'Excel report aur chhota message', 'एक्सेल रिपोर्ट और छोटा संदेश'],
+  ['Every day, newest first', 'Har din, naya pehle', 'हर दिन, नया पहले'],
   ['Preview Excel report', 'Excel report dekhein', 'एक्सेल रिपोर्ट देखें'], ['Preview summary text', 'Summary text dekhein', 'सार का टेक्स्ट देखें'],
   ['Sheets: Summary, Medicines, Problems, BP and sugar, Daily log.', 'Sheets: Summary, Medicines, Problems, BP aur sugar, Daily log.', 'शीट: सारांश, दवाइयाँ, परेशानियाँ, बीपी और शुगर, रोज़ का रिकॉर्ड।'],
   ['📊 Download Excel report', '📊 Excel report download karein', '📊 एक्सेल रिपोर्ट डाउनलोड करें'],

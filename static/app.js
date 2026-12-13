@@ -176,8 +176,9 @@ const PAGES = {
   'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)'],
     ['people', '🆘', 'People nearby', '#contactsCard'], ['bell', '🔔', 'Notifications', '#notifyCard'],
     ['patterns', '📈', 'Health patterns', '.card:has(#patToggle)'], ['data', '🔒', 'Privacy and data', '.card:has(#delAccount)']],
-  'family history': [['charts', '❤️', 'Blood pressure and blood sugar', '#bpCard, #sugarCard'], ['doctor', '🩺', 'Summary for the doctor', '#doctorCard'],
-    ['timeline', '🕘', 'Timeline', '.card:has(#timeline)']],
+  'family history': [['charts', '❤️', 'Blood pressure and blood sugar', '#bpCard, #sugarCard', 'Charts and tables'],
+    ['doctor', '🩺', 'Summary for the doctor', '#doctorCard', 'Excel report and short message'],
+    ['timeline', '🕘', 'Timeline', '.card:has(#timeline)', 'Every day, newest first']],
 };
 let page = '';   // "elder settings call": which part is open, if any
 function openPage(role, id) {
@@ -189,7 +190,7 @@ function paintPages(role) {
   app.querySelectorAll('.offpage').forEach(n => n.classList.remove('offpage'));
   const root = app.querySelector('.screen'), list = PAGES[`${role} ${tab}`];
   if (!root || !list) return;
-  const parts = list.map(([id, icon, label, sel]) => ({ id, icon, label: role === 'elder' ? t(label) : label,
+  const parts = list.map(([id, icon, label, sel, sub]) => ({ id, icon, sub, label: role === 'elder' ? t(label) : label,
     els: [...root.querySelectorAll(sel)].filter(el => !el.classList.contains('offtab')) })).filter(p => p.els.length);
   const open = parts.find(p => page === `${role} ${tab} ${p.id}`);
   const nav = document.createElement('div');
@@ -207,7 +208,7 @@ function paintPages(role) {
   parts.forEach(p => p.els.forEach(el => el.classList.add('offpage')));
   if (!rows.length) return;
   nav.className = 'pagenav menu';
-  nav.innerHTML = rows.map(p => `<button type="button" data-page="${p.id}"><i aria-hidden="true">${p.icon}</i><span>${esc(p.label)}</span><b aria-hidden="true">›</b></button>`).join('');
+  nav.innerHTML = rows.map(p => `<button type="button" data-page="${p.id}"><i aria-hidden="true">${p.icon}</i><span>${esc(p.label)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span><b aria-hidden="true">›</b></button>`).join('');
   nav.onclick = ev => { const b = ev.target.closest('[data-page]'); if (b) openPage(role, b.dataset.page); };
   root.insertBefore(nav, parts[0].els[0]);
 }
@@ -1334,8 +1335,8 @@ async function historyScreen(e) {
     days.at(-1).items.push(c);
   }
   $('#timeline').innerHTML = days.length ? days.map(g => `
-    <div class="tday"><h3>${isToday(g.iso) ? 'Today' : dayName(g.iso)}</h3>
-      ${g.items.map(c => `<div class="titem">${timelineItem(c, L)}${notesFor(c.id)}</div>`).join('')}
+    <div class="tday"><h3><span>${longDay(new Date(g.iso))}</span>${isToday(g.iso) ? '<span class="todaychip">Today</span>' : ''}</h3>
+      ${g.items.map(c => dayEntry(c, L).replace('</article>', `${notesFor(c.id)}</article>`)).join('')}
     </div>`).join('')
     : `<p class="empty">Nothing for these dates${HIST.kind !== 'all' || HIST.concerns ? ' and filters' : ''}.</p>`;
   const has = type => h.shared && h.points.some(p => p.type === type);
@@ -1425,24 +1426,6 @@ async function weekCard(e, week) {
   const pick = iso => { if (iso && iso <= today) { weekDay = iso === today ? null : iso; weekCard(e, week); } };
   card.querySelectorAll('[data-day]').forEach(b => b.onclick = () => pick(b.dataset.day));
   $('#weekDate').onchange = ev => pick(ev.target.value);
-}
-
-function timelineItem(c, L) {
-  const s = c.summary, t = `<span class="meta">${clock(c.started_at)}</span>`;
-  const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
-    : c.concern ? `<p class="meta open">Open: not reviewed yet</p>` : '';
-  if (c.kind === 'help') return `<p>💬 <b>Message</b> ${t}</p>${listenBtn(c, L)}${fold(c, `<p class="quote small">“${esc(s.help_msg)}”</p>`)}${rev}`;
-  if (c.status === 'ok') return `<p><span class="badge ok">👍 All fine</span> ${t}</p><p class="meta">Tapped "I'm OK today" instead of a call. No readings.</p>`;
-  if (['declined', 'unanswered', 'missed'].includes(c.status))
-    return `<p><span class="badge unknown">Not completed</span> ${t}</p><p class="meta">${c.status === 'missed' ? esc(s.reasons[0]) : c.status === 'declined' ? 'Tapped "Not now"' : 'No answer during the call'}. Not a sign that something is wrong, or that all is fine.</p>${rev}`;
-  const [lvl, cls] = LEVEL[s.level] || LEVEL.unknown;
-  const said = s.symptoms.filter(x => !x.startsWith('Since: '));
-  const bits = [
-    said.length ? (c.has_voice ? 'Not feeling well' : said.map(x => `“${esc(x)}”`).join(', ')) : s.feel === 'fine' ? 'Feeling fine' : 'Feeling not clear',
-    `Medicine ${MED[s.med].toLowerCase()}`,
-    ...s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')),
-  ];
-  return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${endNotes(s, c)}${listenBtn(c, L)}${rev}`;
 }
 
 // The Excel report: the iPhone app opens its share sheet (Files, WhatsApp, email); a browser downloads it.
