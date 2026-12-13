@@ -770,3 +770,16 @@ def test_ai_answer_is_found_in_whatever_wraps_it():
     assert patterns.concerns_in({"concerns": one}) == one
     assert patterns.concerns_in({"data": {"text": wrapped}}) == one
     assert patterns.concerns_in({"response": "hello"}) is None
+
+
+def test_sample_data_can_be_added_and_removed_without_touching_real_checkins(pair):
+    E, F = pair
+    talk(E, "checkin", "theek", "haan", "nahi", "nahi")
+    assert c.post("/api/sample", headers=E).status_code == 403
+    n = c.post("/api/sample", headers=F).json()["count"]
+    assert n == 30 and c.post("/api/sample", headers=F).json()["count"] == 30   # pressing twice adds nothing
+    assert c.get("/api/history", headers=F).json()["doctor_summary"].startswith("SAMPLE DATA")
+    assert c.delete("/api/sample", headers=F).json()["count"] == 0
+    left = c.get("/api/calls?limit=60", headers=F).json()["calls"]
+    assert len(left) == 1
+    assert not c.get("/api/history", headers=F).json()["doctor_summary"].startswith("SAMPLE DATA")

@@ -1332,6 +1332,43 @@ async def ask_patterns_ai(me=Depends(whoami)):
     return dict(concerns=found, checkins=len(rows))
 
 
+# Made-up check-ins so there is something to show. They are marked sample=1, so removing them never touches real ones.
+def sample_count(con, elder_id):
+    return con.execute("SELECT COUNT(*) FROM calls WHERE elder_id = ? AND sample = 1", (elder_id,)).fetchone()[0]
+
+
+@app.get("/api/sample")
+def get_sample(me=Depends(whoami)):
+    with db() as con:
+        return dict(count=sample_count(con, me["elder_id"]))
+
+
+@app.post("/api/sample")
+def add_sample(me=Depends(whoami)):
+    import seed_demo  # here, because seed_demo imports this file
+    if me["role"] != "family":
+        raise HTTPException(403, "Only the family can add sample data")
+    with db() as con:
+        e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
+        if not e["accepted"]:
+            raise HTTPException(409, "They have not agreed yet")
+        have = sample_count(con, e["id"])
+    if not have:
+        seed_demo.seed(e["id"], 30)
+    with db() as con:
+        return dict(count=sample_count(con, me["elder_id"]))
+
+
+@app.delete("/api/sample")
+def remove_sample(me=Depends(whoami)):
+    if me["role"] != "family":
+        raise HTTPException(403, "Only the family can remove sample data")
+    with db() as con:
+        con.execute("DELETE FROM notes WHERE elder_id = ? AND call_id IN (SELECT id FROM calls WHERE sample = 1)", (me["elder_id"],))
+        con.execute("DELETE FROM calls WHERE elder_id = ? AND sample = 1", (me["elder_id"],))   # reviews go with them
+    return dict(count=0)
+
+
 def finished_calls(con, me, extra="", params=(), limit=200):
     """Finished calls, newest first, as call_out dicts. With sharing off, family sees only the elder's own help messages."""
     e = con.execute("SELECT * FROM elders WHERE id = ?", (me["elder_id"],)).fetchone()
@@ -1381,11 +1418,14 @@ def get_history(start: str | None = None, end: str | None = None, kind: str = "a
                      for r in con.execute("SELECT * FROM notes WHERE elder_id = ? AND call_id IS NOT NULL ORDER BY id", (me["elder_id"],))
                      if r["call_id"] in ids]
     timeline = [c for c in calls if (kind == "all" or c["kind"] == kind) and (not concerns or c["concern"])]
+    with db() as con:
+        made_up = sample_count(con, me["elder_id"])
+    warning = "SAMPLE DATA: includes made-up check-ins. Not for a doctor.\n\n" if made_up else ""
     return dict(
         start=d1.isoformat(), end=d2.isoformat(), shared=shared, limits=call_engine.LIMITS,
         calls=timeline, notes=notes,
         points=history.points(calls) if shared else [],
-        doctor_summary=history.doctor_summary(e["name"], e["created_at"], calls, d1, d2,
+        doctor_summary=warning + history.doctor_summary(e["name"], e["created_at"], calls, d1, d2,
                                               trends.compute(calls, d2, e["family_label"], doses_missed)) if shared else None,
     )
 

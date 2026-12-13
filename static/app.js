@@ -1173,12 +1173,36 @@ async function familyHome(e, myName) {
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   $('#noAlerts').hidden = !!($('#helpCards').children.length || $('#trendCards').children.length || open.length);
   familyData(e);
+  familySample(e);
   familyGlance(e, calls, reminders);
   patPeek(e.consent.share ? trends[0] : null);
   familyPatterns(e);
   if (tab === 'history') tab = 'home';
   tabs('family');
   if (y) scrollToY(y);
+}
+
+// Sample data: shown on the home tab while it is there, or while there is nothing to show yet. Always labelled.
+async function familySample(e) {
+  const { count } = await api('/api/sample').catch(() => ({ count: null }));
+  if (count === null || store.role !== 'family' || !$('#sampleBar')) return;
+  $('#sampleBar').hidden = !e.accepted || (!count && !!FAM?.calls.length);
+  $('#sampleText').textContent = count ? 'These include made-up sample check-ins, not real ones.'
+    : 'No check-ins yet. See how Saathi looks with a month of made-up ones.';
+  app.querySelectorAll('[data-sample]').forEach(b => {
+    b.hidden = !e.accepted;
+    b.textContent = count ? '🧹 Remove sample data' : '👀 Show sample data';
+    b.onclick = async () => {
+      if (count && !confirm('Remove the made-up sample check-ins? Real check-ins stay.')) return;
+      b.disabled = true;
+      try {
+        await api('/api/sample', { method: count ? 'DELETE' : 'POST' });
+        toast(count ? 'Sample data removed' : 'Sample data added');
+        await familyRefresh();
+      } catch (ex) { toast(ex.message); }
+      b.disabled = false;
+    };
+  });
 }
 
 let FAM = null;
