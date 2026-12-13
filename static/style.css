@@ -820,3 +820,10 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 #famTitle.greet { font-size: 1.65rem; line-height: 1.25; text-wrap: balance; }
 #famTitle.greet, .famsub { text-align: left; }
 .famsub { margin-bottom: 14px; text-wrap: balance; }
+
+/* Call Mummy: pressing it turns only the round icon green, never the whole block or its text. */
+.bigcall { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.bigcall:focus:not(:focus-visible) { outline: none; }
+.bigcall .face { transition: background-color .15s, color .15s; }
+.bigcall:active .face { background: var(--brand); color: #fff; }
+@media (hover:hover) { .bigcall:hover .face { background: var(--brand); color: #fff; } }
