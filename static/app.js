@@ -1317,7 +1317,7 @@ async function historyScreen(e) {
     drawChart($('#sugarChart'), h, sugar, ['v'], [{ y: Lm.sugar_hi, label: `${Lm.sugar_hi}` }, { y: Lm.sugar_lo, label: `${Lm.sugar_lo}` }], 'Sugar');
     $('#bpTable').innerHTML = readingTable(bp, Lm, 'bp');
     $('#sugarTable').innerHTML = readingTable(sugar, Lm, 'sugar');
-    $('#summaryText').value = h.doctor_summary;
+    $('#summaryView').innerHTML = summaryHtml(h.doctor_summary);
     $('#copySummary').onclick = () => copyText(h.doctor_summary);
     $('#excelReport').onclick = ev => excelReport(ev.currentTarget, h.start, h.end);
     const pv = $('#xlPreview');
@@ -1491,6 +1491,26 @@ async function excelPreview(start, end) {
   draw(0);
 }
 
+// The plain-text doctor summary, laid out for reading. Copying still sends the plain text.
+function summaryHtml(text) {
+  let out = '', list = [];
+  const flush = () => { if (list.length) out += `<ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; list = []; };
+  for (const line of text.split('\n')) {
+    if (line.startsWith('- ')) { list.push(line.slice(2)); continue; }
+    flush();
+    const fact = line.match(/^(Check-ins completed|Medicine|Blood pressure|Sugar): (.*)$/);
+    if (!line.trim()) continue;
+    else if (line.startsWith('SAMPLE DATA')) out += `<p class="s-warn">${esc(line)}</p>`;
+    else if (line.startsWith('Saathi summary for ')) out += `<p class="s-title">${esc(line)}</p>`;
+    else if (fact) out += `<div class="s-fact"><small>${esc(fact[1])}</small><p>${esc(fact[2][0].toUpperCase() + fact[2].slice(1))}</p></div>`;
+    else if (line.startsWith('  ')) out += `<p class="s-out">${esc(line.trim())}</p>`;
+    else if (line.endsWith(':')) out += `<h4>${esc(line.slice(0, -1))}</h4>`;
+    else out += `<p class="s-note">${esc(line)}</p>`;
+  }
+  flush();
+  return out;
+}
+
 // The same readings as a list, newest first: date, value, and whether it is inside the set limits.
 function readingTable(pts, limits, kind) {
   if (!pts.length) return '<p class="meta">No readings in these dates.</p>';
@@ -1548,8 +1568,11 @@ function drawChart(el, h, pts, keys, limits, title) {
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
   catch { // phones on plain http (another device on the Wi-Fi) have no clipboard API
-    const t = $('#summaryText'); t.closest('details').open = true; t.focus(); t.select();
-    if (!document.execCommand('copy')) return toast('Select the text below and copy it');
+    const t = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+    t.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
+    const done = document.execCommand('copy'); t.remove();
+    if (!done) return toast("Couldn't copy. Please try the Excel report.");
   }
   toast('Copied. Paste it into a message to the doctor.');
 }

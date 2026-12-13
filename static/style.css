@@ -918,3 +918,25 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 #doctorCard .xlwrap th, #doctorCard .xlwrap td { padding: 9px 7px; font-size: .8rem; }
 #doctorCard .xlwrap td { max-width: 150px; }
 #doctorCard .xlwrap table.xlfacts td { max-width: none; white-space: normal; }
+
+/* Doctor summary: roomy card, two parts, readable preview. */
+#doctorCard { padding: 24px 20px; }
+#doctorCard h2 { margin: 0 0 4px; font-size: 1.35rem; line-height: 1.3; letter-spacing: -.01em; }
+#doctorCard .docintro { margin: 0; color: var(--muted); }
+#doctorCard .docpart { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+#doctorCard .docpart h3 { margin: 0 0 4px; font-size: 1.1rem; font-weight: 800; color: var(--ink); }
+#doctorCard .docpart .hint { margin: 0 0 14px; line-height: 1.5; }
+#doctorCard .docpart > button { margin: 0; }
+#doctorCard .docpart .fold { margin: 12px 0 0; }
+#doctorCard .docfoot { margin: 22px 0 0; font-size: .85rem; line-height: 1.5; color: var(--muted); text-align: center; }
+#summaryView { margin-top: 14px; padding: 20px 18px; border: 1px solid #D5DDD8; border-radius: 16px; background: #fff; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+#summaryView p { margin: 0; }
+#summaryView .s-title { font-size: 1.15rem; font-weight: 800; line-height: 1.35; margin-bottom: 4px; }
+#summaryView .s-note { color: var(--muted); font-size: .88rem; margin-bottom: 4px; }
+#summaryView .s-warn { padding: 10px 12px; margin-bottom: 14px; border-radius: 10px; background: #FDECEA; color: #9B1F1F; font-weight: 700; font-size: .88rem; }
+#summaryView .s-fact { margin-top: 14px; padding-top: 14px; border-top: 1px solid #E8EDEA; }
+#summaryView .s-fact small { display: block; margin-bottom: 4px; color: #245B55; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+#summaryView .s-out { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--red); border-radius: 0 8px 8px 0; background: #FDECEA; color: #9B1F1F; font-size: .9rem; }
+#summaryView h4 { margin: 20px 0 8px; color: #245B55; font-size: .95rem; font-weight: 800; }
+#summaryView ul { margin: 0; padding-left: 20px; }
+#summaryView li { margin-bottom: 8px; }

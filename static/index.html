@@ -562,16 +562,23 @@
     </div>
     <div class="card" id="doctorCard">
       <h2>🩺 Summary for the doctor</h2>
-      <p>For the dates above. Copy it and paste it into a message or show it at the visit.</p>
-      <button class="primary wide" id="excelReport">📊 Download Excel report</button>
-      <p class="hint">Sheets: Summary, Medicines, Problems, BP and sugar, Daily log.</p>
-      <details class="tableview fold" id="xlPreview"><summary>Preview Excel report</summary>
-        <div class="xltabs" id="xlTabs"></div>
-        <div class="xlwrap" id="xlSheet" data-raw></div>
-      </details>
-      <button class="ghost wide" id="copySummary">📋 Copy summary for doctor</button>
-      <details class="tableview fold"><summary>Preview summary text</summary><textarea id="summaryText" readonly rows="14" aria-label="Summary for the doctor"></textarea></details>
-      <p class="meta">Self-reported by the elder in Saathi calls. Not a medical record.</p>
+      <p class="docintro">For the dates chosen above.</p>
+      <section class="docpart">
+        <h3>Excel report</h3>
+        <p class="hint">Sheets: Summary, Medicines, Problems, BP and sugar, Daily log.</p>
+        <button class="primary wide" id="excelReport">📊 Download Excel report</button>
+        <details class="tableview fold" id="xlPreview"><summary>Preview Excel report</summary>
+          <div class="xltabs" id="xlTabs"></div>
+          <div class="xlwrap" id="xlSheet" data-raw></div>
+        </details>
+      </section>
+      <section class="docpart">
+        <h3>Short message</h3>
+        <p class="hint">Copy it and paste it into a message to the doctor.</p>
+        <button class="ghost wide" id="copySummary">📋 Copy summary for doctor</button>
+        <details class="tableview fold"><summary>Preview summary</summary><div id="summaryView" data-raw></div></details>
+      </section>
+      <p class="docfoot">Self-reported by the elder in Saathi calls. Not a medical record.</p>
     </div>
     <div class="card">
       <h2>Timeline</h2>
