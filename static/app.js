@@ -176,7 +176,7 @@ const PAGES = {
   'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)'],
     ['people', '🆘', 'People nearby', '#contactsCard'], ['bell', '🔔', 'Notifications', '#notifyCard'],
     ['patterns', '📈', 'Health patterns', '.card:has(#patToggle)'], ['data', '🔒', 'Privacy and data', '.card:has(#delAccount)']],
-  'family history': [['charts', '❤️', 'Blood pressure and sugar', '#bpCard, #sugarCard'], ['doctor', '🩺', 'Summary for the doctor', '#doctorCard'],
+  'family history': [['charts', '❤️', 'Blood pressure and blood sugar', '#bpCard, #sugarCard'], ['doctor', '🩺', 'Summary for the doctor', '#doctorCard'],
     ['timeline', '🕘', 'Timeline', '.card:has(#timeline)']],
 };
 let page = '';   // "elder settings call": which part is open, if any

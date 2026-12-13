@@ -39,6 +39,8 @@ const F = [
   // home
   ['No check-ins yet. See how Saathi looks with a month of made-up ones.', 'Abhi koi check-in nahi. Ek mahine ke namoona data se dekhiye Saathi kaisa dikhta hai.', 'अभी कोई चेक-इन नहीं। एक महीने के नमूना डेटा से देखिए साथी कैसा दिखता है।'],
   ['These include made-up sample check-ins, not real ones.', 'Inmein namoona check-in hain, asli nahi.', 'इनमें नमूना चेक-इन हैं, असली नहीं।'],
+  ['Blood pressure readings', 'Blood pressure readings', 'ब्लड प्रेशर रीडिंग'], ['Blood sugar readings', 'Blood sugar readings', 'ब्लड शुगर रीडिंग'],
+  ['Blood pressure and blood sugar', 'Blood pressure aur blood sugar', 'ब्लड प्रेशर और ब्लड शुगर'],
   ['Status', 'Haal', 'हाल'], ['High', 'Zyada', 'ज़्यादा'], ['Low', 'Kam', 'कम'], ['In range', 'Theek', 'सीमा में'],
   ['Pick a date', 'Tareekh chunein', 'तारीख़ चुनें'], ['Nothing yet today.', 'Aaj abhi kuch nahi.', 'आज अभी कुछ नहीं।'],
   ['No check-in on this day.', 'Is din koi check-in nahi.', 'इस दिन कोई चेक-इन नहीं।'], ['Compare with last week', 'Pichhle hafte se tulna', 'पिछले हफ़्ते से तुलना'],
