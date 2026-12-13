@@ -173,9 +173,9 @@ let elderMine = false;   // the parent has one screen (calling); this is their p
 // Long tabs are split: the tab shows a short list, and each row opens one part on its own page.
 const PAGES = {
   'family home': [['today', '💬', "Today's check-in", '#today'], ['week', '🗓️', 'This week', '#weekCard'], ['notes', '📝', 'Family notes', '.card:has(#noteForm)']],
-  'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)'],
-    ['people', '🆘', 'People nearby', '#contactsCard'], ['bell', '🔔', 'Notifications', '#notifyCard'],
-    ['patterns', '📈', 'Health patterns', '.card:has(#patToggle)'], ['data', '🔒', 'Privacy and data', '.card:has(#delAccount)']],
+  'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)', 'Name, call time and code'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)', 'Daily medicines and their time'],
+    ['people', '🆘', 'People nearby', '#contactsCard', 'Neighbours and relatives close by'], ['bell', '🔔', 'Notifications', '#notifyCard', 'Alerts on this phone'],
+    ['patterns', '📈', 'Health patterns', '.card:has(#patToggle)', 'Things that keep coming back'], ['data', '🔒', 'Privacy and data', '.card:has(#delAccount)', 'Sample data and deleting']],
   'family history': [['charts', '❤️', 'Blood pressure and blood sugar', '#bpCard, #sugarCard', 'Charts and tables'],
     ['doctor', '🩺', 'Summary for the doctor', '#doctorCard', 'Excel report and short message'],
     ['timeline', '🕘', 'Timeline', '.card:has(#timeline)', 'Every day, newest first']],
@@ -208,6 +208,7 @@ function paintPages(role) {
   parts.forEach(p => p.els.forEach(el => el.classList.add('offpage')));
   if (!rows.length) return;
   nav.className = 'pagenav menu';
+  nav.dataset.for = `${role} ${tab}`;
   nav.innerHTML = rows.map(p => `<button type="button" data-page="${p.id}"><i aria-hidden="true">${p.icon}</i><span>${esc(p.label)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span><b aria-hidden="true">›</b></button>`).join('');
   nav.onclick = ev => { const b = ev.target.closest('[data-page]'); if (b) openPage(role, b.dataset.page); };
   root.insertBefore(nav, parts[0].els[0]);
