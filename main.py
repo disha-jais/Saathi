@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 import call_engine
 import patterns
 import history
+import report
 import stt
 import push
 import trends
@@ -1367,6 +1368,32 @@ def remove_sample(me=Depends(whoami)):
         con.execute("DELETE FROM notes WHERE elder_id = ? AND call_id IN (SELECT id FROM calls WHERE sample = 1)", (me["elder_id"],))
         con.execute("DELETE FROM calls WHERE elder_id = ? AND sample = 1", (me["elder_id"],))   # reviews go with them
     return dict(count=0)
+
+
+@app.get("/api/report.xlsx")
+def get_report(start: str | None = None, end: str | None = None, me=Depends(whoami)):
+    """The doctor's Excel report for a date range. Family only, and only while the elder is sharing."""
+    if me["role"] != "family":
+        raise HTTPException(403, "Only the family can download the report")
+    try:
+        d2 = date.fromisoformat(end) if end else history.today()
+        d1 = date.fromisoformat(start) if start else d2 - timedelta(days=29)
+    except ValueError:
+        raise HTTPException(422, "Use dates like 2026-12-01")
+    if d1 > d2 or (d2 - d1).days > 366:
+        raise HTTPException(422, "Choose a range of one year or less")
+    with db() as con:
+        e, calls, shared = finished_calls(con, me, "AND started_at >= ? AND started_at < ?", history.utc_bounds(d1, d2), limit=5000)
+        if not shared:
+            raise HTTPException(403, "Sharing is off")
+        doses = [dict(r) for r in con.execute(
+            """SELECT d.day, d.status, r.label, r.time FROM doses d JOIN reminders r ON r.id = d.reminder_id
+               WHERE d.elder_id = ? AND d.day >= ? AND d.day <= ? ORDER BY d.day, r.time""",
+            (me["elder_id"], d1.isoformat(), d2.isoformat()))]
+        sample = sample_count(con, me["elder_id"]) > 0
+    data = report.build(e["name"], calls, doses, d1, d2, sample)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="saathi-report-{d1}-to-{d2}.xlsx"', "Cache-Control": "no-store"})
 
 
 def finished_calls(con, me, extra="", params=(), limit=200):

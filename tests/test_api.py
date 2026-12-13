@@ -783,3 +783,18 @@ def test_sample_data_can_be_added_and_removed_without_touching_real_checkins(pai
     left = c.get("/api/calls?limit=60", headers=F).json()["calls"]
     assert len(left) == 1
     assert not c.get("/api/history", headers=F).json()["doctor_summary"].startswith("SAMPLE DATA")
+
+
+def test_excel_report_lists_days_medicine_and_problems_for_family_only(pair):
+    import io
+    from openpyxl import load_workbook
+    E, F = pair
+    talk(E, "checkin", "sir mein dard hai", "kal se", "nahi bhool gayi", "bp", "172 over 106", "haan", "nahi")
+    assert c.get("/api/report.xlsx", headers=E).status_code == 403
+    r = c.get("/api/report.xlsx", headers=F)
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Summary", "Daily log", "Medicines"]
+    log = wb["Daily log"]
+    row = dict(zip([x.value for x in log[1]], [x.value for x in log[2]]))
+    assert row["Medicine"] == "Missed" and "dard" in row["Problem they mentioned"] and row["Blood pressure"] == "172/106"

@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 import Speech
 import WebKit
 
@@ -34,6 +35,8 @@ final class Speech: NSObject, WKScriptMessageHandler {
         else { delete all[id]; r.closed?.(); r.onend?.(); }
       };
       window.SpeechRecognition = window.webkitSpeechRecognition = NativeRecognition;
+      // A file the page made (the doctor's report) goes to the iPhone's share sheet.
+      window.SaathiShare = (name, data) => post({ cmd: 'share', name, data });
       // The elder's recording for the family. The web page has no microphone over plain http, so the app keeps it.
       window.SaathiRecorder = {
         start() { post({ cmd: 'recStart' }); },
@@ -82,6 +85,9 @@ final class Speech: NSObject, WKScriptMessageHandler {
         if let body = message.body as? [String: Any], body["cmd"] as? String == "log" {
             return NSLog("Saathi voice: %@", body["text"] as? String ?? "")
         }
+        if let body = message.body as? [String: Any], body["cmd"] as? String == "share" {
+            return share(body["name"] as? String ?? "report.xlsx", body["data"] as? String ?? "")
+        }
         if let body = message.body as? [String: Any], body["cmd"] as? String == "recStart" {
             return tape.start()
         }
@@ -103,6 +109,18 @@ final class Speech: NSObject, WKScriptMessageHandler {
         } else if current == id {
             finish(id)
         }
+    }
+
+    private func share(_ name: String, _ base64: String) {
+        guard let data = Data(base64Encoded: base64), !data.isEmpty else { return }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent((name as NSString).lastPathComponent)
+        guard (try? data.write(to: file, options: [.atomic, .completeFileProtection])) != nil,
+              var top = web?.window?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = web   // needed on an iPad
+        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
+        top.present(sheet, animated: true)
     }
 
     private func askPermission(_ done: @escaping (Bool) -> Void) {

@@ -1319,6 +1319,7 @@ async function historyScreen(e) {
     $('#sugarTable').innerHTML = readingTable(sugar, Lm, 'sugar');
     $('#summaryText').value = h.doctor_summary;
     $('#copySummary').onclick = () => copyText(h.doctor_summary);
+    $('#excelReport').onclick = ev => excelReport(ev.currentTarget, h.start, h.end);
   }
 
   // timeline, newest day first
@@ -1439,6 +1440,27 @@ function timelineItem(c, L) {
     ...s.readings.map(r => fmtReading(r) + (r.out_of_range ? ' ⚠️' : '')),
   ];
   return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${endNotes(s, c)}${listenBtn(c, L)}${rev}`;
+}
+
+// The Excel report: the iPhone app opens its share sheet (Files, WhatsApp, email); a browser downloads it.
+async function excelReport(btn, start, end) {
+  if (navigator.userAgent.includes('SaathiApp') && !window.SaathiShare) return toast('Please update the Saathi app to get the report.');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/report.xlsx?start=${start}&end=${end}`, { headers: { Authorization: 'Bearer ' + store.token('family') } });
+    if (!res.ok) throw new Error();
+    const blob = await res.blob(), name = `saathi-report-${start}-to-${end}.xlsx`;
+    if (window.SaathiShare) {
+      const r = new FileReader();
+      r.onload = () => window.SaathiShare(name, r.result.split(',')[1]);
+      r.readAsDataURL(blob);
+    } else {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+  } catch { toast("Couldn't make the report. Please try again."); }
+  btn.disabled = false;
 }
 
 // The same readings as a list, newest first: date, value, and whether it is inside the set limits.
