@@ -78,7 +78,22 @@ Open **http://localhost:8000** and tap **Let's Begin**.
 - Once the elder agrees, the family can tap **Show sample data** to fill the screens.
 - No keys needed to try it. An optional ElevenLabs key gives a better voice.
 
-More detail is in [DETAILS.md](DETAILS.md).
+More detail is in [docs/DETAILS.md](docs/DETAILS.md).
+
+## Project layout
+
+| Path | What is inside |
+|---|---|
+| `main.py` | Server and API |
+| `call_engine.py` | The rules that run each call |
+| `report.py`, `history.py`, `trends.py` | Doctor report, history and alerts |
+| `stt.py`, `tts.py`, `phone.py`, `push.py` | Speech, voice, phone calls, notifications |
+| `static/` | Elder and family screens |
+| `ios/` | iPhone app |
+| `tests/` | Automated tests |
+| `docs/` | Screenshots and detailed notes |
+| `video/` | Scripts that make the guide videos |
+| `round2-prototype/` | Earlier version |
 
 ## 🔒 Privacy and limits
 

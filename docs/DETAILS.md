@@ -1,6 +1,6 @@
 # Saathi: developer notes
 
-Detailed notes on how things work. Some screens have been redesigned since these were written; the [README](README.md) is the current overview.
+Detailed notes on how things work. Some screens have been redesigned since these were written; the [README](../README.md) is the current overview.
 
 ## Run
 
