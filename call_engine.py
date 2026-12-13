@@ -22,12 +22,27 @@ ATTN += ['takleef', 'taklif', 'dikkat', 'soojan', 'sujan', 'swelling', 'ghabra',
 # Here the "no" is the complaint itself: no sleep, no appetite
 ATTN_LACK = re.compile(r'(neend|bhookh|bhook)\s+(\S+\s+)?(nahi|nahin|nhi)|(नींद|भूख)\s+(\S+\s+)?(नहीं|नही)')
 
+# Numbness elsewhere (a leg that went to sleep) is a complaint, not an emergency
+ATTN += ['sunn ho', 'sunn pad', 'jhanjhan', 'numb', 'सुन्न', 'झनझन']
+
+# Heart and stroke warning signs that one keyword cannot name: chest, a numb arm or face, a crooked face,
+# slurred speech, paralysis. "haath sunn nahi hai" is a denial, so a "no" right after the sign cancels it.
+_END = r'[^\s,।.]*(?![^\s,।.])(?!\s+(?:\S+\s+)?(?:nahi|nahin|nhi|नहीं|नही))'   # rest of the word, not denied
+_PART = r'(?:haath|hath|baazu|bazu|\barm\b|\bhand\b|\bmuh\b|munh|mooh|chehra|\bface\b|\bside\b|taraf|हाथ|बाज़ू|बाजू|मुँह|मुंह|चेहर|तरफ)'
+SIGNS = re.compile(
+    r'\b(?:chhati|chhaati|chaati|chati)\b|छाती'
+    rf'|{_PART}.{{0,25}}?(?:\bsunn|\bnumb|सुन्न|jhanjhan|झनझन){_END}'
+    r'|(?<!no )\bnumb(?:ness)?\s+(?:(?:in|on)\s+)?(?:(?:my|the|one|left|right)\s+)*(?:arm|hand|face|side)'
+    rf'|(?:\bmuh\b|munh|mooh|chehra|\bface\b|मुँह|मुंह|चेहर).{{0,20}}?(?:tedh|\bteda|latak|crooked|droop|टे[ढढ़]|लटक){_END}'
+    r'|(?:zubaa?n|zaban|jubaa?n|awaa?z|bolne|speech|ज़बान|जबान|ज़ुबान|जुबान|आवाज|आवाज़|बोलने).{0,20}?(?:ladkhad|atak|slur|ल[डड़]़?ख|अटक)'
+    r'|slurred|lakwa|laqwa|लकवा|paraly')
+
 # "I have no pain" is not a complaint. A symptom counts as denied only when the "no" follows it directly, and is not
 # followed by a word that turns it round ("dard nahi ja raha": the pain is not going). Breathing and fainting are never
 # treated as denied: "saans nahi aa rahi" is the emergency.
 _SYM = (r'(?:dard|pain|chakkar|chakar|bukhar|bukhaar|ulti|kamzori|takleef|taklif|dikkat|soojan|sujan|khansi|jalan|ghabrahat|'
         r'दर्द|चक्कर|बुखार|बुख़ार|उल्टी|कमज़ोरी|कमजोरी|तकलीफ़|तकलीफ|दिक्कत|सूजन|खांसी|खाँसी|जलन|घबराहट)')
-_WHERE = r'(?:(?:seene|seena|sine|chest|pet|sir|sar|ghutne|ghutno|kamar|सीने|सीना|पेट|सिर|सर|घुटने|घुटनों|कमर)\s+(?:mein|me|main|में|का|ka|ki|की)\s+)?'
+_WHERE = r'(?:(?:seene|seena|sine|chest|chhati|chaati|pet|sir|sar|ghutne|ghutno|kamar|सीने|सीना|छाती|पेट|सिर|सर|घुटने|घुटनों|कमर)\s+(?:mein|me|main|में|का|ka|ki|की)\s+)?'
 DENIED = re.compile(
     rf'{_WHERE}(?:(?:koi|कोई)\s+)?{_SYM}\s+(?:(?:bhi|to|toh|भी|तो|वगैरह)\s+)?(?:nahi|nahin|nhi|nai|नहीं|नही)(?![a-zऀ-ॣ])'
     r'(?!\s+(?:kam|band|utar|utr|mit|chhod|chod|कम|बंद|उतर|मिट|छोड़|ja|jaa|jata|ruk|gaya|gayi|sah|seh|sehen|bardasht|jhel|जा|रुक|गया|गई|सह|सहा|सहन|बर्दाश्त|झेल))'
@@ -203,6 +218,10 @@ def has_any(t, keys):
 def heard(t):
     """The answer without the symptoms they said they do NOT have."""
     return ' '.join(DENIED.sub(' ', t).split())
+
+
+def is_urgent(t):
+    return has_any(t, URGENT) or bool(SIGNS.search(t))
 
 
 def is_complaint(t):
@@ -439,7 +458,7 @@ def reply(st, text):
     line = Line()
     step = st['step']
     h = heard(t)
-    urgent = has_any(h, URGENT)
+    urgent = is_urgent(h)
 
     # ----- help message (elder-initiated) -----
     if step == 'help':
@@ -455,7 +474,7 @@ def reply(st, text):
             return say(st, line.add('help_again'))
         if not YES.search(t):
             return say(st, line.add('send_it').add('yes_or_no'))
-        raise_level(st, 'urgent' if has_any(heard(norm(st['help_msg'])), URGENT) else 'attention')
+        raise_level(st, 'urgent' if is_urgent(heard(norm(st['help_msg']))) else 'attention')
         if st['level'] == 'urgent':  # 112 advice first, said once
             line.add('help_sent').add('advice').raw('Ye emergency seva nahi hai.', 'ये इमरजेंसी सेवा नहीं है।', "This isn't an emergency service.")
         else:

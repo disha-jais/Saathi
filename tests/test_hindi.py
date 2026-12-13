@@ -128,3 +128,22 @@ def test_calls_work_whatever_wording_is_picked():
         st, _ = say("theek hoon", "haan", "bp", "150 95", "haan", "nahi")
         s = c.summary(dict(st, status="answered"))
         assert st["done"] and s["med"] == "taken" and s["readings"][0]["s"] == 150
+
+
+@pytest.mark.parametrize('said', [
+    'छाती में भारीपन लग रहा है', 'chhati bhari lag rahi hai', 'बाएँ हाथ में झनझनाहट है', 'baaya haath sunn ho gaya hai',
+    'बायाँ हाथ सुन्न हो गया है', 'मुँह टेढ़ा लग रहा है', 'muh tedha ho gaya', 'my left arm is numb',
+    'there is numbness in my face', 'ज़बान लड़खड़ा रही है', 'lakwa jaisa lag raha hai'])
+def test_heart_and_stroke_signs_are_urgent(said):
+    st, _ = c.start('checkin', 'Sharma', 'hindi')
+    st, _ = c.reply(st, said)
+    assert st['level'] == 'urgent'
+
+
+@pytest.mark.parametrize('said', [
+    'haath sunn nahi hai', 'मुँह टेढ़ा नहीं है', 'छाती में कोई दर्द नहीं है', 'no numbness in my arm',
+    'main theek hoon, sunna hai gaana', 'pair sunn ho gaya tha', 'haan sab badhiya hai'])
+def test_not_every_mention_is_urgent(said):
+    st, _ = c.start('checkin', 'Sharma', 'hindi')
+    st, _ = c.reply(st, said)
+    assert st['level'] != 'urgent'
