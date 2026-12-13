@@ -1834,6 +1834,13 @@ document.addEventListener('click', async ev => {
   } catch { b.disabled = false; b.textContent = "Couldn't load the recording. Tap to try again"; }
 });
 
+// A recording stops as soon as it is no longer on screen (another tab or page, a redraw) or the app is left.
+const playing = new Set();
+const stopHidden = () => playing.forEach(a => { if (!a.isConnected || !a.getClientRects().length || document.hidden) { a.pause(); playing.delete(a); } });
+document.addEventListener('play', ev => { if (ev.target.matches?.('audio.voice')) playing.add(ev.target); }, true);
+document.addEventListener('visibilitychange', stopHidden);
+new MutationObserver(() => playing.size && stopHidden()).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'] });
+
 // ---------- install + phone notifications ----------
 // The service worker (/sw.js) shows notifications the server sends, even when Saathi is closed.
 // Needs a secure page: localhost or https (not http://<wifi-ip>).
