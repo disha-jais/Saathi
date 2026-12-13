@@ -802,3 +802,17 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
   .who .watchhow { margin-top: 8px; min-height: 42px; padding: 6px 18px; }
   .screen.who .foot p:first-child { padding: 6px 0; }
 }
+
+/* Choice screen: room to breathe. Spaces shrink with the screen height, so it still fits a small phone. */
+.who h1[data-t=whoTitle] { margin-top: clamp(4px, 2.4vh, 22px); }
+.who .whosub { margin: -2px 0 0; }
+.who .halves { margin-top: clamp(8px, 2.5vh, 24px); gap: clamp(12px, 2.6vh, 22px); }
+.who .half { padding: clamp(14px, 2.4vh, 21px) 14px clamp(14px, 2.4vh, 21px) 18px; gap: 16px; }
+.who .half .pic { width: 54px; height: 54px; font-size: 1.6rem; }
+.who .half .txt { gap: 8px; }
+.who .watchhow { margin-top: clamp(10px, 2.6vh, 26px); }
+@media (max-height: 640px) {
+  .who .half { padding-top: 10px; padding-bottom: 10px; gap: 12px; }
+  .who .half .pic { width: 44px; height: 44px; font-size: 1.35rem; }
+  .who .half .txt { gap: 4px; }
+}
