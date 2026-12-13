@@ -1078,16 +1078,8 @@ async function familyHome(e, myName) {
       ${actions(c)}
     </div>`).join('');
 
-  // 1a. this week at a glance
-  const wk = $('#weekCard');
-  wk.hidden = !week || !calls.some(c => c.kind === 'checkin' && c.started_at.slice(0, 10) >= week.start);
-  if (week) {
-    const d = iso => new Date(iso + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-    const ICON = { checkins: '📞', bp: '❤️', sugar: '🩸', med: '💊', messages: '💬' };
-    wk.innerHTML = `<h2>🗓️ This week <span class="meta">${d(week.start)} to ${d(week.end)}</span></h2>
-      <ul class="weekrows">${week.rows.map(r => `<li class="${r.tone}"><span>${ICON[r.key] || ''} ${esc(r.label)}</span><b>${r.value.split(' · ').map(esc).join('<br>')}</b></li>`).join('')}</ul>
-      <p class="meta">Compared with the week before. Self-reported, not a medical assessment.</p>`;
-  }
+  // 1a. this week, day by day
+  weekCard(e, week);
 
   // 1b. patterns over several days
   $('#trendCards').innerHTML = trends.map(t => `
@@ -1360,6 +1352,36 @@ async function historyScreen(e) {
 }
 
 function goHome() { famView = 'home'; familyRefresh(); }
+
+// "This week": one day at a time, today unless the family picks another from the week strip or the calendar.
+let weekDay = null, weekFor = null;   // the picked day ("2026-12-14"), and whose it is
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function weekCard(e, week) {
+  const card = $('#weekCard'); if (!card) return;
+  card.hidden = !e.accepted || !e.consent.share;
+  if (card.hidden) return;
+  if (weekFor !== store.token('family')) { weekFor = store.token('family'); weekDay = null; }
+  const L = e.family_label, today = isoDay(new Date()), sel = weekDay || today, picked = new Date(sel + 'T12:00');
+  const monday = new Date(picked); monday.setDate(picked.getDate() - (picked.getDay() + 6) % 7);
+  const days = [...Array(7)].map((_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
+  const word = (d, o) => d.toLocaleDateString('en-IN', o);
+  const range = await api(`/api/history?start=${isoDay(days[0])}&end=${isoDay(days[6])}`).catch(() => null);
+  if (store.role !== 'family' || !card.isConnected || (weekDay || today) !== sel) return;   // they have moved on
+  const calls = range?.calls || [], on = iso => calls.filter(c => isoDay(new Date(c.started_at)) === iso);
+  const mine = on(sel);
+  card.innerHTML = `<h2>🗓️ This week <span class="meta">${word(days[0], { day: 'numeric', month: 'short' })} to ${word(days[6], { day: 'numeric', month: 'short' })}</span></h2>
+    <label class="datepick"><span>Pick a date</span><input type="date" id="weekDate" max="${today}" value="${sel}"></label>
+    <div class="daystrip">${days.map(d => { const iso = isoDay(d);
+      return `<button type="button" data-day="${iso}" aria-pressed="${iso === sel}" class="${on(iso).length ? 'has' : ''}"${iso > today ? ' disabled' : ''}><small>${word(d, { weekday: 'narrow' })}</small><b>${d.getDate()}</b></button>`; }).join('')}</div>
+    <h3>${word(picked, { weekday: 'long', day: 'numeric', month: 'long' })}${sel === today ? ' · Today' : ''}</h3>
+    <div class="dayitems">${!range ? '<p>Could not load this day. Try again.</p>' : mine.length ? mine.map(c => `<div class="dayitem">${timelineItem(c, L)}</div>`).join('')
+      : `<p>${sel === today ? 'Nothing yet today.' : 'No check-in on this day.'}</p>`}</div>
+    ${week && isoDay(days[0]) === week.start ? `<details class="weeksum"><summary>Compare with last week</summary>
+      <ul class="weekrows">${week.rows.map(r => `<li class="${r.tone}"><span>${esc(r.label)}</span><b>${r.value.split(' · ').map(esc).join('<br>')}</b></li>`).join('')}</ul></details>` : ''}`;
+  const pick = iso => { if (iso && iso <= today) { weekDay = iso === today ? null : iso; weekCard(e, week); } };
+  card.querySelectorAll('[data-day]').forEach(b => b.onclick = () => pick(b.dataset.day));
+  $('#weekDate').onchange = ev => pick(ev.target.value);
+}
 
 function timelineItem(c, L) {
   const s = c.summary, t = `<span class="meta">${clock(c.started_at)}</span>`;

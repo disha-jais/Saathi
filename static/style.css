@@ -827,3 +827,17 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .bigcall .face { transition: background-color .15s, color .15s; }
 .bigcall:active .face { background: var(--brand); color: #fff; }
 @media (hover:hover) { .bigcall:hover .face { background: var(--brand); color: #fff; } }
+
+/* This week: a date picker, seven days to tap, then that day's details. */
+.datepick { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 14px; font-weight: 600; }
+.datepick input { flex: 1; max-width: 200px; margin: 0; }
+.daystrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 18px; }
+.daystrip button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 60px; margin: 0; padding: 8px 0; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); box-shadow: none !important; }
+.daystrip button small { font-size: .75rem; opacity: .7; }
+.daystrip button b { font-size: 1.05rem; }
+.daystrip button.has::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.daystrip button[aria-pressed=true], .daystrip button[aria-pressed=true]:hover { background: var(--brand) !important; border-color: var(--brand); color: #fff !important; }
+.daystrip button:disabled { opacity: .35; }
+.dayitem + .dayitem { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.weeksum { margin-top: 18px; }
+.datepick input[type=date] { min-height: 48px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; }
