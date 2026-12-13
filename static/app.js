@@ -1320,6 +1320,9 @@ async function historyScreen(e) {
     $('#summaryText').value = h.doctor_summary;
     $('#copySummary').onclick = () => copyText(h.doctor_summary);
     $('#excelReport').onclick = ev => excelReport(ev.currentTarget, h.start, h.end);
+    const pv = $('#xlPreview');
+    pv.ontoggle = () => { if (pv.open) excelPreview(h.start, h.end); };
+    if (pv.open) excelPreview(h.start, h.end);
   }
 
   // timeline, newest day first
@@ -1461,6 +1464,31 @@ async function excelReport(btn, start, end) {
     }
   } catch { toast("Couldn't make the report. Please try again."); }
   btn.disabled = false;
+}
+
+// The report's sheets on screen, one tab each, so the family sees it before sending it.
+async function excelPreview(start, end) {
+  const tabsEl = $('#xlTabs'), box = $('#xlSheet');
+  let r;
+  try { r = await api(`/api/report?start=${start}&end=${end}`); }
+  catch (ex) { return toast(ex.message); }
+  const draw = n => {
+    const s = r.sheets[n];
+    tabsEl.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+    // On a phone the date and weekday share one cell, so the important columns fit.
+    const join = s.headings[1] === 'Day';
+    const order = s.headings.map((_, i) => i).filter(i => !(join && i === 1));
+    const t = s.headings.indexOf('Time');     // least needed at a glance: last
+    if (t >= 0) order.push(...order.splice(order.indexOf(t), 1));
+    const fit = cells => order.map(i => join && i === 0 ? `${cells[0]}${cells[1] ? '\n' + cells[1] : ''}` : cells[i]);
+    const head = order.map(i => s.headings[i]);
+    box.innerHTML = `<table class="${n ? '' : 'xlfacts'}">${n ? `<thead><tr>${head.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead>` : ''}
+      <tbody>${s.rows.map(row => `<tr class="${row.red ? 'out' : ''}">${fit(row.cells).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    box.scrollLeft = box.scrollTop = 0;
+  };
+  tabsEl.innerHTML = r.sheets.map(s => `<button type="button" data-raw>${esc(s.name)}</button>`).join('');
+  tabsEl.querySelectorAll('button').forEach((b, i) => b.onclick = () => draw(i));
+  draw(0);
 }
 
 // The same readings as a list, newest first: date, value, and whether it is inside the set limits.

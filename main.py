@@ -1370,11 +1370,10 @@ def remove_sample(me=Depends(whoami)):
     return dict(count=0)
 
 
-@app.get("/api/report.xlsx")
-def get_report(start: str | None = None, end: str | None = None, me=Depends(whoami)):
-    """The doctor's Excel report for a date range. Family only, and only while the elder is sharing."""
+def report_inputs(me, start, end):
+    """What the doctor's report is made from. Family only, and only while the elder is sharing."""
     if me["role"] != "family":
-        raise HTTPException(403, "Only the family can download the report")
+        raise HTTPException(403, "Only the family can see the report")
     try:
         d2 = date.fromisoformat(end) if end else history.today()
         d1 = date.fromisoformat(start) if start else d2 - timedelta(days=29)
@@ -1391,7 +1390,20 @@ def get_report(start: str | None = None, end: str | None = None, me=Depends(whoa
                WHERE d.elder_id = ? AND d.day >= ? AND d.day <= ? ORDER BY d.day, r.time""",
             (me["elder_id"], d1.isoformat(), d2.isoformat()))]
         sample = sample_count(con, me["elder_id"]) > 0
-    data = report.build(e["name"], calls, doses, d1, d2, sample)
+    return e["name"], calls, doses, d1, d2, sample
+
+
+@app.get("/api/report")
+def preview_report(start: str | None = None, end: str | None = None, me=Depends(whoami)):
+    """The same sheets as the Excel file, for the preview in the app."""
+    return dict(sheets=report.sheets(*report_inputs(me, start, end)))
+
+
+@app.get("/api/report.xlsx")
+def get_report(start: str | None = None, end: str | None = None, me=Depends(whoami)):
+    """The doctor's Excel report for a date range."""
+    name, calls, doses, d1, d2, sample = report_inputs(me, start, end)
+    data = report.build(name, calls, doses, d1, d2, sample)
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="saathi-report-{d1}-to-{d2}.xlsx"', "Cache-Control": "no-store"})
 

@@ -896,3 +896,25 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .chartcard table.readings tr.out .val { color: #9B1F1F; }
 .chartcard table.readings tr.out .flag { background: var(--red); color: #fff; }
 .chartcard table.readings td b { white-space: nowrap; }
+
+/* Doctor report: two clear fold buttons and a spreadsheet-like preview. */
+#doctorCard .fold summary { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 16px; border-radius: 999px; background: #E5ECE3; color: #1B4640; list-style: none; text-decoration: none; }
+#doctorCard .fold summary::-webkit-details-marker { display: none; }
+#doctorCard .fold summary::after { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg); }
+#doctorCard .fold[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+#doctorCard .fold { margin: 12px 0; }
+.xltabs { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 8px; padding-bottom: 4px; }
+.xltabs button { flex: none; width: auto; margin: 0; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); font-size: .9rem; font-weight: 700; }
+.xltabs button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.xlwrap { overflow: auto; max-height: 420px; border: 1px solid #D5DDD8; border-radius: 12px; background: #fff; }
+#doctorCard .xlwrap table { width: max-content; min-width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .85rem; }
+#doctorCard .xlwrap th { position: sticky; top: 0; padding: 10px; border: 0; background: #245B55; color: #fff; text-align: left; white-space: nowrap; }
+#doctorCard .xlwrap td { max-width: 220px; padding: 9px 10px; border: 0; border-bottom: 1px solid #E3E9E5; vertical-align: top; white-space: pre-line; }
+#doctorCard .xlwrap tbody tr:nth-child(even) td { background: #F4F1E8; }
+#doctorCard .xlwrap tbody tr.out td { background: #FDECEA; color: #9B1F1F; }
+#doctorCard .xlwrap table.xlfacts { width: 100%; }
+#doctorCard .xlwrap table.xlfacts td { max-width: none; }
+#doctorCard .xlwrap table.xlfacts td:first-child { font-weight: 700; width: 45%; }
+#doctorCard .xlwrap th, #doctorCard .xlwrap td { padding: 9px 7px; font-size: .8rem; }
+#doctorCard .xlwrap td { max-width: 150px; }
+#doctorCard .xlwrap table.xlfacts td { max-width: none; white-space: normal; }

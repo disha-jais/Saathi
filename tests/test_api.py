@@ -794,7 +794,10 @@ def test_excel_report_lists_days_medicine_and_problems_for_family_only(pair):
     r = c.get("/api/report.xlsx", headers=F)
     assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
     wb = load_workbook(io.BytesIO(r.content))
-    assert wb.sheetnames == ["Summary", "Daily log", "Medicines"]
+    assert wb.sheetnames == ["Summary", "Medicines", "Problems", "BP and sugar", "Daily log"]
     log = wb["Daily log"]
-    row = dict(zip([x.value for x in log[1]], [x.value for x in log[2]]))
-    assert row["Medicine"] == "Missed" and "dard" in row["Problem they mentioned"] and row["Blood pressure"] == "172/106"
+    row = dict(zip([x.value for x in log[4]], [x.value for x in log[5]]))
+    assert row["Medicine"] == "Missed" and "dard" in row["Problem mentioned"] and row["Blood pressure"] == "172/106"
+    preview = c.get("/api/report", headers=F).json()["sheets"]
+    assert [s["name"] for s in preview] == wb.sheetnames and preview[3]["rows"][0]["cells"][-1] == "High BP"
+    assert c.get("/api/report", headers=E).status_code == 403
