@@ -90,6 +90,6 @@ More detail is in [DETAILS.md](DETAILS.md).
 
 FastAPI · SQLite · WebSockets · HTML/JS · SwiftUI
 
-## From Round 2 to the finale
+## Earlier version
 
-The Round 2 prototype (29–30 November) is kept in [`round2-prototype/`](round2-prototype/). The app here was built after it, from 7 December; the commit history shows each step.
+[`round2-prototype/`](round2-prototype/) is the Round 2 prototype. This app is the rebuild.
