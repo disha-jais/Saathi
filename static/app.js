@@ -711,7 +711,7 @@ function familyGlance(e, calls, reminders) {
 function patPeek(concern) {
   const box = $('#patPeek'); if (!box) return;
   box.hidden = !concern;
-  if (concern) box.innerHTML = `<b>✏️ Pattern noticed</b><span>${esc(concern.title)}. ${esc(concern.detail)}</span><small>Worth telling the doctor. This is not a diagnosis.</small>`;
+  if (concern) box.innerHTML = `<b>🔍 Pattern noticed</b><span>${esc(concern.title)}. ${esc(concern.detail)}</span><small>Worth telling the doctor. This is not a diagnosis.</small>`;
   box.onclick = () => $('.tabs [data-go=alerts]').click();
 }
 
