@@ -1790,7 +1790,9 @@ const voiceRec = {
   r: null,
   on() { return !!this.r; },
   start(stream) {
-    if (!stream || !ME?.consent?.record || !window.MediaRecorder || this.r) return;
+    if (!ME?.consent?.record || this.r) return;
+    if (window.SaathiRecorder) { this.r = 'app'; window.SaathiRecorder.start(); return; }   // the iPhone app records itself
+    if (!stream || !window.MediaRecorder) return;
     const r = new MediaRecorder(stream); r.chunks = [];
     r.ondataavailable = e => { if (e.data.size) r.chunks.push(e.data); };
     this.r = r;
@@ -1802,6 +1804,7 @@ const voiceRec = {
   stop(keep) {
     const r = this.r; this.r = null;
     if (!r) return Promise.resolve(null);
+    if (r === 'app') return window.SaathiRecorder.stop(keep);
     return new Promise(done => {
       r.onstop = () => done(keep ? new Blob(r.chunks, { type: r.mimeType || 'audio/webm' }) : null);
       try { r.stop(); } catch { done(null); }

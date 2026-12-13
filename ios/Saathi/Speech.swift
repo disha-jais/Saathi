@@ -10,6 +10,7 @@ final class Speech: NSObject, WKScriptMessageHandler {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var current: Int?   // the page's recognizer that is listening now
+    private let tape = Tape()   // the elder's own voice, kept only while the page asks for it
 
     static let script = """
     (() => {
@@ -33,6 +34,18 @@ final class Speech: NSObject, WKScriptMessageHandler {
         else { delete all[id]; r.closed?.(); r.onend?.(); }
       };
       window.SpeechRecognition = window.webkitSpeechRecognition = NativeRecognition;
+      // The elder's recording for the family. The web page has no microphone over plain http, so the app keeps it.
+      window.SaathiRecorder = {
+        start() { post({ cmd: 'recStart' }); },
+        stop(keep) {
+          return new Promise(done => {
+            const give = up => { clearTimeout(timer); window.__saathiRecording = null; done(up); };
+            const timer = setTimeout(() => give(null), 4000);
+            window.__saathiRecording = b64 => give(b64 ? new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'audio/wav' }) : null);
+            post({ cmd: 'recStop', keep });
+          });
+        },
+      };
       // The iPhone interrupts a clip that starts while it changes from recording to playing; the page would then fall
       // back to the phone's own voice. So: wait for the mic to close, and try again if the clip is still cut off.
       // `log` shows in Xcode's console which voice is speaking.
@@ -68,6 +81,14 @@ final class Speech: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         if let body = message.body as? [String: Any], body["cmd"] as? String == "log" {
             return NSLog("Saathi voice: %@", body["text"] as? String ?? "")
+        }
+        if let body = message.body as? [String: Any], body["cmd"] as? String == "recStart" {
+            return tape.start()
+        }
+        if let body = message.body as? [String: Any], body["cmd"] as? String == "recStop" {
+            let wav = tape.stop(keep: body["keep"] as? Bool == true)
+            web?.evaluateJavaScript("window.__saathiRecording?.('\(wav?.base64EncodedString() ?? "")')")
+            return
         }
         guard let body = message.body as? [String: Any],
               let command = body["cmd"] as? String, let id = body["id"] as? Int else { return }
@@ -110,7 +131,11 @@ final class Speech: NSObject, WKScriptMessageHandler {
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { return fail(id, "audio-capture", "no microphone input") }
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+            let tape = self.tape
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                request.append(buffer)
+                tape.add(buffer)
+            }
             self.engine = engine
             engine.prepare()
             try engine.start()
@@ -160,5 +185,60 @@ final class Speech: NSObject, WKScriptMessageHandler {
         guard let data = try? JSONSerialization.data(withJSONObject: [id, type, text, final]),
               let args = String(data: data, encoding: .utf8) else { return }
         web?.evaluateJavaScript("window.__saathiSpeech?.(...\(args))")
+    }
+}
+
+/// Collects microphone buffers as 16 kHz mono 16-bit sound and hands them over as one WAV file.
+/// Buffers arrive on the audio thread, so everything goes through a lock.
+private final class Tape {
+    private let lock = NSLock()
+    private var sound = Data()
+    private var on = false
+    private var converter: AVAudioConverter?
+    private let out = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
+    private let limit = 5 * 1024 * 1024   // the server takes up to 6 MB, about two and a half minutes of talking
+
+    func start() {
+        lock.lock(); defer { lock.unlock() }
+        sound = Data()
+        on = true
+    }
+
+    func stop(keep: Bool) -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        let taken = sound
+        sound = Data()
+        on = false
+        return keep && !taken.isEmpty ? Self.wav(taken) : nil
+    }
+
+    func add(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); defer { lock.unlock() }
+        guard on, sound.count < limit else { return }
+        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: out) }
+        let room = AVAudioFrameCount(Double(buffer.frameLength) * out.sampleRate / buffer.format.sampleRate) + 32
+        guard let converter, let small = AVAudioPCMBuffer(pcmFormat: out, frameCapacity: room) else { return }
+        var given = false
+        var error: NSError?
+        converter.convert(to: small, error: &error) { _, status in
+            status.pointee = given ? .noDataNow : .haveData
+            if given { return nil }
+            given = true
+            return buffer
+        }
+        guard error == nil, let samples = small.int16ChannelData else { return }
+        sound.append(Data(bytes: samples[0], count: Int(small.frameLength) * 2))
+    }
+
+    private static func wav(_ pcm: Data) -> Data {
+        var file = Data()
+        func text(_ s: String) { file.append(contentsOf: Array(s.utf8)) }
+        func number<T: FixedWidthInteger>(_ n: T) { withUnsafeBytes(of: n.littleEndian) { file.append(contentsOf: $0) } }
+        text("RIFF"); number(UInt32(36 + pcm.count)); text("WAVEfmt ")
+        number(UInt32(16)); number(UInt16(1)); number(UInt16(1))           // plain PCM, one channel
+        number(UInt32(16000)); number(UInt32(32000)); number(UInt16(2)); number(UInt16(16))
+        text("data"); number(UInt32(pcm.count))
+        file.append(pcm)
+        return file
     }
 }
