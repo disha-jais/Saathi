@@ -4,6 +4,8 @@ Saathi calls an elder every day and asks, in Hindi, Hinglish or English, how the
 
 Built for Scaler × Wispr "India Runs on Voice".
 
+**From Round 2 to the finale:** the Round 2 prototype (29–30 November) is kept in [`round2-prototype/`](round2-prototype/). The app here was built after it, from 7 December; the commit history shows each step.
+
 ## What we built on top of the speech APIs
 
 - A rule-based call engine (`call_engine.py`): no AI decides anything in the call. It reads numbers back, understands spoken numbers and negation, flags danger words, and remembers the last complaint.
