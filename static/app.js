@@ -1191,7 +1191,7 @@ async function familySample(e) {
     : 'No check-ins yet. See how Saathi looks with a month of made-up ones.';
   app.querySelectorAll('[data-sample]').forEach(b => {
     b.hidden = !e.accepted;
-    b.textContent = count ? '🧹 Remove sample data' : '👀 Show sample data';
+    b.textContent = count ? '🧹 Remove sample data' : 'Show sample data';
     b.onclick = async () => {
       if (count && !confirm('Remove the made-up sample check-ins? Real check-ins stay.')) return;
       b.disabled = true;
