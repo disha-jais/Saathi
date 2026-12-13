@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <!-- debug demo build: the server is the laptop on the same network, over http -->
+    <key>NSAllowsArbitraryLoadsInWebContent</key><true/>
+    <key>NSAllowsLocalNetworking</key><true/>
+  </dict>
+  <key>NSLocalNetworkUsageDescription</key><string>Saathi connects to the computer running its server.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Saathi listens to your answers during the call.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Saathi turns your answers into text.</string>
+</dict>
+</plist>

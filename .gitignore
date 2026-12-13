@@ -1,0 +1,17 @@
+# local data: phone numbers, device tokens
+saathi.db
+*.db
+
+# Python
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+
+# secrets
+.env
+.env.*
+
+.DS_Store
+tts_cache/
+video/.cache/

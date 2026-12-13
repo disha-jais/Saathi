@@ -1,0 +1,7 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+httpx>=0.27          # Web Push and Twilio requests
+PyJWT>=2.8           # VAPID signature for Web Push
+cryptography>=42     # Web Push encryption (RFC 8291)
+openpyxl>=3.1        # the doctor's Excel report
+pytest>=8            # tests only

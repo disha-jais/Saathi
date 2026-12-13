@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Saathi</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="theme-color" content="#245B55">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Saathi">
+</head>
+<body>
+<div class="devswitch" id="devSwitch" role="group" aria-label="Phone type" hidden>
+  <button data-dev="touch">📱 Smartphone</button><button data-dev="keypad">☎️ Keypad phone</button>
+</div>
+<div class="phone">
+<div class="phone-screen" id="screen">
+<main id="app" aria-live="polite"></main>
+</div>
+<div class="keys" id="keys" hidden>
+  <div class="softrow">
+    <button class="kgreen" data-key="green" aria-label="Green key: answer or speak">📞</button>
+    <span class="knav" aria-hidden="true"></span>
+    <button class="kred" data-key="red" aria-label="Red key: decline or end call">📞</button>
+  </div>
+  <div class="digits">
+    <button data-key="1" aria-label="1: haan (yes)">1</button><button data-key="2" aria-label="2: nahi (no)">2<small>abc</small></button><button tabindex="-1" data-key="3">3<small>def</small></button>
+    <button tabindex="-1" data-key="4">4<small>ghi</small></button><button tabindex="-1" data-key="5">5<small>jkl</small></button><button tabindex="-1" data-key="6">6<small>mno</small></button>
+    <button tabindex="-1" data-key="7">7<small>pqrs</small></button><button tabindex="-1" data-key="8">8<small>tuv</small></button><button tabindex="-1" data-key="9">9<small>wxyz</small></button>
+    <button tabindex="-1" data-key="*">*</button><button tabindex="-1" data-key="0">0</button><button tabindex="-1" data-key="#">#</button>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="langSwitch" class="langswitch" hidden>
+  <button type="button" id="langBtn" aria-haspopup="true" aria-expanded="false" aria-label="Language / भाषा"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg><span id="langName">English</span><span class="langarrow" aria-hidden="true">▾</span></button>
+  <div id="langMenu" role="group" aria-label="Language / भाषा" hidden><button type="button" data-lang="english">English</button><button type="button" data-lang="hindi" lang="hi">हिन्दी</button><button type="button" data-lang="hinglish">Hinglish</button></div>
+</div>
+<div class="sheetback" id="settingsSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle" data-t="sTitle"></h2>
+    <p class="label" data-t="sSize"></p>
+    <div id="sizeSlide">
+      <div class="sizeslide"><span class="aa0" aria-hidden="true">A</span><input type="range" id="sizeRange" min="0" max="3" step="1" data-t-label="sSize"><span class="aa3" aria-hidden="true">A</span></div>
+      <p class="sizename" id="sizeName" aria-live="polite"></p>
+    </div>
+    <div class="sizepick" id="sizeButtons" role="radiogroup" aria-label="Text size">
+      <button role="radio" data-size="0"><span class="aa0">A</span><small data-t="sz0"></small></button>
+      <button role="radio" data-size="1"><span class="aa1">A</span><small data-t="sz1"></small></button>
+      <button role="radio" data-size="2"><span class="aa2">A</span><small data-t="sz2"></small></button>
+      <button role="radio" data-size="3"><span class="aa3">A</span><small data-t="sz3"></small></button>
+    </div>
+    <div id="sheetVoice"></div>
+    <button class="primary wide" id="sheetDone" data-t="sDone"></button>
+  </div>
+</div>
+</div>
+
+<!-- ===== Welcome ===== -->
+<template id="t-welcome">
+  <section class="screen who">
+    <div class="hero" id="hero">
+      <div class="artbox"><span class="ring1" aria-hidden="true"><span class="ring2"><span class="herologo" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40"><g stroke="#245B55" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span></span></span><p class="bigname">Saathi</p><div class="tagline"><p data-t="heroTitle"></p><p data-t="heroSub"></p></div></div>
+      <button type="button" class="start" id="getStarted" data-t="heroStart"></button>
+    </div>
+    <button type="button" class="backarrow" id="whoBack" aria-label="Back">←</button>
+    <h1 data-t="whoTitle"></h1>
+    <p class="whosub" data-t="whoSub"></p>
+    <div class="halves">
+      <button class="half me" data-role="elder"><span class="pic" aria-hidden="true">📞</span><span class="txt"><b data-t="meTitle"></b><small data-t="meSub"></small></span><span class="arrow" aria-hidden="true">›</span></button>
+      <button class="half kin" data-role="family"><span class="pic" aria-hidden="true">🏡</span><span class="txt"><b data-t="kinTitle"></b><small data-t="kinSub"></small></span><span class="arrow" aria-hidden="true">›</span></button>
+    </div>
+    <button type="button" class="watchhow" id="watchHow" data-t="heroWatch"></button>
+    <footer class="foot">
+      <p><span data-t="notSos"></span> <a href="tel:112"><span data-t="sosBefore"></span> <u data-t="call112"></u><span data-t="sosAfter"></span></a></p>
+      <p class="pills"><a href="/static/privacy.html" data-t="lPrivacy"></a><a href="/static/terms.html" data-t="lTerms"></a></p>
+    </footer>
+  </section>
+</template>
+
+<!-- ===== Elder setup (4 short steps) ===== -->
+<template id="t-setup">
+  <section class="screen">
+    <div class="steps" aria-hidden="true"><i></i><i></i><i></i></div>
+    <form id="setup" novalidate>
+      <fieldset data-step="1">
+        <legend id="setupTitle">Set up Saathi for your parent</legend>
+        <label id="yourName">Your name<input name="your_name" autocomplete="given-name" placeholder="For example, Priya"></label>
+        <label>Their full name<input name="name" autocomplete="off" placeholder="For example, Sunita Sharma" required></label>
+        <p class="hint" id="greetPreview">Saathi will greet them by name.</p>
+      </fieldset>
+
+      <fieldset data-step="2" hidden>
+        <legend>What do you call them?</legend>
+        <div class="chips" id="labelChips"></div>
+        <input name="family_label_other" placeholder="Or type it, for example Badi Mummy" hidden>
+        <p class="hint">Your screens will use this name, for example "Mummy today".</p>
+      </fieldset>
+
+      <fieldset data-step="3" hidden>
+        <legend>When should Saathi call them?</legend>
+        <label>Their mobile number<input name="phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="98765 43210" required></label>
+        <label>Call time<input name="call_time" type="time" value="09:00" required></label>
+        <span class="label">Which days?</span>
+        <div class="chips" role="radiogroup">
+          <label class="chip"><input type="radio" name="day_mode" value="all" checked> Every day</label>
+          <label class="chip"><input type="radio" name="day_mode" value="some"> Selected days</label>
+        </div>
+        <div class="chips days" id="dayChips" role="group" aria-label="Call days" hidden></div>
+        <span class="label">Language they speak</span>
+        <div class="chips" role="radiogroup">
+          <label class="chip"><input type="radio" name="language" value="hindi" checked> हिन्दी Hindi</label>
+          <label class="chip"><input type="radio" name="language" value="hinglish"> Hinglish</label>
+          <label class="chip"><input type="radio" name="language" value="english"> English</label>
+        </div>
+      </fieldset>
+
+      <p class="error" id="setupError" role="alert" hidden></p>
+      <div class="row">
+        <button type="button" class="ghost" id="back">Back</button>
+        <button type="submit" class="primary" id="next">Next</button>
+      </div>
+    </form>
+      </section>
+</template>
+
+<!-- ===== Elder home ===== -->
+<!-- Words come from static/i18n.js (data-t), in the elder's language. -->
+<template id="t-elder">
+  <section class="screen home">
+    <div class="topbar">
+      <button class="brand" data-home aria-label="Saathi: go to the start screen"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</button>
+      <button class="aa" data-settings aria-label="Text size and voice / अक्षर और आवाज़">Aa</button>
+    </div>
+    <div data-tab="home settings" class="card off" id="delAsk" hidden>
+      <h2 id="delAskText"></h2>
+      <div class="actions"><button id="delYes" class="danger" data-t="delYes"></button><button id="delNo" data-t="delNo"></button></div>
+    </div>
+    <div data-tab="home settings" class="card help" id="patAsk" hidden>
+      <h2 id="patAskText"></h2>
+      <p class="hint" data-t="patAskHint"></p>
+      <div class="actions"><button class="primary" id="patYes" data-t="patYes"></button><button class="ghost" id="patNo" data-t="patNo"></button></div>
+    </div>
+    <div data-tab="home" class="greet">
+      <p id="hello"></p>
+      <h1 data-t="howFeel"></h1>
+    </div>
+    <button data-tab="home" class="bigcall" id="startCall"><span class="halo" aria-hidden="true"><span class="face"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span></span><b id="startLabel"></b></button>
+    <p data-tab="home" class="undercall" id="nextCall"></p>
+    <div data-tab="home" class="card today-card" id="todayElder" hidden></div>
+    <button data-tab="home" class="wide phonecall" id="callMyPhone" data-t="phoneBtn" hidden></button>
+    <button data-tab="home" class="okbtn" id="imOk" hidden><span data-t="imOk"></span><small data-t="imOkHint"></small></button>
+    <div data-tab="home" class="card medcard" id="medCard" hidden></div>
+    <div data-tab="home" class="quick">
+      <h2 data-t="quick"></h2>
+      <div class="tiles" id="quickTiles"></div>
+    </div>
+    <h1 data-tab="meds" data-t="tabMeds"></h1>
+    <h1 data-tab="family" data-t="tabFamily"></h1>
+    <button data-tab="settings" type="button" class="link back" id="elderBack" data-t="obBack"></button>
+    <div data-tab="family" class="card help-card">
+      <h2 data-t="helpTitle"></h2>
+      <button class="big-help" id="helpCall" data-t="helpBtn"></button>
+    </div>
+    <div data-tab="family" class="card sos-card">
+      <h2 data-t="sosTitle"></h2>
+      <div class="sos" id="sosList"></div>
+    </div>
+    <div class="card" data-tab="meds">
+      <h2 data-t="remTitle"></h2>
+      <ul class="rems" id="remList"></ul>
+      <form id="remForm" class="remform" novalidate>
+        <input name="label" maxlength="40" data-t-ph="remPlaceholder" aria-label="Medicine">
+        <input name="time" type="time" value="08:00" aria-label="Time">
+        <button class="primary" type="submit" data-t="remAdd"></button>
+      </form>
+      <p class="hint" id="remHint"></p>
+    </div>
+    <div data-tab="settings" class="card code-card">
+      <h2 data-t="linkTitle"></h2>
+      <p data-t="linkText"></p>
+      <p class="code" id="code" aria-label="Link code"></p>
+      <ul class="people" id="people"></ul>
+    </div>
+    <div class="card" data-tab="settings">
+      <h2 data-t="choices"></h2>
+      <label class="switch"><input type="checkbox" data-consent="calls"><span><b data-t="c_calls"></b></span></label>
+      <div class="schedule" id="schedule">
+        <label class="schedtime"><span data-t="sTime"></span><input type="time" id="schedTime"></label>
+        <span class="label" data-t="sDays"></span>
+        <div class="chips days" id="schedDays" role="group" aria-label="Call days"></div>
+      </div>
+      <label class="switch"><input type="checkbox" data-consent="share"><span><b data-t="c_share"></b></span></label>
+      <label class="switch"><input type="checkbox" data-consent="record"><span><b data-t="c_record"></b></span></label>
+    </div>
+    <div data-tab="home" class="card notify-card" id="notifyCard" hidden>
+      <h2 id="notifyTitle"></h2>
+      <p id="notifyText"></p>
+      <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
+    </div>
+    <p data-tab="home" class="note" data-t="note112"></p>
+    <button data-tab="home" type="button" class="link" id="elderMine" data-t="myChoices"></button>
+    <div data-tab="settings" class="card" id="patOnCard" hidden>
+      <h2 data-t="patTitle"></h2>
+      <p class="hint" data-t="patOnHint"></p>
+      <button class="ghost wide" id="patOff" data-t="patOff"></button>
+    </div>
+    <div data-tab="settings" class="card">
+      <h2 data-t="dataTitle"></h2>
+      <button class="ghost wide" data-reset data-t="resetBtn"></button>
+      <button class="danger wide" id="delHistory" data-t="delHistory"></button>
+      <button class="danger wide" id="delAccount" data-t="delAccount"></button>
+      <p class="hint" data-t="dataHint"></p>
+    </div>
+    <button data-tab="settings" class="link" id="guideElder" data-t="gHelp"></button>
+    <button data-tab="settings" class="ghost wide" data-logout data-t="logout"></button>
+  </section>
+</template>
+
+<!-- ===== Saathi is calling ===== -->
+<template id="t-ring">
+  <section class="screen center ring dial">
+    <h1>Saathi</h1>
+    <p class="lead" data-t="ringTitle"></p>
+    <p class="meta" id="ringTry"></p>
+    <div class="space"></div>
+    <div class="halo ringing" aria-hidden="true"><span class="face shake"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span></div>
+    <div class="space"></div>
+    <button class="okbtn" id="ringOk"><span data-t="imOk"></span></button>
+    <div class="row dialrow">
+      <button class="decline" id="decline"><i class="round red"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(135deg)"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></i><span data-t="bNotNow"></span><small data-t="declineSub"></small></button>
+      <button class="answer" id="answer"><i class="round go"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></i><span data-t="bAnswer"></span></button>
+    </div>
+    <p class="kphint" data-t="kpRingHint"></p>
+  </section>
+</template>
+
+<!-- ===== Keypad phone: waiting for Saathi's call ===== -->
+<template id="t-kpidle">
+  <section class="screen center kpidle">
+    <p class="kpclock" id="kpClock"></p>
+    <p class="kpdate" id="kpDate"></p>
+    <p class="kpname">Saathi</p>
+    <p id="kpWhen"></p>
+    <p class="kphint" data-t="kpIdleHint"></p>
+  </section>
+</template>
+
+<!-- ===== Medicine reminder ===== -->
+<template id="t-reminder">
+  <section class="screen center ring">
+    <div class="logo pulse" aria-hidden="true">💊</div>
+    <h1 data-t="remTime"></h1>
+    <p class="lead" id="remSay"></p>
+    <div class="row">
+      <button class="snooze" id="remSnooze"><span data-t="remSnooze"></span><small data-t="remSnoozeSub"></small></button>
+      <button class="answer" id="remTaken"><span data-t="remTaken"></span><small data-t="remTakenSub"></small></button>
+    </div>
+  </section>
+</template>
+
+<!-- ===== In the call ===== -->
+<template id="t-call">
+  <section class="screen call dial">
+    <div class="callhead">
+      <h1>Saathi</h1>
+      <span id="timer">00:00</span>
+    </div>
+    <div class="halo"><div class="face logo" id="callAvatar" aria-hidden="true"><svg viewBox="0 0 48 48" width="62" height="62"><g stroke="#245B55" stroke-width="4" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></div></div>
+    <div class="voicewave" aria-hidden="true"><i style="height:14px;animation-delay:0.00s"></i><i style="height:24px;animation-delay:0.07s"></i><i style="height:36px;animation-delay:0.14s"></i><i style="height:20px;animation-delay:0.21s"></i><i style="height:42px;animation-delay:0.28s"></i><i style="height:28px;animation-delay:0.35s"></i><i style="height:18px;animation-delay:0.42s"></i><i style="height:32px;animation-delay:0.49s"></i><i style="height:44px;animation-delay:0.56s"></i><i style="height:26px;animation-delay:0.63s"></i><i style="height:16px;animation-delay:0.70s"></i><i style="height:30px;animation-delay:0.77s"></i><i style="height:22px;animation-delay:0.84s"></i></div>
+    <p class="said saathi" id="asked" aria-live="polite"></p>
+    <p class="said" id="heard"></p>
+    <p class="mic" id="mic" data-t="micOff"></p>
+    <div class="space"></div>
+    <form id="typed" class="typed">
+      <input id="typedText" autocomplete="off" data-t-ph="typePlaceholder" aria-label="Type your answer">
+      <button type="submit" class="primary" data-t="send"></button>
+    </form>
+    <div class="dialrow">
+      <button id="speak"><i class="round"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z M5 11a7 7 0 0 0 14 0 M12 18v3"/></svg></i><span data-t="bSpeak"></span></button>
+      <button type="button" id="typeBtn"><i class="round"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3z M7 10h.5 M12 10h.5 M17 10h.5 M8 14h8"/></svg></i><span data-t="bType"></span></button>
+      <button class="endcall" id="endCall"><i class="round red"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(135deg)"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></i><span data-t="bEnd"></span></button>
+    </div>
+    <p class="kphint" data-t="kpCallHint"></p>
+  </section>
+</template>
+
+<!-- ===== After the call ===== -->
+<template id="t-done">
+  <section class="screen center">
+    <div class="logo" id="doneIcon" aria-hidden="true">✅</div>
+    <h1 id="doneTitle"></h1>
+    <p class="lead" id="doneText"></p>
+    <div class="card left" id="doneCard"></div>
+    <p class="note" data-t="dNote"></p>
+    <button class="primary wide" id="home" data-t="home"></button>
+    <p class="kphint" data-t="kpDoneHint"></p>
+  </section>
+</template>
+
+<!-- ===== Family: enter code ===== -->
+<template id="t-start">
+  <section class="screen center">
+    <h1 id="startTitle">For my family</h1>
+    <p class="lead">You set Saathi up; they only type a code.</p>
+    <div class="stack">
+      <button class="big rolecard" id="startNew">➕ Set up for my parent<small>Add their name, number and call time</small><span class="go" aria-hidden="true">→</span></button>
+      <button class="big rolecard" id="startCode">🔗 I have a family code<small>Someone else in the family already set it up</small><span class="go" aria-hidden="true">→</span></button>
+    </div>
+    <button class="link" id="startBack">← Back</button>
+  </section>
+</template>
+<template id="t-elderlogin">
+  <section class="screen center">
+    <button class="aa codeaa" data-settings aria-label="Text size and voice / अक्षर और आवाज़">Aa</button>
+    <h1 data-t="codeTitle"></h1>
+    <p class="lead" data-t="codeText"></p>
+    <form id="codeForm" novalidate>
+      <input name="code" class="codein" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="000000" aria-label="Code">
+      <p class="error" id="codeError" role="alert" hidden></p>
+      <p class="hint agree" data-t="codeAgree"></p>
+      <button class="primary wide" type="submit" data-t="codeGo"></button>
+    </form>
+    <button class="link" data-switch data-t="obBack"></button>
+  </section>
+</template>
+<template id="t-accept">
+  <section class="screen">
+    <h1 id="accTitle"></h1>
+    <p class="lead" id="accText"></p>
+    <div class="card">
+      <label class="switch"><input type="checkbox" name="consent_calls" id="accCalls" checked><span><b data-t="c_calls"></b></span></label>
+      <label class="switch"><input type="checkbox" id="accShare" checked><span><b data-t="c_share"></b></span></label>
+      <label class="switch"><input type="checkbox" id="accRecord" checked><span><b data-t="c_record"></b></span></label>
+      <p class="hint" data-t="accHint"></p>
+    </div>
+    <button class="primary wide" id="accYes" data-t="accYes"></button>
+    <button class="link" id="accNo" data-t="accNo"></button>
+  </section>
+</template>
+<template id="t-link">
+  <section class="screen">
+    <h1 id="linkTitle">Link to your elder</h1>
+    <p class="lead" id="linkLead">Ask them for the 6-letter code on their Saathi screen.</p>
+    <form id="linkForm" novalidate>
+      <label>Code<input name="code" class="codein" maxlength="7" autocapitalize="characters" autocomplete="off" placeholder="ABC123" required></label>
+      <label>Your name<input name="name" autocomplete="given-name" placeholder="For example, Priya" required></label>
+      <p class="error" id="linkError" role="alert" hidden></p>
+      <button class="primary wide" type="submit">Link</button>
+    </form>
+    <button type="button" class="link" id="linkBack">← Back</button>
+  </section>
+</template>
+
+<!-- ===== How to use (guide) ===== -->
+<template id="t-voice">
+  <p class="label" data-t="vVoice"></p>
+  <div class="voicepick" role="radiogroup">
+    <button type="button" role="radio" data-vpick="1"><b data-t="v1"></b><small data-t="v1sub"></small></button>
+    <button type="button" role="radio" data-vpick="2"><b data-t="v2"></b><small data-t="v2sub"></small></button>
+  </div>
+  <p class="label" data-t="vSpeed"></p>
+  <div class="voicepick speed" role="radiogroup">
+    <button type="button" role="radio" data-speed="normal"><b data-t="spNormal"></b></button>
+    <button type="button" role="radio" data-speed="slow"><b data-t="spSlow"></b></button>
+  </div>
+</template>
+<template id="t-onboard">
+  <section class="screen center onboard">
+    <button type="button" class="backarrow" id="obArrow" aria-label="Back" hidden>←</button>
+    <p class="meta" id="obStep"></p>
+    <h1 id="obTitle"></h1>
+    <p class="lead" id="obText"></p>
+    <div data-ob="video">
+      <div class="vidwrap">
+        <div class="vidcard" id="obCard"><b data-t="vidTitle"></b><small data-t="vidSub"></small></div>
+        <video id="obVideo" playsinline preload="metadata"></video>
+        <button type="button" class="vidplay" id="obPlay" aria-label="Play the video">▶</button>
+        <button type="button" class="vidgear" id="obGear" aria-label="Video language / भाषा" aria-expanded="false">English ▾</button>
+        <div class="langpick vidmenu" id="obLangs" role="group" aria-label="Language / भाषा" hidden><button type="button" data-lang="english">English</button><button type="button" data-lang="hindi" lang="hi">हिन्दी</button><button type="button" data-lang="hinglish">Hinglish</button></div>
+      </div>
+    </div>
+    <div data-ob="size">
+      <div class="sizepick" role="radiogroup" aria-label="Text size">
+        <button type="button" role="radio" data-size="0"><span class="aa0">A</span><small data-t="sz0"></small></button>
+        <button type="button" role="radio" data-size="1"><span class="aa1">A</span><small data-t="sz1"></small></button>
+        <button type="button" role="radio" data-size="2"><span class="aa2">A</span><small data-t="sz2"></small></button>
+        <button type="button" role="radio" data-size="3"><span class="aa3">A</span><small data-t="sz3"></small></button>
+      </div>
+    </div>
+    <div data-ob="voice" id="obVoice"></div>
+    <div class="row">
+      <button type="button" class="ghost" id="obBack" data-t="obBack"></button>
+      <button type="button" class="primary" id="obNext" data-t="obNext"></button>
+    </div>
+    <button type="button" class="link" id="obSkip" data-t="obSkip"></button>
+  </section>
+</template>
+<template id="t-guide">
+  <section class="screen center guide">
+    <p class="meta" id="gStepText"></p>
+    <div class="gicon" id="gIcon" aria-hidden="true"></div>
+    <h1 id="gTitle"></h1>
+    <p class="lead" id="gText"></p>
+    <button class="ghost" id="gListen"></button>
+    <div class="dots" id="gDots" aria-hidden="true"></div>
+    <div class="row">
+      <button class="ghost" id="gBack"></button>
+      <button class="primary" id="gNext"></button>
+    </div>
+    <button class="link" id="gSkip"></button>
+  </section>
+</template>
+
+<!-- ===== Family home ===== -->
+<template id="t-family">
+  <section class="screen home">
+    <div class="topbar"><button class="brand" data-home aria-label="Saathi: go to the start screen"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" width="22" height="22"><g stroke="#245B55" stroke-width="5" stroke-linecap="round"><line x1="8" y1="20" x2="8" y2="28"/><line x1="16" y1="12" x2="16" y2="36"/><line x1="24" y1="6" x2="24" y2="42"/><line x1="32" y1="14" x2="32" y2="34"/><line x1="40" y1="19" x2="40" y2="29"/></g></svg></span>Saathi</button><button class="aa" data-settings aria-label="Text size and voice / अक्षर और आवाज़">Aa</button></div>
+    <nav class="elders" id="elderSwitch" aria-label="Whose dashboard" hidden></nav>
+    <h1 id="famTitle"></h1>
+    <p class="famsub" id="famHi"></p>
+    <a data-tab="home" class="bigcall" id="famCall" href="tel:"><span class="halo" aria-hidden="true"><span class="face"><svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span></span><b id="famCallLabel"></b></a>
+    <div data-tab="home settings" class="card help" id="pendingCard" hidden>
+      <h2 id="pendingTitle"></h2>
+      <p id="pendingText"></p>
+      <p class="code" id="pendingCode"></p>
+      <button class="ghost wide" id="pendingNew">Make a new code</button>
+    </div>
+    <div data-tab="home alerts" id="helpCards"></div>
+    <div data-tab="home" class="card" id="sampleBar" hidden>
+      <p class="hint" id="sampleText"></p>
+      <button class="ghost wide" data-sample></button>
+    </div>
+    <button type="button" data-tab="home" class="peek attn" id="attnCard" hidden></button>
+    <div data-tab="home" class="tiles two" id="famTiles" hidden></div>
+    <button type="button" data-tab="home" class="peek" id="patPeek" hidden></button>
+    <div data-tab="alerts" class="card" id="patCard" hidden>
+      <h2>Health patterns · last 3 months</h2>
+      <ul class="plist" id="patList"></ul>
+      <button class="primary wide" id="patAi">✨ Ask AI to look closer</button>
+      <div id="patAiOut"></div>
+      <p class="hint" id="patNote"></p>
+    </div>
+    <div class="card" data-tab="alerts" id="noAlerts" hidden><p>Nothing needs your attention right now.</p></div>
+    <div data-tab="home" class="card week" id="weekCard" hidden></div>
+    <div data-tab="alerts" id="trendCards"></div>
+    <div data-tab="home" class="card off" id="sharingOff" hidden>
+      <h2>Sharing is off</h2>
+      <p id="sharingOffText"></p>
+    </div>
+    <div data-tab="home" class="card" id="today">
+      <h2>Today's check-in</h2>
+      <div id="todayBody"></div>
+    </div>
+    <button class="primary wide histbtn" id="openHistory" hidden>📅 History, charts and doctor summary</button>
+    <div data-tab="alerts" class="card" id="openConcerns" hidden>
+      <h2 id="openTitle">Still open</h2>
+      <p class="meta">These stay until someone in the family reviews them, even if a later call went well.</p>
+      <div id="openList"></div>
+    </div>
+    <div data-tab="settings" class="card" id="contactsCard">
+      <h2>📍 People nearby</h2>
+      <p class="hint" id="contactsHint"></p>
+      <ul class="rems" id="contactList"></ul>
+      <form id="contactForm" class="contactform" novalidate>
+        <input name="name" maxlength="40" placeholder="Name" aria-label="Name">
+        <input name="relation" maxlength="30" placeholder="e.g. Neighbour" aria-label="Relation">
+        <input name="phone" type="tel" inputmode="numeric" placeholder="Mobile number" aria-label="Mobile number">
+        <button class="primary" type="submit">Add</button>
+      </form>
+    </div>
+    <div class="card" data-tab="settings">
+      <h2>💊 Medicine reminders</h2>
+      <ul class="rems" id="remList"></ul>
+      <form id="remForm" class="remform" novalidate>
+        <input name="label" maxlength="40" placeholder="For example, BP ki goli" aria-label="Medicine">
+        <input name="time" type="time" value="08:00" aria-label="Time">
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <p class="hint" id="remHint"></p>
+    </div>
+    <div data-tab="settings" class="card notify-card" id="notifyCard">
+      <h2 id="notifyTitle"></h2>
+      <p id="notifyText"></p>
+      <div class="actions"><button id="notifyBtn" class="primary"></button><button id="installBtn" hidden></button></div>
+    </div>
+    <div class="card" data-tab="home alerts">
+      <h2>📝 Family notes</h2>
+      <ul class="notes" id="noteList"></ul>
+      <form id="noteForm" class="noteform">
+        <p class="noteabout" id="noteAbout" hidden><span id="noteAboutText"></span> <button type="button" class="link small" id="noteClear">✕</button></p>
+        <textarea id="noteText" rows="2" maxlength="500" aria-label="Write a note for the family"></textarea>
+        <button type="submit" class="primary">Add note</button>
+      </form>
+    </div>
+    <div class="card" data-tab="settings">
+      <h2>Details</h2>
+      <dl class="facts" id="facts"></dl>
+      <button class="ghost wide" id="editElder">✏️ Change details</button>
+      <button class="ghost wide" id="elderCodeBtn">🔑 New sign-in code</button>
+      <p class="code" id="elderCode" hidden></p>
+    </div>
+    <div data-tab="settings" class="card">
+      <h2>Health patterns</h2>
+      <p class="hint" id="patState"></p>
+      <button class="primary wide" id="patToggle"></button>
+    </div>
+    <div data-tab="settings" class="card">
+      <h2>Privacy and data</h2>
+      <button class="ghost wide" data-reset>▶ Show the welcome steps again</button>
+      <button class="ghost wide" data-sample></button>
+      <p class="hint" id="delPending" hidden></p>
+      <button class="danger wide" id="delHistory">Delete history</button>
+      <button class="danger wide" id="delAccount">Remove from Saathi</button>
+      <p class="hint" id="delHint"></p>
+    </div>
+    <button data-tab="settings" class="ghost wide" id="addElder">➕ Follow another elder (e.g. Nani)</button>
+    <button data-tab="settings" class="link" id="guideFamily">❓ How to use Saathi</button>
+    <p class="note">Self-reported information only. Saathi gives no medical advice and cannot detect a fall or emergency if the elder cannot answer.</p>
+    <button data-tab="settings" class="ghost wide" data-logout>Log out</button>
+  </section>
+</template>
+
+<!-- ===== Family: history ===== -->
+<template id="t-history">
+  <section class="screen history">
+    <button class="link back" id="histBack">← Back</button>
+    <p class="eyebrow" id="histHi"></p>
+    <h1>History</h1>
+    <div class="card" id="histEmpty" hidden><h2 id="histEmptyTitle"></h2><p id="histEmptyText"></p></div>
+    <div class="card filters">
+      <span class="label">Dates</span>
+      <div class="chips" id="rangeChips">
+        <button data-range="7">7 days</button><button data-range="30">30 days</button><button data-range="90">90 days</button><button data-range="custom">Choose dates</button>
+      </div>
+      <div class="dates" id="customDates" hidden>
+        <label>From<input type="date" id="dFrom"></label>
+        <label>To<input type="date" id="dTo"></label>
+      </div>
+      <span class="label">Show</span>
+      <div class="chips" id="kindChips">
+        <button data-kind="all">Everything</button><button data-kind="checkin">Check-ins</button><button data-kind="help">Messages</button><button data-concerns>⚠️ Concerns only</button>
+      </div>
+    </div>
+    <div class="card off" id="histSharingOff" hidden>
+      <h2>Sharing is off</h2>
+      <p id="histSharingOffText"></p>
+    </div>
+    <p class="lead small" id="histStats"></p>
+    <div class="card chartcard" id="bpCard">
+      <h2>Blood pressure readings</h2>
+      <div class="legend" id="bpLegend"></div>
+      <div class="chart" id="bpChart"></div>
+      <details class="tableview"><summary>Show as a table</summary><div id="bpTable"></div></details>
+    </div>
+    <div class="card chartcard" id="sugarCard">
+      <h2>Blood sugar readings</h2>
+      <div class="chart" id="sugarChart"></div>
+      <details class="tableview"><summary>Show as a table</summary><div id="sugarTable"></div></details>
+    </div>
+    <div class="card" id="doctorCard">
+      <h2>🩺 Summary for the doctor</h2>
+      <p class="docintro">For the dates chosen above.</p>
+      <section class="docpart">
+        <h3>Excel report</h3>
+        <p class="hint">Sheets: Summary, Medicines, Problems, BP and sugar, Daily log.</p>
+        <button class="primary wide" id="excelReport">📊 Download Excel report</button>
+        <details class="tableview fold" id="xlPreview"><summary>Preview Excel report</summary>
+          <div class="xltabs" id="xlTabs"></div>
+          <div class="xlwrap" id="xlSheet" data-raw></div>
+        </details>
+      </section>
+      <section class="docpart">
+        <h3>Short message</h3>
+        <p class="hint">Copy it and paste it into a message to the doctor.</p>
+        <button class="ghost wide" id="copySummary">📋 Copy summary for doctor</button>
+        <details class="tableview fold"><summary>Preview summary</summary><div id="summaryView" data-raw></div></details>
+      </section>
+      <p class="docfoot">Self-reported by the elder in Saathi calls. Not a medical record.</p>
+    </div>
+    <div class="card">
+      <h2>Timeline</h2>
+      <div id="timeline"></div>
+    </div>
+    <p class="note">Self-reported information only. Saathi gives no medical advice.</p>
+  </section>
+</template>
+
+<script src="/static/i18n.js"></script>
+<script src="/static/flang.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/tour.js"></script>
+</body>
+</html>
