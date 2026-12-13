@@ -816,3 +816,7 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
   .who .half .pic { width: 44px; height: 44px; font-size: 1.35rem; }
   .who .half .txt { gap: 4px; }
 }
+
+#famTitle.greet { font-size: 1.65rem; line-height: 1.25; text-wrap: balance; }
+#famTitle.greet, .famsub { text-align: left; }
+.famsub { margin-bottom: 14px; text-wrap: balance; }

@@ -37,6 +37,12 @@ const F = [
   ['Code', 'Code', 'कोड'], ['Link', 'Jodein', 'जोड़ें'], ['The code has 6 letters and numbers.', 'Code mein 6 akshar aur ank hote hain.', 'कोड में 6 अक्षर और अंक होते हैं।'],
 
   // home
+  ['No check-ins yet. See how Saathi looks with a month of made-up ones.', 'Abhi koi check-in nahi. Ek mahine ke namoona data se dekhiye Saathi kaisa dikhta hai.', 'अभी कोई चेक-इन नहीं। एक महीने के नमूना डेटा से देखिए साथी कैसा दिखता है।'],
+  ['These include made-up sample check-ins, not real ones.', 'Inmein namoona check-in hain, asli nahi.', 'इनमें नमूना चेक-इन हैं, असली नहीं।'],
+  ['Show sample data', 'Namoona data dekhein', 'नमूना डेटा देखें'], ['🧹 Remove sample data', '🧹 Namoona data hatayein', '🧹 नमूना डेटा हटाएँ'],
+  ['Sample data added', 'Namoona data jud gaya', 'नमूना डेटा जुड़ गया'], ['Sample data removed', 'Namoona data hat gaya', 'नमूना डेटा हट गया'],
+  ['Remove the made-up sample check-ins? Real check-ins stay.', 'Namoona check-in hatayein? Asli check-in rahenge.', 'नमूना चेक-इन हटाएँ? असली चेक-इन रहेंगे।'],
+  ['Good morning, {x}! ☀️', 'Suprabhat, {x}! ☀️', 'सुप्रभात, {x}! ☀️'], ['Good afternoon, {x}! ☀️', 'Namaste, {x}! ☀️', 'नमस्ते, {x}! ☀️'], ['Good evening, {x}! 🌙', 'Shubh sandhya, {x}! 🌙', 'शुभ संध्या, {x}! 🌙'], ['Here\'s how your loved ones are doing today.', 'Aaj aapke apno ka haal.', 'आज आपके अपनों का हाल।'],
   ['{x} today', '{x} aaj', '{x} आज'], ['Hi {x} · Family', 'Namaste {x} · Parivaar', 'नमस्ते {x} · परिवार'], ['Call {x}', '{x} ko call karein', '{x} को कॉल करें'], ['📞 Call {x}', '📞 {x} ko call karein', '📞 {x} को कॉल करें'],
   ['Home', 'Home', 'होम'], ['History', 'History', 'इतिहास'], ['Alerts', 'Alerts', 'अलर्ट'], ['Settings', 'Settings', 'सेटिंग'], ['Details', 'Details', 'जानकारी'],
   ["Today's check-in", 'Aaj ki baat', 'आज की बात'], ['This week', 'Is hafte', 'इस हफ़्ते'], ['Family notes', 'Parivaar ke notes', 'परिवार के नोट्स'], ['📝 Family notes', '📝 Parivaar ke notes', '📝 परिवार के नोट्स'],

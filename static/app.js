@@ -215,7 +215,7 @@ function paintTab(role) {
   app.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('offtab', !el.dataset.tab.split(' ').includes(tab)));
   app.querySelectorAll('.tabs button').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (role === 'family' && tab !== 'history' && FAM) {
-    $('#famTitle').textContent = tab === 'home' ? `${FAM.e.family_label} today` : tab === 'alerts' ? 'Alerts' : 'Settings';
+    familyHeading(tab);
   }
   paintPages(role);
 }
@@ -1016,6 +1016,14 @@ function linkScreen(adding = false) {
   };
 }
 
+// The top of the family screen: a greeting for the time of day on Home, the tab's name elsewhere.
+function familyHeading(tab) {
+  const h = new Date().getHours(), hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  $('#famTitle').textContent = tab === 'home' ? `${hi}, ${FAM.myName}! ${h < 17 ? '☀️' : '🌙'}` : tab === 'alerts' ? 'Alerts' : 'Settings';
+  $('#famTitle').classList.toggle('greet', tab === 'home');
+  $('#famHi').textContent = tab === 'home' ? "Here's how your loved ones are doing today." : `Hi ${FAM.myName} · Family`;
+}
+
 async function familyHome(e, myName) {
   // keep a half-written note and the scroll position when a live update re-draws the screen
   const draft = $('#noteText')?.value || '', draftFor = $('#noteForm')?.dataset.callId || '', y = scrolledY();
@@ -1029,12 +1037,11 @@ async function familyHome(e, myName) {
   show('t-family');
   const L = e.family_label; // "Mummy", "Dadi"... never a hardcoded "Papa" or "he"
   FAM = { e, calls, myName };
-  $('#famHi').textContent = `Hi ${myName} · Family`;
   renderSwitch();
   $('#addElder').onclick = () => { closeLive(); famView = 'add'; familyStart(true); };
   familyPending(e);
   $('#guideFamily').onclick = () => guide('family', e, route);
-  $('#famTitle').textContent = `${L} today`;
+  familyHeading('home');
   $('#famCall').href = 'tel:' + e.phone;
   $('#famCallLabel').textContent = `Call ${L}`;
   $('#sharingOff').hidden = e.consent.share || !e.accepted;
