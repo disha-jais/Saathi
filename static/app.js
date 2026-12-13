@@ -1021,7 +1021,7 @@ function familyHeading(tab) {
   const h = new Date().getHours(), hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   $('#famTitle').textContent = tab === 'home' ? `${hi}, ${FAM.myName}! ${h < 17 ? '☀️' : '🌙'}` : tab === 'alerts' ? 'Alerts' : 'Settings';
   $('#famTitle').classList.toggle('greet', tab === 'home');
-  $('#famHi').textContent = tab === 'home' ? "Here's how your loved ones are doing today." : `Hi ${FAM.myName} · Family`;
+  $('#famHi').textContent = tab === 'home' ? "Today's updates." : `Hi ${FAM.myName} · Family`;
 }
 
 async function familyHome(e, myName) {
