@@ -801,3 +801,11 @@ def test_excel_report_lists_days_medicine_and_problems_for_family_only(pair):
     preview = c.get("/api/report", headers=F).json()["sheets"]
     assert [s["name"] for s in preview] == wb.sheetnames and preview[3]["rows"][0]["cells"][-1] == "High BP"
     assert c.get("/api/report", headers=E).status_code == 403
+
+
+def test_guessing_the_family_code_is_stopped(pair):
+    main.BAD_CODES.clear()
+    for _ in range(10):
+        assert c.post("/api/link", json={"code": "ZZZZZZ", "name": "Someone"}).status_code == 404
+    assert c.post("/api/link", json={"code": "ZZZZZZ", "name": "Someone"}).status_code == 429
+    main.BAD_CODES.clear()

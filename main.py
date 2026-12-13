@@ -621,10 +621,13 @@ class LinkIn(BaseModel):
 
 
 @app.post("/api/link")
-async def link_family(body: LinkIn):
+async def link_family(body: LinkIn, request: Request):
+    who = request.client.host if request.client else ''
+    t = guard_codes(who)
     with db() as con:
         e = con.execute("SELECT * FROM elders WHERE link_code = ?", (body.code,)).fetchone()
         if not e:
+            BAD_CODES.append((t, who))
             raise HTTPException(404, "That code didn't match. Check it with your family member and try again.")
         token = secrets.token_urlsafe(24)
         con.execute("INSERT INTO family (token, elder_id, name, created_at) VALUES (?,?,?,?)",
@@ -1607,6 +1610,15 @@ CODE_DAYS = 7
 BAD_CODES: list[tuple[float, str]] = []
 
 
+def guard_codes(who):
+    """Stops guessing of sign-in and family codes. Returns the time, to record a wrong code."""
+    t = datetime.now(timezone.utc).timestamp()
+    BAD_CODES[:] = [x for x in BAD_CODES if t - x[0] < 600]
+    if len(BAD_CODES) >= 100 or sum(w == who for _, w in BAD_CODES) >= 10:
+        raise HTTPException(429, "Too many wrong codes. Please wait 10 minutes.")
+    return t
+
+
 class FamilySetupIn(ElderIn):
     your_name: str = Field(min_length=1, max_length=40)
 
@@ -1684,10 +1696,7 @@ async def family_edit(body: ElderPatch, me=Depends(whoami)):
 async def elder_login(body: ElderCodeIn, request: Request):
     who = request.client.host if request.client else ''
     code = re.sub(r"\D", "", body.code)
-    t = datetime.now(timezone.utc).timestamp()
-    BAD_CODES[:] = [x for x in BAD_CODES if t - x[0] < 600]
-    if len(BAD_CODES) >= 100 or sum(w == who for _, w in BAD_CODES) >= 10:
-        raise HTTPException(429, "Too many wrong codes. Please wait 10 minutes.")
+    t = guard_codes(who)
     with db() as con:
         e = con.execute("SELECT * FROM elders WHERE elder_code = ? AND elder_code_until > ?", (code, now())).fetchone()
         if not e:
