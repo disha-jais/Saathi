@@ -1315,8 +1315,8 @@ async function historyScreen(e) {
       + `<span><i class="dash"></i>Set limits</span>`;
     drawChart($('#bpChart'), h, bp, ['s', 'd'], [{ y: Lm.sys_hi, label: `${Lm.sys_hi}` }, { y: Lm.dia_hi, label: `${Lm.dia_hi}` }], 'BP');
     drawChart($('#sugarChart'), h, sugar, ['v'], [{ y: Lm.sugar_hi, label: `${Lm.sugar_hi}` }, { y: Lm.sugar_lo, label: `${Lm.sugar_lo}` }], 'Sugar');
-    $('#bpTable').innerHTML = readingTable(bp, ['Date', 'Systolic', 'Diastolic'], p => [p.s, p.d]);
-    $('#sugarTable').innerHTML = readingTable(sugar, ['Date', 'Sugar'], p => [p.v]);
+    $('#bpTable').innerHTML = readingTable(bp, Lm, 'bp');
+    $('#sugarTable').innerHTML = readingTable(sugar, Lm, 'sugar');
     $('#summaryText').value = h.doctor_summary;
     $('#copySummary').onclick = () => copyText(h.doctor_summary);
   }
@@ -1441,10 +1441,16 @@ function timelineItem(c, L) {
   return `<p><span class="badge ${cls}">${lvl}</span> ${t}${c.status === 'ended_early' ? ' <span class="meta">· ended early</span>' : ''}</p><p>${bits.join(' · ')}</p>${endNotes(s, c)}${listenBtn(c, L)}${rev}`;
 }
 
-function readingTable(pts, head, vals) {
+// The same readings as a list, newest first: date, value, and whether it is inside the set limits.
+function readingTable(pts, limits, kind) {
   if (!pts.length) return '<p class="meta">No readings in these dates.</p>';
-  return `<table><thead><tr>${head.map(x => `<th>${x}</th>`).join('')}<th></th></tr></thead><tbody>${pts.map(p =>
-    `<tr><td>${dayName(p.at)}</td>${vals(p).map(v => `<td>${v}</td>`).join('')}<td>${p.out_of_range ? '⚠️ outside limits' : ''}</td></tr>`).join('')}</tbody></table>`;
+  const row = p => {
+    const at = new Date(p.at), high = kind === 'bp' ? p.s > limits.sys_hi || p.d > limits.dia_hi : p.v > limits.sugar_hi;
+    const flag = p.out_of_range ? (high ? 'High' : 'Low') : 'In range';
+    return `<tr class="${p.out_of_range ? 'out' : ''}"><td><b>${at.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</b><small>${at.toLocaleDateString('en-IN', { weekday: 'short' })}</small></td>
+      <td class="val">${kind === 'bp' ? `${p.s}/${p.d}` : p.v}</td><td><span class="flag">${flag}</span></td></tr>`;
+  };
+  return `<table class="readings"><thead><tr><th>Date</th><th>${kind === 'bp' ? 'BP' : 'Sugar'}</th><th>Status</th></tr></thead><tbody>${[...pts].reverse().map(row).join('')}</tbody></table>`;
 }
 
 // A small line chart: time on x (the chosen dates), one y-axis, dashed limit lines,

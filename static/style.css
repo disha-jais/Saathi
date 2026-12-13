@@ -872,3 +872,27 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .daystrip button.alert[aria-pressed=true]::after { background: #fff; }
 .concern { border-left: 4px solid var(--red); padding-left: 12px; margin-bottom: 10px; }
 #patCard:has(.plist li:not(.empty)) { border: 2px solid var(--red); background: #FDECEA; }
+
+/* Charts: a calm card, and the table behind a clear button. */
+.chartcard { padding: 20px 18px; }
+.chartcard h2 { margin: 0 0 12px; }
+.chartcard .legend { margin-bottom: 12px; gap: 16px; }
+.chartcard .tableview { margin-top: 16px; }
+.chartcard .tableview summary { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 16px; border-radius: 999px; background: #E5ECE3; color: #1B4640; list-style: none; text-decoration: none; }
+.chartcard .tableview summary::-webkit-details-marker { display: none; }
+.chartcard .tableview summary::after { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.chartcard .tableview[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+.chartcard table.readings { width: 100%; margin-top: 14px; border-collapse: separate; border-spacing: 0 8px; font-size: 1rem; }
+.chartcard table.readings th { padding: 0 12px 2px; border: 0; color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: left; }
+.chartcard table.readings td { padding: 12px; border: 0; background: #F7F4EC; vertical-align: middle; }
+.chartcard table.readings td:first-child { border-radius: 14px 0 0 14px; }
+.chartcard table.readings td:last-child { border-radius: 0 14px 14px 0; }
+.chartcard table.readings th:last-child, .chartcard table.readings td:last-child { text-align: right; }
+.chartcard table.readings td b { display: block; font-size: 1rem; }
+.chartcard table.readings td small { color: var(--muted); }
+.chartcard table.readings td.val { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.flag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #D5E0D3; color: #1B4640; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.chartcard table.readings tr.out td { background: #FDECEA; }
+.chartcard table.readings tr.out .val { color: #9B1F1F; }
+.chartcard table.readings tr.out .flag { background: var(--red); color: #fff; }
+.chartcard table.readings td b { white-space: nowrap; }
