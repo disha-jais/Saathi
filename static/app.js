@@ -47,7 +47,7 @@ async function api(path, { method = 'GET', body, role = store.role, token } = {}
 function scrollToY(y) { const s = document.getElementById('screen'); if (s) s.scrollTop = y; window.scrollTo(0, y); }
 function scrolledY() { return document.getElementById('screen')?.scrollTop || window.scrollY; }
 
-// The Saathi name at the top: back to "How would you like to use Saathi?". Someone signed in stays signed in until
+// The Saathi name at the top: back to "How will you use Saathi?". Someone signed in stays signed in until
 // they log out, so picking their side again goes straight back.
 document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-home]') || busy) return;
