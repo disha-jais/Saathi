@@ -64,7 +64,7 @@ const F = [
   ['Home', 'Home', 'होम'], ['History', 'History', 'इतिहास'], ['Alerts', 'Alerts', 'अलर्ट'], ['Settings', 'Settings', 'सेटिंग'], ['Details', 'Details', 'जानकारी'],
   ["Today's check-in", 'Aaj ki baat', 'आज की बात'], ['This week', 'Is hafte', 'इस हफ़्ते'], ['Family notes', 'Parivaar ke notes', 'परिवार के नोट्स'], ['📝 Family notes', '📝 Parivaar ke notes', '📝 परिवार के नोट्स'],
   ['Details and sign-in code', 'Details aur sign-in code', 'जानकारी और साइन-इन कोड'], ['Medicine reminders', 'Dawai ki yaad', 'दवाई की याद'], ['💊 Medicine reminders', '💊 Dawai ki yaad', '💊 दवाई की याद'],
-  ['People nearby', 'Paas ke log', 'पास के लोग'], ['🆘 People nearby', '🆘 Paas ke log', '🆘 पास के लोग'], ['Health patterns', 'Sehat ke pattern', 'सेहत के पैटर्न'],
+  ['People nearby', 'Paas ke log', 'पास के लोग'], ['📍 People nearby', '📍 Paas ke log', '📍 पास के लोग'], ['Health patterns', 'Sehat ke pattern', 'सेहत के पैटर्न'],
   ['Health patterns · last 3 months', 'Sehat ke pattern · pichhle 3 mahine', 'सेहत के पैटर्न · पिछले 3 महीने'], ['Privacy and data', 'Privacy aur data', 'निजता और डेटा'],
   ['Blood pressure and sugar', 'BP aur sugar', 'बी पी और शुगर'], ['Summary for the doctor', 'Doctor ke liye summary', 'डॉक्टर के लिए सार'], ['🩺 Summary for the doctor', '🩺 Doctor ke liye summary', '🩺 डॉक्टर के लिए सार'],
   ['Notifications', 'Notifications', 'सूचनाएँ'], ['Still open', 'Abhi baaki', 'अभी बाकी'], ['Still open ({x})', 'Abhi baaki ({x})', 'अभी बाकी ({x})'],
@@ -209,7 +209,7 @@ const F = [
   ['your elder', 'aapke bujurg', 'आपके बुज़ुर्ग'], ['them', 'unse', 'उनसे'],
   ['⏳ Waiting for {x} to agree to being removed (asked by {y}).', '⏳ Hatane ke liye {x} ki haan ka intezaar ({y} ne pucha).', '⏳ हटाने के लिए {x} की हाँ का इंतज़ार ({y} ने पूछा)।'],
   ['⏳ Waiting for {x} to agree to deleting the history (asked by {y}).', '⏳ History mitane ke liye {x} ki haan ka intezaar ({y} ne pucha).', '⏳ इतिहास मिटाने के लिए {x} की हाँ का इंतज़ार ({y} ने पूछा)।'],
-  ['🆘 People nearby updated by {x}', '🆘 {x} ne paas ke log badle', '🆘 {x} ने पास के लोग बदले'], ['💊 Reminders updated by {x}', '💊 {x} ne reminders badle', '💊 {x} ने रिमाइंडर बदले'],
+  ['📍 People nearby updated by {x}', '📍 {x} ne paas ke log badle', '📍 {x} ने पास के लोग बदले'], ['💊 Reminders updated by {x}', '💊 {x} ne reminders badle', '💊 {x} ने रिमाइंडर बदले'],
   ['{x} chose to keep the data', '{x} ne data rakhna chuna', '{x} ने डेटा रखना चुना'],
 
   ['call ended early', 'call jaldi band hui', 'कॉल जल्दी बंद हुई'], ['ended early', 'jaldi band hui', 'जल्दी बंद हुई'], ['self-reported', 'khud bataya', 'खुद बताया'],

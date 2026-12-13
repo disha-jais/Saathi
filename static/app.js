@@ -174,7 +174,7 @@ let elderMine = false;   // the parent has one screen (calling); this is their p
 const PAGES = {
   'family home': [['today', '💬', "Today's check-in", '#today'], ['week', '🗓️', 'This week', '#weekCard'], ['notes', '📝', 'Family notes', '.card:has(#noteForm)']],
   'family settings': [['details', '👤', 'Details and sign-in code', '.card:has(#facts)', 'Name, call time and code'], ['meds', '💊', 'Medicine reminders', '.card:has(#remForm)', 'Daily medicines and their time'],
-    ['people', '🆘', 'People nearby', '#contactsCard', 'Neighbours and relatives close by'], ['bell', '🔔', 'Notifications', '#notifyCard', 'Alerts on this phone'],
+    ['people', '📍', 'People nearby', '#contactsCard', 'Neighbours and relatives close by'], ['bell', '🔔', 'Notifications', '#notifyCard', 'Alerts on this phone'],
     ['patterns', '📈', 'Health patterns', '.card:has(#patToggle)', 'Things that keep coming back'], ['data', '🔒', 'Privacy and data', '.card:has(#delAccount)', 'Sample data and deleting']],
   'family history': [['charts', '❤️', 'Blood pressure and blood sugar', '#bpCard, #sugarCard', 'Charts and tables'],
     ['doctor', '🩺', 'Summary for the doctor', '#doctorCard', 'Excel report and short message'],
@@ -2085,7 +2085,7 @@ function openLive() {
     if (ev.type === 'dose' && role === 'family') toast(ev.status === 'taken' ? `💊 ${L} took ${ev.label}` : ev.status === 'missed' ? `💊 ${L} hasn't confirmed ${ev.label}` : `💊 ${L} snoozed ${ev.label}`);
     if (ev.type === 'voice' && role === 'family') toast(`🎙️ ${L}'s voice message is ready to play`);
     if (ev.type === 'contacts' && role === 'elder') toast(t('sosTitle'));
-    if (ev.type === 'contacts' && role === 'family' && ev.by !== FAM?.myName) toast(`🆘 People nearby updated by ${ev.by}`);
+    if (ev.type === 'contacts' && role === 'family' && ev.by !== FAM?.myName) toast(`📍 People nearby updated by ${ev.by}`);
     if (ev.type === 'reminders' && ev.by && ev.by !== FAM?.myName) toast(`💊 Reminders updated by ${ev.by}`);
     // the daily call wins over a medicine reminder: the reminder stays due and shows again after the call
     const canRing = () => !busy || $('#remTaken');
