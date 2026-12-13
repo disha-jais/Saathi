@@ -1,4 +1,20 @@
-# Saathi: practice build
+# Saathi: a daily voice check-in for elders
+
+Saathi calls an elder every day and asks, in Hindi, Hinglish or English, how they are, whether they took their medicine, and their BP or sugar. They just speak. The family sees what was said, what needs attention, and a report for the doctor.
+
+Built for Scaler × Wispr "India Runs on Voice".
+
+## What we built on top of the speech APIs
+
+- A rule-based call engine (`call_engine.py`): no AI decides anything in the call. It reads numbers back, understands spoken numbers and negation, flags danger words, and remembers the last complaint.
+- A family dashboard with alerts, history, charts, voice playback and an Excel report for the doctor (`report.py`).
+- A native SwiftUI iPhone app (`ios/`), consent controls for the elder, and automated tests (`tests/`).
+
+Speech: Apple speech recognition in the iPhone app, ElevenLabs for Saathi's voice and for transcription on the web. A Wispr Flow connection is written but not tested (no API key). An optional health-pattern note uses an outside AI service on de-identified data, only when both elder and family agree (`patterns.py`).
+
+Saathi is not an emergency service and gives no medical advice.
+
+## Tech
 
 FastAPI + SQLite backend, plain HTML/JS frontend, WebSockets for live updates between the elder's phone and the family's phones.
 
