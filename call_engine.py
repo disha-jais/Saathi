@@ -9,6 +9,7 @@ Every Saathi line is returned three ways: `latin` (Hinglish, for the screen and 
 """
 import random
 import re
+import unicodedata
 
 # Illustrative limits, not medical advice. A later step moves them into the health profile.
 LIMITS = dict(sys_hi=160, dia_hi=100, sys_lo=90, dia_lo=60, sugar_hi=250, sugar_lo=70)
@@ -228,8 +229,73 @@ def is_complaint(t):
     return has_any(t, ATTN) or bool(ATTN_LACK.search(t))
 
 
+# ---------- numbers said in words ----------
+# Speech-to-text often writes "एक सौ पचास" or "ek sau pachas" instead of 150. Every Hindi number up to 99 has its own
+# word, so they are listed: position in the string = value. Devanagari is compared without the nukta or chandrabindu.
+def _plain(w):
+    return unicodedata.normalize('NFD', w).replace('़', '').replace('ँ', 'ं')
+
+
+_HINDI = ('शून्य एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस '
+          'बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस '
+          'चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरेपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ '
+          'साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी '
+          'अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे')
+NUM_WORDS = {_plain(w): n for n, w in enumerate(_HINDI.split())}
+for n, spellings in {
+        1: 'ek one', 2: 'do two', 3: 'teen three', 4: 'char chaar four', 5: 'paanch panch five', 6: 'chhe chhah six छः छे', 7: 'saat seven',
+        8: 'aath eight', 9: 'nau nine', 10: 'das ten', 11: 'gyarah eleven', 12: 'barah twelve', 13: 'terah thirteen',
+        14: 'chaudah fourteen', 15: 'pandrah fifteen', 16: 'solah sixteen', 17: 'satrah seventeen', 18: 'atharah eighteen',
+        19: 'unnis nineteen', 20: 'bees bis twenty', 25: 'pachees pachis', 30: 'tees thirty', 35: 'paintees', 40: 'chalis chaalis forty',
+        45: 'paintalis', 50: 'pachas pachaas fifty', 55: 'pachpan', 60: 'saath sath sixty', 65: 'painsath', 70: 'sattar seventy',
+        75: 'pachattar pachhattar', 80: 'assi eighty', 85: 'pachasi', 90: 'nabbe navve ninety', 95: 'pachanve पंचानवे', 110: '', 0: ''}.items():
+    NUM_WORDS.update({_plain(w): n for w in spellings.split()})
+HUNDRED = {'sau', 'hundred', _plain('सौ')}
+HUNDRED_AFTER_UNIT = {'so', _plain('सो')}                       # "ek so pachas"; on its own it means sleep
+HALVES = {'dedh': 150, 'derh': 150, 'dhai': 250, _plain('डेढ़'): 150, _plain('ढाई'): 250, 'sava': 125, _plain('सवा'): 125}
+ENGLISH_NUM = set('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety'.split())
+
+
+def digits(t):
+    """'ek sau pachas by nabbe' -> '150 by 90'. Words that are not numbers stay as they are."""
+    ws = [w for w in re.split(r'[\s,।.?!]+|(?<=[a-z])-(?=[a-z])', t) if w]
+    keys = [_plain(w) for w in ws]
+    out, i = [], 0
+    while i < len(ws):
+        k, nxt = keys[i], keys[i + 1] if i + 1 < len(ws) else ''
+        value = NUM_WORDS.get(k)
+        if k == 'saath' and len(ws) > 1 and (i == 0 or keys[i - 1] not in HUNDRED | {'by', 'over', 'bata'}):
+            value = None                                          # "ke saath" means "with", not sixty
+        start, total = i, None
+        if k in HALVES and nxt in HUNDRED | HUNDRED_AFTER_UNIT:   # डेढ़ सौ
+            total, i = HALVES[k], i + 2
+        elif k in HUNDRED or (value is not None and 0 < value < 10 and nxt in HUNDRED | HUNDRED_AFTER_UNIT) \
+                or (k.isdigit() and len(k) == 1 and nxt in HUNDRED):
+            hundreds = 1 if k in HUNDRED else int(k) if k.isdigit() else value
+            total, i = hundreds * 100, i + (1 if k in HUNDRED else 2)
+            if i < len(ws) and keys[i] == 'and':
+                i += 1
+        elif value in (1, 2) and k in ENGLISH_NUM and nxt in ENGLISH_NUM and NUM_WORDS[nxt] >= 10:
+            total, i = value * 100, i + 1                         # "one forty"
+        if total is not None:
+            rest = NUM_WORDS.get(keys[i]) if i < len(ws) else None
+            if rest is not None and 0 < rest < 100:
+                total, i = total + rest, i + 1
+                if 20 <= rest < 100 and rest % 10 == 0 and i < len(ws) and ws[i - 1] in ENGLISH_NUM \
+                        and keys[i] in ENGLISH_NUM and 0 < NUM_WORDS[keys[i]] < 10:
+                    total, i = total + NUM_WORDS[keys[i]], i + 1
+            out.append(str(total))
+            continue
+        if value is not None and value >= 20 and k in ENGLISH_NUM and nxt in ENGLISH_NUM and 0 < NUM_WORDS[nxt] < 10:
+            value, i = value + NUM_WORDS[nxt], i + 1              # "ninety five"
+        out.append(str(value) if value is not None else ws[start])
+        i += 1
+    return ' '.join(out)
+
+
 def parse_reading(t, expect=None):
     """BP like '140 over 90', '140/90', '140 by 90'; sugar like '110' or 'sugar 110'."""
+    t = digits(t)
     nums = [int(n) for n in re.findall(r'\d{2,3}', t)]
     if not nums:
         return None
@@ -600,6 +666,7 @@ def reply(st, text):
 
     if step == 'reading':
         if st['cur'] == 'bp':   # one number at a time: "140" ... "80"
+            t = digits(t)
             nums = [int(n) for n in re.findall(r'\d{2,3}', t)]
             top = st.get('bp_top')
             if len(nums) == 1 and top is None and 60 <= nums[0] <= 300:

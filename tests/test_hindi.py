@@ -147,3 +147,28 @@ def test_not_every_mention_is_urgent(said):
     st, _ = c.start('checkin', 'Sharma', 'hindi')
     st, _ = c.reply(st, said)
     assert st['level'] != 'urgent'
+
+
+@pytest.mark.parametrize('said, out', [
+    ('एक सौ पचास', '150'), ('ek sau pachas by nabbe', '150 by 90'), ('एक सौ चालीस बटा नब्बे', '140 बटा 90'),
+    ('डेढ़ सौ और पंचानवे', '150 और 95'), ('ढाई सौ', '250'), ('एक सो तीस', '130'), ('do sau das', '210'),
+    ('one forty over ninety', '140 over 90'), ('one hundred and fifty five by ninety five', '155 by 95'),
+    ('sau', '100'), ('पचासी', '85'), ('बेटी के साथ', 'बेटी के साथ'), ('beti ke saath', 'beti ke saath'),
+    ('so gaya tha', 'so gaya tha')])
+def test_numbers_said_in_words(said, out):
+    assert c.digits(said) == out
+
+
+@pytest.mark.parametrize('said, reading', [
+    ('एक सौ पचास और पंचानवे', dict(type='bp', s=150, d=95)), ('one forty by ninety', dict(type='bp', s=140, d=90)),
+    ('sugar ek sau das', dict(type='sugar', v=110))])
+def test_spoken_reading_is_understood(said, reading):
+    assert c.parse_reading(c.norm(said)) == reading
+
+
+def test_bp_in_words_one_number_at_a_time():
+    st, _ = c.start('checkin', 'Sharma', 'hindi')
+    st.update(step='reading', cur='bp', queue=[])
+    st, _ = c.reply(st, 'एक सौ पचास')
+    st, out = c.reply(st, 'पंचानवे')
+    assert st['step'] == 'confirm' and st['pending']['s'] == 150 and st['pending']['d'] == 95
