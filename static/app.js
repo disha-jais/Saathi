@@ -1353,6 +1353,43 @@ async function historyScreen(e) {
 
 function goHome() { famView = 'home'; familyRefresh(); }
 
+// "13th Dec, 2026 (Sun)"
+const longDay = d => {
+  const n = d.getDate(), th = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
+  return `${n}${th} ${d.toLocaleDateString('en-IN', { month: 'short' })}, ${d.getFullYear()} (${d.toLocaleDateString('en-IN', { weekday: 'short' })})`;
+};
+const PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+
+// One check-in or message on the picked day: the time (with the voice button beside it), then the details.
+function dayEntry(c, L) {
+  const s = c.summary;
+  const voice = c.has_voice ? `<button type="button" class="vn" data-voice="${c.id}" aria-label="Listen to ${esc(L)}'s voice">${PLAY}</button>` : '';
+  const badge = (label, cls) => `<span class="badge ${cls}">${label}</span>`;
+  const rows = list => `<dl class="daylist">${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  let tag, body;
+  if (c.kind === 'help') {
+    tag = badge('💬 Message', 'warn');
+    body = fold(c, `<p class="quote small">“${esc(s.help_msg)}”</p>`);
+  } else if (c.status === 'ok') {
+    tag = badge('👍 All fine', 'ok');
+    body = `<p class="meta">Tapped "I'm OK today" instead of a call. No readings.</p>`;
+  } else if (['declined', 'unanswered', 'missed'].includes(c.status)) {
+    tag = badge('Not completed', 'unknown');
+    body = `<p class="meta">${c.status === 'missed' ? esc(s.reasons[0]) : c.status === 'declined' ? 'Tapped "Not now"' : 'No answer during the call'}. Not a sign that something is wrong, or that all is fine.</p>`;
+  } else {
+    const [lvl, cls] = LEVEL[s.level] || LEVEL.unknown, said = s.symptoms.filter(x => !x.startsWith('Since: '));
+    tag = badge(lvl, cls);
+    body = rows([
+      ['Feeling', said.length ? (c.has_voice ? 'Not feeling well' : said.map(x => `“${esc(x)}”`).join('<br>')) : s.feel === 'fine' ? 'Fine' : 'Not clear'],
+      ['Medicine', MED[s.med]],
+      ...s.readings.map(r => [r.type === 'bp' ? 'BP' : 'Sugar', `${r.type === 'bp' ? `${r.s}/${r.d}` : r.v}${r.out_of_range ? ' ⚠️' : ''}`]),
+    ]) + endNotes(s, c);
+  }
+  const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
+    : c.concern ? '<p class="meta open">Open: not reviewed yet</p>' : '';
+  return `<article class="dayitem"><header><div class="daytime"><b>${clock(c.started_at)}</b>${tag}</div>${voice}</header>${body}${rev}</article>`;
+}
+
 // "This week": one day at a time, today unless the family picks another from the week strip or the calendar.
 let weekDay = null, weekFor = null;   // the picked day ("2026-12-14"), and whose it is
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1373,8 +1410,8 @@ async function weekCard(e, week) {
     <label class="datepick"><span>Pick a date</span><input type="date" id="weekDate" max="${today}" value="${sel}"></label>
     <div class="daystrip">${days.map(d => { const iso = isoDay(d);
       return `<button type="button" data-day="${iso}" aria-pressed="${iso === sel}" class="${on(iso).length ? 'has' : ''}"${iso > today ? ' disabled' : ''}><small>${word(d, { weekday: 'narrow' })}</small><b>${d.getDate()}</b></button>`; }).join('')}</div>
-    <h3>${word(picked, { weekday: 'long', day: 'numeric', month: 'long' })}${sel === today ? ' · Today' : ''}</h3>
-    <div class="dayitems">${!range ? '<p>Could not load this day. Try again.</p>' : mine.length ? mine.map(c => `<div class="dayitem">${timelineItem(c, L)}</div>`).join('')
+    <h3 class="daytitle">${longDay(picked)}${sel === today ? '<span class="todaychip">Today</span>' : ''}</h3>
+    <div class="dayitems">${!range ? '<p>Could not load this day. Try again.</p>' : mine.length ? mine.map(c => dayEntry(c, L)).join('')
       : `<p>${sel === today ? 'Nothing yet today.' : 'No check-in on this day.'}</p>`}</div>
     ${week && isoDay(days[0]) === week.start ? `<details class="weeksum"><summary>Compare with last week</summary>
       <ul class="weekrows">${week.rows.map(r => `<li class="${r.tone}"><span>${esc(r.label)}</span><b>${r.value.split(' · ').map(esc).join('<br>')}</b></li>`).join('')}</ul></details>` : ''}`;
@@ -1846,14 +1883,20 @@ async function uploadVoice(callId, b) {
 const listenBtn = (c, L) => c.has_voice ? `<button class="listen" data-voice="${c.id}">▶ Listen to ${esc(L)}'s voice</button>` : '';
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-voice]'); if (!b) return;
-  b.disabled = true; b.textContent = 'Loading…';
+  const small = b.classList.contains('vn');   // the round play button on "This week"
+  b.disabled = true; if (!small) b.textContent = 'Loading…';
   try {
     const res = await fetch(`/api/calls/${b.dataset.voice}/voice`, { headers: { Authorization: 'Bearer ' + store.token(store.role) } });
     if (!res.ok) throw new Error();
     const a = document.createElement('audio');
     a.controls = true; a.className = 'voice'; a.src = URL.createObjectURL(await res.blob());
-    b.replaceWith(a); a.play().catch(() => {});
-  } catch { b.disabled = false; b.textContent = "Couldn't load the recording. Tap to try again"; }
+    if (small) { b.closest('header').after(a); b.hidden = true; } else b.replaceWith(a);
+    a.play().catch(() => {});
+  } catch {
+    b.disabled = false;
+    if (small) toast("Couldn't load the recording. Tap to try again");
+    else b.textContent = "Couldn't load the recording. Tap to try again";
+  }
 });
 
 // A recording stops as soon as it is no longer on screen (another tab or page, a redraw) or the app is left.
