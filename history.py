@@ -3,7 +3,7 @@
 Pure functions over the call list that main.py already builds (call_out dicts),
 so they are easy to test. Days are counted in India time, whatever the server's clock says.
 """
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import call_engine

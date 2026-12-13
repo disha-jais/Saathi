@@ -17,7 +17,7 @@ import json
 import logging
 import os
 from urllib.parse import parse_qsl
-from xml.sax.saxutils import escape, quoteattr
+from xml.sax.saxutils import escape
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request

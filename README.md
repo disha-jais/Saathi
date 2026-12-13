@@ -48,10 +48,19 @@ On a phone call, parents often say *"sab theek hai"*. Meanwhile a medicine gets 
 
 ## How one call works
 
-1. Saathi rings the elder.
+1. Saathi rings the elder, inside the app.
 2. The elder speaks.
 3. Saathi's own rules decide what to ask next, and confirm numbers.
 4. The family sees it live.
+
+```mermaid
+flowchart LR
+    E["Elder<br>iPhone or web app"] -->|voice| S["Speech to text<br>Apple / ElevenLabs"]
+    S -->|words| C["call_engine.py<br>rules"]
+    C -->|next question| E
+    C --> D[("FastAPI + SQLite")]
+    D -->|live updates, with consent| F["Family dashboard<br>and doctor report"]
+```
 
 ## What we built on top of the speech APIs
 
@@ -64,6 +73,21 @@ On a phone call, parents often say *"sab theek hai"*. Meanwhile a medicine gets 
 **Speech:** Apple speech recognition in the iPhone app; ElevenLabs for Saathi's voice and for transcription on the web. A Wispr Flow connection is written but not tested yet (no API key).
 
 **AI:** only for an optional health-pattern note, on de-identified data, when both elder and family agree (`patterns.py`).
+
+## ✅ Tests
+
+```bash
+python -m pytest
+```
+
+245 tests cover the call rules, Hindi number words, consent and permissions, missed calls, speech and voice handling, and the doctor report. They check the code's logic, not speech accuracy with real elders.
+
+## 🚧 Not built yet
+
+- Real phone calls (the Twilio code is written but not set up)
+- Online hosting
+- Wispr Flow (written, untested)
+- Testing with real elders
 
 ## 🚀 Run it
 
