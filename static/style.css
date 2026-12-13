@@ -859,3 +859,16 @@ body[data-screen="t-welcome"] .langswitch, body.splashing .langswitch { position
 .daylist dt { margin: 0; color: var(--muted); font-weight: 500; }
 .daylist dd { margin: 0; text-align: right; font-weight: 700; }
 .dayitem p { margin: 10px 0 0; }
+
+/* Anything that needs a look is red: alerts, unusual patterns, readings outside the limits, missed medicine. */
+#attnCard, #attnCard:hover, #patPeek, #patPeek:hover, .card.trend, .card.help, .dayitem.alert, .stat.alert { background: #FDECEA !important; border: 2px solid var(--red) !important; }
+#attnCard b, #patPeek b, .card.trend h2, .card.help h2, .stat.alert b, .daylist .bad { color: #9B1F1F; }
+.badge.warn, .weekrows li.warn { background: #F9D5D0; color: #9B1F1F; }
+.weekrows li.warn { border: 1px solid var(--red); }
+.dayitem.alert .daylist div { border-top-color: #EBC3BD; }
+.daystrip button.alert { border-color: var(--red); color: #9B1F1F; }
+.daystrip button.alert.has::after { width: 8px; height: 8px; background: var(--red); }
+.daystrip button.alert[aria-pressed=true] { background: var(--red) !important; color: #fff !important; }
+.daystrip button.alert[aria-pressed=true]::after { background: #fff; }
+.concern { border-left: 4px solid var(--red); padding-left: 12px; margin-bottom: 10px; }
+#patCard:has(.plist li:not(.empty)) { border: 2px solid var(--red); background: #FDECEA; }

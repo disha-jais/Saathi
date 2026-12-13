@@ -703,8 +703,8 @@ function familyGlance(e, calls, reminders) {
   const day = withBp && (isToday(withBp.started_at) ? clock(withBp.started_at) : new Date(withBp.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
   // only boxes that have something to say
   const stats = [];
-  if (reminders.length || med !== 'Not yet') stats.push(`<div class="stat"><span class="ico">${medIcon()}</span><small>Medicine today</small><b>${med}</b></div>`);
-  if (bp) stats.push(`<div class="stat"><span class="ico">❤️</span><small>BP, ${day}</small><b>${bp.s}/${bp.d}</b></div>`);
+  if (reminders.length || med !== 'Not yet') stats.push(`<div class="stat${med === 'Missed' ? ' alert' : ''}"><span class="ico">${medIcon()}</span><small>Medicine today</small><b>${med}</b></div>`);
+  if (bp) stats.push(`<div class="stat${bp.out_of_range ? ' alert' : ''}"><span class="ico">❤️</span><small>BP, ${day}</small><b>${bp.s}/${bp.d}</b></div>`);
   tiles.innerHTML = stats.join('');
   tiles.hidden = !e.consent.share || !stats.length;
 }
@@ -1360,6 +1360,9 @@ const longDay = d => {
 };
 const PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 
+// Shown in red: a message, or a check-in that needs attention.
+const isAlert = c => c.kind === 'help' || c.concern || c.summary.level === 'attention' || c.summary.level === 'urgent';
+
 // One check-in or message on the picked day: the time (with the voice button beside it), then the details.
 function dayEntry(c, L) {
   const s = c.summary;
@@ -1381,13 +1384,13 @@ function dayEntry(c, L) {
     tag = badge(lvl, cls);
     body = rows([
       ['Feeling', said.length ? (c.has_voice ? 'Not feeling well' : said.map(x => `“${esc(x)}”`).join('<br>')) : s.feel === 'fine' ? 'Fine' : 'Not clear'],
-      ['Medicine', MED[s.med]],
-      ...s.readings.map(r => [r.type === 'bp' ? 'BP' : 'Sugar', `${r.type === 'bp' ? `${r.s}/${r.d}` : r.v}${r.out_of_range ? ' ⚠️' : ''}`]),
+      ['Medicine', s.med === 'missed' ? `<span class="bad">${MED[s.med]}</span>` : MED[s.med]],
+      ...s.readings.map(r => [r.type === 'bp' ? 'BP' : 'Sugar', r.out_of_range ? `<span class="bad">${r.type === 'bp' ? `${r.s}/${r.d}` : r.v} ⚠️</span>` : r.type === 'bp' ? `${r.s}/${r.d}` : `${r.v}`]),
     ]) + endNotes(s, c);
   }
   const rev = c.review ? `<p class="reviewed">✔ ${c.review.action === 'contacted' ? `${esc(c.review.by)} contacted ${esc(L)}` : `Reviewed by ${esc(c.review.by)}`}</p>`
     : c.concern ? '<p class="meta open">Open: not reviewed yet</p>' : '';
-  return `<article class="dayitem"><header><div class="daytime"><b>${clock(c.started_at)}</b>${tag}</div>${voice}</header>${body}${rev}</article>`;
+  return `<article class="dayitem${isAlert(c) ? ' alert' : ''}"><header><div class="daytime"><b>${clock(c.started_at)}</b>${tag}</div>${voice}</header>${body}${rev}</article>`;
 }
 
 // "This week": one day at a time, today unless the family picks another from the week strip or the calendar.
@@ -1409,7 +1412,7 @@ async function weekCard(e, week) {
   card.innerHTML = `<h2>🗓️ This week <span class="meta">${word(days[0], { day: 'numeric', month: 'short' })} to ${word(days[6], { day: 'numeric', month: 'short' })}</span></h2>
     <label class="datepick"><span>Pick a date</span><input type="date" id="weekDate" max="${today}" value="${sel}"></label>
     <div class="daystrip">${days.map(d => { const iso = isoDay(d);
-      return `<button type="button" data-day="${iso}" aria-pressed="${iso === sel}" class="${on(iso).length ? 'has' : ''}"${iso > today ? ' disabled' : ''}><small>${word(d, { weekday: 'narrow' })}</small><b>${d.getDate()}</b></button>`; }).join('')}</div>
+      return `<button type="button" data-day="${iso}" aria-pressed="${iso === sel}" class="${on(iso).length ? 'has' : ''}${on(iso).some(isAlert) ? ' alert' : ''}"${iso > today ? ' disabled' : ''}><small>${word(d, { weekday: 'narrow' })}</small><b>${d.getDate()}</b></button>`; }).join('')}</div>
     <h3 class="daytitle">${longDay(picked)}${sel === today ? '<span class="todaychip">Today</span>' : ''}</h3>
     <div class="dayitems">${!range ? '<p>Could not load this day. Try again.</p>' : mine.length ? mine.map(c => dayEntry(c, L)).join('')
       : `<p>${sel === today ? 'Nothing yet today.' : 'No check-in on this day.'}</p>`}</div>
