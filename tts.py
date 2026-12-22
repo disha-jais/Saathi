@@ -124,7 +124,7 @@ async def warm():
 
 
 if __name__ == "__main__" and "--warm" in sys.argv:
-    import main  # noqa: F401  (reads the key from .env)
+    import main as _app  # noqa: F401  (loads the key from .env)
     if not enabled():
         sys.exit("Set ELEVENLABS_API_KEY first, for example:  ELEVENLABS_API_KEY=... python3 tts.py --warm")
     asyncio.run(warm())
