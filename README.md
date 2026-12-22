@@ -125,6 +125,10 @@ More detail is in [docs/DETAILS.md](docs/DETAILS.md).
 - Saathi is **not an emergency service** and gives **no medical advice**. In an emergency call **112**.
 - It is a prototype: it needs **https** and a privacy review before real users.
 
+## License
+
+[MIT](LICENSE)
+
 ## Tech
 
 FastAPI · SQLite · WebSockets · HTML/JS · SwiftUI
