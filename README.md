@@ -2,56 +2,74 @@
 
 # Saathi
 
-**A daily voice check-in for elders**
+### A daily voice check-in for elders. The family knows how they really are.
 
-Elders just talk. Family far away knows how they really are.
+Elders just talk, in **Hindi, Hinglish or English**. No forms, no typing.<br>
+Saathi asks about health and medicines, and tells the family when something is wrong.
 
-Hindi · Hinglish · English
+![Python](https://img.shields.io/badge/Python-FastAPI-009688?style=flat-square)
+![SwiftUI](https://img.shields.io/badge/iPhone-SwiftUI-F05138?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-245%20passing-2ea44f?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
-Built for **Scaler × Wispr · India Runs on Voice**
+Built **solo** for **Scaler × Wispr · India Runs on Voice** (reached the finale)
+
+<br>
+
+<img src="docs/demo.gif" width="560" alt="Demo: Saathi asks an elder how they feel, and the family sees a Needs attention alert">
+
+<sub>Left: the elder's call. Right: what the family sees. All names and readings are made-up sample data.</sub>
 
 </div>
 
 ---
 
-## 💬 The problem
+## The problem
 
-On a phone call, parents often say *"sab theek hai"*. Meanwhile a medicine gets missed, or BP goes up, and nobody notices. Many elders will not fill in a health app, but they will talk.
+On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is missed or BP goes up, and nobody notices. Many elders will not fill in a health app, but they will talk.
 
-## ✨ What Saathi does
+- **14.9 crore** people in India are aged 60 or above, and **1 in 5** live alone or only with a spouse ([UNFPA India Ageing Report 2023](https://india.unfpa.org/sites/default/files/pub-pdf/20230926_india_ageing_report_2023_web_version_.pdf)).
+- One study of 2,840 patients found an average medicine adherence of just **51%** ([Tolley et al., 2023](https://doi.org/10.3389/fphar.2023.1183818)). This is one study, not a rule for all elders.
 
-| Saathi | How |
+## What Saathi does
+
+| | |
 |---|---|
-| **Calls every day** | In **Hindi, Hinglish or English** |
+| **Calls every day** | In Hindi, Hinglish or English |
 | **Asks simple things** | How are you? Medicine taken? BP or sugar? |
-| **Reads numbers back** | BP and sugar are saved only after "haan" |
+| **Reads numbers back** | BP and sugar are saved only after the elder says "haan" |
 | **Remembers** | Yesterday's headache is asked about today |
 | **Flags worries** | Chest pain, numb face or arm, slurred speech |
-| **Tells the family** | Red alerts, history, charts and the elder's voice |
+| **Tells the family** | Red alerts, history, charts and the elder's own voice |
 | **Helps the doctor** | A clean Excel report |
 
-## 📱 Screenshots
+<details>
+<summary><b>See all screens</b></summary>
 
-*All names and readings shown are made-up sample data.*
+<br>
 
-### Elder side
+*All names and readings are made-up sample data.*
+
 <table>
-<tr><th>Home</th><th>On a call</th></tr>
+<tr><th>Elder: home</th><th>Elder: on a call</th></tr>
 <tr><td><img src="docs/screenshots/elder-home.jpg" width="240" alt="Elder home screen with a large call button"></td><td><img src="docs/screenshots/elder-call.jpg" width="240" alt="Saathi asking how the elder is feeling"></td></tr>
 </table>
 
-### Family side
 <table>
-<tr><th>Home</th><th>This week</th><th>Charts</th><th>For the doctor</th></tr>
-<tr><td><img src="docs/screenshots/family-home.jpg" width="240" alt="Family home with a needs-attention alert"></td><td><img src="docs/screenshots/this-week.jpg" width="240" alt="One day's check-in with a high BP reading"></td><td><img src="docs/screenshots/charts.jpg" width="240" alt="Blood pressure and blood sugar charts"></td><td><img src="docs/screenshots/doctor-report.jpg" width="240" alt="Excel report and short message for the doctor"></td></tr>
+<tr><th>Family: home</th><th>This week</th><th>Charts</th><th>For the doctor</th></tr>
+<tr><td><img src="docs/screenshots/family-home.jpg" width="200" alt="Family home with a needs-attention alert"></td><td><img src="docs/screenshots/this-week.jpg" width="200" alt="One day's check-in with a high BP reading"></td><td><img src="docs/screenshots/charts.jpg" width="200" alt="Blood pressure and blood sugar charts"></td><td><img src="docs/screenshots/doctor-report.jpg" width="200" alt="Excel report and short message for the doctor"></td></tr>
 </table>
 
-## How one call works
+</details>
 
-1. Saathi rings the elder, inside the app.
-2. The elder speaks.
-3. Saathi's own rules decide what to ask next, and confirm numbers.
-4. The family sees it live.
+## What makes it different
+
+- **Rules, not AI, run the call.** `call_engine.py` decides every line, so Saathi never invents health advice.
+- **Real Indian speech.** Numbers said in words ("एक सौ पचास") are understood, and "no pain" is not treated as pain.
+- **Consent first.** The elder decides what the family sees, and can delete their data.
+- **Tested.** 245 automated tests cover the call rules, Hindi number words, consent, missed calls and the doctor report.
+
+## How one call works
 
 ```mermaid
 flowchart LR
@@ -62,47 +80,60 @@ flowchart LR
     D -->|live updates, with consent| F["Family dashboard<br>and doctor report"]
 ```
 
-## What we built on top of the speech APIs
+## Tech stack
 
-- **Call engine** (`call_engine.py`): rules, not AI, decide every line of the call, so it never invents health advice.
-- **Real Indian speech:** numbers said in words ("एक सौ पचास"), and "no pain" is not treated as pain.
-- **Family dashboard and doctor report** (`report.py`).
-- **Native iPhone app** (`ios/`, SwiftUI).
-- **Automated tests** (`tests/`).
+| Part | Tools |
+|---|---|
+| Server | Python, FastAPI, SQLite, WebSockets |
+| Web app | HTML, CSS, JavaScript |
+| iPhone app | SwiftUI |
+| Speech to text | Apple speech (iPhone), ElevenLabs Scribe (web) |
+| Saathi's voice | ElevenLabs, with a browser voice as backup |
+| Doctor report | openpyxl (Excel) |
+| Alerts | Web Push |
+| Tests | pytest |
 
-**Speech:** Apple speech recognition in the iPhone app; ElevenLabs for Saathi's voice and for transcription on the web. A Wispr Flow connection is written but not tested yet (no API key).
+## Run it
 
-**AI:** only for an optional health-pattern note, on de-identified data, when both elder and family agree (`patterns.py`).
+```bash
+git clone https://github.com/disha-jais/Saathi.git
+cd Saathi
+pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
 
-## ✅ Tests
+1. Open **http://localhost:8000** and tap **Let's Begin**.
+2. Set up as **family**, then enter the sign-in code on the **elder** screen. To try both on one computer, use `localhost:8000` for one and `127.0.0.1:8000` for the other.
+3. Once the elder agrees, the family can tap **Show sample data** to fill the screens.
+
+No keys are needed to try it. For a better voice, put `ELEVENLABS_API_KEY=your_key` in a `.env` file (never commit it).
+
+Run the tests:
 
 ```bash
 python -m pytest
 ```
 
-245 tests cover the call rules, Hindi number words, consent and permissions, missed calls, speech and voice handling, and the doctor report. They check the code's logic, not speech accuracy with real elders.
+More detail: [docs/DETAILS.md](docs/DETAILS.md)
 
-## 🚧 Not built yet
+## Roadmap
 
-- Real phone calls (the Twilio code is written but not set up)
-- Online hosting
-- Wispr Flow (written, untested)
-- Testing with real elders
+**Built**
+- [x] Daily in-app voice call in 3 languages
+- [x] Family dashboard, alerts, charts, history
+- [x] Doctor's Excel report
+- [x] Native iPhone app
+- [x] Consent, data deletion, 245 tests
 
-## 🚀 Run it
+**Next**
+- [ ] Test with real elders and families
+- [ ] Real phone calls (the Twilio code is written, not set up yet)
+- [ ] Family can set their own BP and sugar alert limits (now fixed for everyone)
+- [ ] Online hosting with https
 
-```bash
-pip install -r requirements.txt
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-
-Open **http://localhost:8000** and tap **Let's Begin**.
-
-- Set up as **family**, then enter the sign-in code on the **elder** screen. To try both on one computer, use `localhost:8000` for one and `127.0.0.1:8000` for the other.
-- Once the elder agrees, the family can tap **Show sample data** to fill the screens.
-- No keys needed to try it. An optional ElevenLabs key gives a better voice.
-
-More detail is in [docs/DETAILS.md](docs/DETAILS.md).
+**Later**
+- [ ] Wispr Flow speech (written, not tested yet)
+- [ ] Privacy review before a pilot
 
 ## Project layout
 
@@ -117,22 +148,15 @@ More detail is in [docs/DETAILS.md](docs/DETAILS.md).
 | `tests/` | Automated tests |
 | `docs/` | Screenshots and detailed notes |
 | `video/` | Scripts that make the guide videos |
-| `round2-prototype/` | Earlier version |
+| `round2-prototype/` | Earlier version (this app is the rebuild) |
 
-## 🔒 Privacy and limits
+## Privacy and limits
 
 - The elder decides about sharing and recording, and can delete their data.
 - Saathi is **not an emergency service** and gives **no medical advice**. In an emergency call **112**.
-- It is a prototype: it needs **https** and a privacy review before real users.
+- It is a prototype. It needs **https** and a privacy review before real users.
+- The AI health-pattern note is optional, uses de-identified data, and only runs when both elder and family agree (`patterns.py`).
 
 ## License
 
-[MIT](LICENSE)
-
-## Tech
-
-FastAPI · SQLite · WebSockets · HTML/JS · SwiftUI
-
-## Earlier version
-
-[`round2-prototype/`](round2-prototype/) is the Round 2 prototype. This app is the rebuild.
+[MIT](LICENSE) · Made by [Disha Jaiswal](https://github.com/disha-jais)
