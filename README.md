@@ -16,9 +16,9 @@ Built **solo** for **Scaler × Wispr · India Runs on Voice** (reached the final
 
 <br>
 
-<img src="docs/demo.gif" width="560" alt="Demo: Saathi asks an elder how they feel, and the family sees a Needs attention alert">
+<img src="docs/demo.gif" width="300" alt="Demo: the elder home and call screens, then the family alert, the day view, charts and the doctor report">
 
-<sub>Left: the elder's call. Right: what the family sees. All names and readings are made-up sample data.</sub>
+<sub>Elder screens, then the family's alert, charts and the doctor report. All names and readings are made-up sample data.</sub>
 
 </div>
 
