@@ -16,9 +16,9 @@ Built **solo** for **Scaler × Wispr · India Runs on Voice** (reached the final
 
 <br>
 
-<img src="docs/demo.gif" width="380" alt="Demo: the elder home and call screens, then the family alert, the day view, charts and the doctor report">
+<img src="docs/demo.gif" width="380" alt="Demo: the elder home and call screens, then the family alert, the day view, charts and the shareable health report">
 
-<sub>Elder screens, then the family's alert, charts and the doctor report. All names and readings are made-up sample data.</sub>
+<sub>Elder screens, then the family's alert, charts and the shareable health report. All names and readings are made-up sample data.</sub>
 
 </div>
 
@@ -41,7 +41,7 @@ On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is mis
 | **Remembers** | Yesterday's headache is asked about today |
 | **Flags worries** | Chest pain, numb face or arm, slurred speech |
 | **Tells the family** | Red alerts, history, charts and the elder's own voice |
-| **Helps the doctor** | A clean Excel report |
+| **Easy to share** | A clean Excel health report to share with a doctor |
 
 <details>
 <summary><b>See all screens</b></summary>
@@ -56,8 +56,8 @@ On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is mis
 </table>
 
 <table>
-<tr><th>Family: home</th><th>This week</th><th>Charts</th><th>For the doctor</th></tr>
-<tr><td><img src="docs/screenshots/family-home.jpg" width="200" alt="Family home with a needs-attention alert"></td><td><img src="docs/screenshots/this-week.jpg" width="200" alt="One day's check-in with a high BP reading"></td><td><img src="docs/screenshots/charts.jpg" width="200" alt="Blood pressure and blood sugar charts"></td><td><img src="docs/screenshots/doctor-report.jpg" width="200" alt="Excel report and short message for the doctor"></td></tr>
+<tr><th>Family: home</th><th>This week</th><th>Charts</th><th>To share</th></tr>
+<tr><td><img src="docs/screenshots/family-home.jpg" width="200" alt="Family home with a needs-attention alert"></td><td><img src="docs/screenshots/this-week.jpg" width="200" alt="One day's check-in with a high BP reading"></td><td><img src="docs/screenshots/charts.jpg" width="200" alt="Blood pressure and blood sugar charts"></td><td><img src="docs/screenshots/doctor-report.jpg" width="200" alt="Shareable Excel health report and a short message"></td></tr>
 </table>
 
 </details>
@@ -67,7 +67,7 @@ On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is mis
 - **Rules, not AI, run the call.** `call_engine.py` decides every line, so Saathi never invents health advice.
 - **Real Indian speech.** Numbers said in words ("एक सौ पचास") are understood, and "no pain" is not treated as pain.
 - **Consent first.** The elder decides what the family sees, and can delete their data.
-- **Tested.** 245 automated tests cover the call rules, Hindi number words, consent, missed calls and the doctor report.
+- **Tested.** 245 automated tests cover the call rules, Hindi number words, consent, missed calls and the health report.
 
 ## How one call works
 
@@ -77,7 +77,7 @@ flowchart LR
     S -->|words| C["call_engine.py<br>rules"]
     C -->|next question| E
     C --> D[("FastAPI + SQLite")]
-    D -->|live updates, with consent| F["Family dashboard<br>and doctor report"]
+    D -->|live updates, with consent| F["Family dashboard<br>and health report"]
 ```
 
 ## Tech stack
@@ -89,7 +89,7 @@ flowchart LR
 | iPhone app | SwiftUI |
 | Speech to text | Apple speech (iPhone), ElevenLabs Scribe (web) |
 | Saathi's voice | ElevenLabs, with a browser voice as backup |
-| Doctor report | openpyxl (Excel) |
+| Health report | openpyxl (Excel) |
 | Alerts | Web Push |
 | Tests | pytest |
 
@@ -121,7 +121,7 @@ More detail: [docs/DETAILS.md](docs/DETAILS.md)
 **Built**
 - [x] Daily in-app voice call in 3 languages
 - [x] Family dashboard, alerts, charts, history
-- [x] Doctor's Excel report
+- [x] Shareable Excel health report
 - [x] Native iPhone app
 - [x] Consent, data deletion, 245 tests
 
@@ -141,7 +141,7 @@ More detail: [docs/DETAILS.md](docs/DETAILS.md)
 |---|---|
 | `main.py` | Server and API |
 | `call_engine.py` | The rules that run each call |
-| `report.py`, `history.py`, `trends.py` | Doctor report, history and alerts |
+| `report.py`, `history.py`, `trends.py` | Health report, history and alerts |
 | `stt.py`, `tts.py`, `phone.py`, `push.py` | Speech, voice, phone calls, notifications |
 | `static/` | Elder and family screens |
 | `ios/` | iPhone app |
