@@ -24,9 +24,7 @@ Built **solo**. Reached the finale of **Scaler × Wispr · India Runs on Voice**
 
 ---
 
-## .
-
-🔍  The problem
+## 🔍 The problem
 
 On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is missed or BP goes up, and nobody notices. Many elders will not fill in a health app, but they will talk.
 
