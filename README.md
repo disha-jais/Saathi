@@ -12,7 +12,7 @@ Saathi asks about health and medicines, and tells the family when something is w
 ![Tests](https://img.shields.io/badge/tests-245%20passing-2ea44f?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
-Built **solo** for **Scaler × Wispr · India Runs on Voice** (reached the finale)
+Built **solo**. Reached the finale of **Scaler × Wispr · India Runs on Voice**.
 
 <br>
 
@@ -24,27 +24,27 @@ Built **solo** for **Scaler × Wispr · India Runs on Voice** (reached the final
 
 ---
 
-## The problem
+## 💔 The problem
 
 On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is missed or BP goes up, and nobody notices. Many elders will not fill in a health app, but they will talk.
 
 - **14.9 crore** people in India are aged 60 or above, and **1 in 5** live alone or only with a spouse ([UNFPA India Ageing Report 2023](https://india.unfpa.org/sites/default/files/pub-pdf/20230926_india_ageing_report_2023_web_version_.pdf)).
 - One study of 2,840 patients found an average medicine adherence of just **51%** ([Tolley et al., 2023](https://doi.org/10.3389/fphar.2023.1183818)). This is one study, not a rule for all elders.
 
-## What Saathi does
+## 🎙️ What Saathi does
 
 | | |
 |---|---|
-| **Calls every day** | In Hindi, Hinglish or English |
-| **Asks simple things** | How are you? Medicine taken? BP or sugar? |
-| **Reads numbers back** | BP and sugar are saved only after the elder says "haan" |
-| **Remembers** | Yesterday's headache is asked about today |
-| **Flags worries** | Chest pain, numb face or arm, slurred speech |
-| **Tells the family** | Red alerts, history, charts and the elder's own voice |
-| **Easy to share** | A clean Excel health report to share with a doctor |
+| 📅 **Checks in every day** | In Hindi, Hinglish or English |
+| 💬 **Asks simple things** | How are you? Medicine taken? BP or sugar? |
+| 🔁 **Reads numbers back** | BP and sugar are saved only after the elder says "haan" |
+| 🧠 **Remembers** | Yesterday's headache is asked about today |
+| 🚩 **Flags worries** | Chest pain, numb face or arm, slurred speech |
+| 👨‍👩‍👧 **Tells the family** | Red alerts, history, charts and the elder's own voice |
+| 📤 **Easy to share** | A clean Excel health report to share with a doctor |
 
 <details>
-<summary><b>See all screens</b></summary>
+<summary><b>📱 See all screens</b></summary>
 
 <br>
 
@@ -62,14 +62,14 @@ On a phone call, elders often say *"sab theek hai"*. Meanwhile a medicine is mis
 
 </details>
 
-## What makes it different
+## ✨ What makes it different
 
 - **Rules, not AI, run the call.** `call_engine.py` decides every line, so Saathi never invents health advice.
 - **Real Indian speech.** Numbers said in words ("एक सौ पचास") are understood, and "no pain" is not treated as pain.
 - **Consent first.** The elder decides what the family sees, and can delete their data.
 - **Tested.** 245 automated tests cover the call rules, Hindi number words, consent, missed calls and the health report.
 
-## How one call works
+## 🔄 How one call works
 
 ```mermaid
 flowchart LR
@@ -80,7 +80,7 @@ flowchart LR
     D -->|live updates, with consent| F["Family dashboard<br>and health report"]
 ```
 
-## Tech stack
+## 🧰 Tech stack
 
 | Part | Tools |
 |---|---|
@@ -93,7 +93,7 @@ flowchart LR
 | Alerts | Web Push |
 | Tests | pytest |
 
-## Run it
+## 🚀 Run it
 
 ```bash
 git clone https://github.com/disha-jais/Saathi.git
@@ -116,26 +116,26 @@ python -m pytest
 
 More detail: [docs/DETAILS.md](docs/DETAILS.md)
 
-## Roadmap
+## 🗺️ Roadmap
 
-**Built**
+**✅ Built**
 - [x] Daily in-app voice call in 3 languages
 - [x] Family dashboard, alerts, charts, history
 - [x] Shareable Excel health report
 - [x] Native iPhone app
 - [x] Consent, data deletion, 245 tests
 
-**Next**
+**⏭️ Next**
 - [ ] Test with real elders and families
 - [ ] Real phone calls (the Twilio code is written, not set up yet)
 - [ ] Family can set their own BP and sugar alert limits (now fixed for everyone)
 - [ ] Online hosting with https
 
-**Later**
+**🔭 Later**
 - [ ] Wispr Flow speech (written, not tested yet)
 - [ ] Privacy review before a pilot
 
-## Project layout
+## 📁 Project layout
 
 | Path | What is inside |
 |---|---|
@@ -150,13 +150,13 @@ More detail: [docs/DETAILS.md](docs/DETAILS.md)
 | `video/` | Scripts that make the guide videos |
 | `round2-prototype/` | Earlier version (this app is the rebuild) |
 
-## Privacy and limits
+## 🔒 Privacy and limits
 
 - The elder decides about sharing and recording, and can delete their data.
 - Saathi is **not an emergency service** and gives **no medical advice**. In an emergency call **112**.
 - It is a prototype. It needs **https** and a privacy review before real users.
 - The AI health-pattern note is optional, uses de-identified data, and only runs when both elder and family agree (`patterns.py`).
 
-## License
+## 📄 License
 
 [MIT](LICENSE) · Made by [Disha Jaiswal](https://github.com/disha-jais)
