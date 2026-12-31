@@ -13,7 +13,6 @@ Saathi asks about health and medicines, and tells the family when something is w
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
 Built **solo**. Reached the finale of **Scaler × Wispr · India Runs on Voice**.
-
 <br>
 
 <img src="docs/demo.gif" width="380" alt="Demo: the elder home and call screens, then the family alert, the day view, charts and the shareable health report">
@@ -102,9 +101,9 @@ pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
-1. Open **http://localhost:8000** and tap **Let's Begin**.
-2. Set up as **family**, then enter the sign-in code on the **elder** screen. To try both on one computer, use `localhost:8000` for one and `127.0.0.1:8000` for the other.
-3. Once the elder agrees, the family can tap **Show sample data** to fill the screens.
+1. Open **http://localhost:8000** and tap **Let's Begin**. Choose **family** and set up.
+2. Open a **second tab** at **http://127.0.0.1:8000**, choose **elder** and enter the sign-in code from step 1. (A different address keeps the two roles apart. On the same address they would overwrite each other.)
+3. On the elder tab, agree to sharing. Then, on the family tab, tap **Show sample data** to fill the screens.
 
 No keys are needed to try it. For a better voice, put `ELEVENLABS_API_KEY=your_key` in a `.env` file (never commit it).
 
